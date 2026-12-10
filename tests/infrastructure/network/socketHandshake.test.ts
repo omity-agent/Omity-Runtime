@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { isPlainObject } from "es-toolkit";
 
@@ -163,7 +164,7 @@ test("WebSocket proxy failures do not open a direct connection", async () => {
       new URL("/responses", target.url),
       { body: JSON.stringify({ input: [], model: "test-model" }), method: "POST" },
     );
-    await expect(response.text()).rejects.toThrow("Responses WebSocket 连接失败");
+    await rejects(response.text(), { message: /Responses WebSocket 连接失败/u });
     expect(directRequests).toBe(0);
   } finally {
     globalThis.fetch = previousFetch;

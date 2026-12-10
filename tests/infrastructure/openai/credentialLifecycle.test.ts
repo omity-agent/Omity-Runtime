@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { DEFAULT_OPENAI_OAUTH_CLIENT_ID } from "@openai-oauth/core";
 import { openaiCredentials } from "@openai-oauth/local";
@@ -133,9 +134,9 @@ test("refresh failures propagate without overwriting credentials and permit anot
     });
   globalThis.fetch = runtime.fetch;
   try {
-    await expect(
-      Promise.all(Array.from({ length: 8 }, () => connection.websocket())),
-    ).rejects.toThrow("HTTP 403");
+    await rejects(Promise.all(Array.from({ length: 8 }, () => connection.websocket())), {
+      message: /HTTP 403/u,
+    });
     expect(requests).toBe(1);
     expect(await Bun.file(auth.path).text()).toBe(original);
     const retried = await connection.websocket();

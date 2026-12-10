@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { ToolMessage } from "@langchain/core/messages";
 import { z } from "zod";
@@ -95,8 +96,8 @@ test.each(["modern", "legacy"] as const)(
         resource: { mimeType: "text/plain", text: "resource", uri: "file:///result.txt" },
         type: "resource",
       });
-      await expect(tools[1]!.invoke({})).rejects.toThrow("tool rejected");
-      await expect(tools[2]!.invoke({})).rejects.toThrow("upstream unavailable");
+      await rejects(tools[1]!.invoke({}), { message: /tool rejected/u });
+      await rejects(tools[2]!.invoke({}), { message: /upstream unavailable/u });
       expect(methods.filter((method) => method === "tools/call")).toHaveLength(3);
     } finally {
       await pool.close();

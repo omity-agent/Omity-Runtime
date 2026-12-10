@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
 import { completion, createPredictionFixture } from "./modelFixture";
@@ -73,7 +74,7 @@ test.each([false, true])(
       baseURL: new URL("/v1", server.url).href,
     };
     if (failed) {
-      await expect(value.service.get(value.sessionId)).rejects.toThrow("forecast unavailable");
+      await rejects(value.service.get(value.sessionId), { message: /forecast unavailable/u });
     } else {
       expect(await value.service.get(value.sessionId)).toEqual(value.replies);
     }

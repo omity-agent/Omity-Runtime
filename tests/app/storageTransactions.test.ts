@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -34,7 +35,7 @@ test("fork initialization releases its reservation when the fork point is missin
   const paths = sessionPaths("source");
   using database = new AgentDatabase(paths.dbPath);
   database.createSession("source", workspace);
-  await expect(
+  await rejects(
     materializeAppFork(database, {
       beforeMessageId: 1,
       pauseSource: () => Promise.resolve(),
@@ -42,7 +43,7 @@ test("fork initialization releases its reservation when the fork point is missin
       sourceSessionId: "source",
       workspace,
     }),
-  ).rejects.toThrow();
+  );
   expect(readdirSync(dirname(paths.dir))).toEqual(["source"]);
 });
 test.each(operations)(
@@ -86,7 +87,7 @@ test.each(operations)("%s preserves an existing destination on a session conflic
 test("attachment initialization only discards its own files on a session conflict", async () => {
   using db = new AgentDatabase(databasePath());
   createSessionStorage(db, "target", workspace, [], [], "existing message");
-  await expect(
+  await rejects(
     createSessionWithAttachments({
       attachments: [{ file: new File(["attachment"], "notes.txt"), id: "a1b2c3d4" }],
       database: db,
@@ -98,7 +99,7 @@ test("attachment initialization only discards its own files on a session conflic
       settings: testSettings(),
       workspace,
     }),
-  ).rejects.toThrow();
+  );
   const paths = sessionPaths("target");
   expect(db.hasSession("target")).toBe(true);
   expect(db.nextInput("target")?.content).toBe("existing message");

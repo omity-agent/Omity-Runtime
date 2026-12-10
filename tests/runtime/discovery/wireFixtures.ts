@@ -7,8 +7,15 @@ import { isPlainObject } from "es-toolkit";
 import { buildConfiguredAiModel } from "../../../src/agent/model/provider";
 import { streamAiModel } from "../../../src/agent/model/request";
 import type { ModelToolDefinition } from "../../../src/infrastructure/mcp/tools/definitions";
-import type { ModelAdapter, ModelApi, Settings } from "../../../src/types";
+import type { ModelAdapter, Settings } from "../../../src/types";
 import { testSettings } from "../../support/configuration";
+
+const models = {
+  completions: "gpt-4.1",
+  messages: "claude-sonnet-5.5",
+  responses: "gpt-6.1-sol",
+};
+type DiscoveryApi = keyof typeof models;
 
 export const deferredDefinition: ModelToolDefinition = {
   deferLoading: true,
@@ -17,23 +24,23 @@ export const deferredDefinition: ModelToolDefinition = {
   inputSchema: { properties: { query: { type: "string" } }, required: ["query"], type: "object" },
   name: "find_file",
 };
-function adapterForApi(api: ModelApi): ModelAdapter {
+function adapterForApi(api: DiscoveryApi): ModelAdapter {
   return api === "responses" ? "responses-sse" : api;
 }
-export function discoverySettings(api: ModelApi): Settings {
+export function discoverySettings(api: DiscoveryApi): Settings {
   const settings = testSettings();
   settings.model = {
     ...settings.model,
     adapter: adapterForApi(api),
     apiKeyEnv: "TEST_KEY",
     baseURL: null,
-    model: api === "messages" ? "claude-sonnet-5.5" : "gpt-6.1-sol",
+    model: models[api],
     reasoning_effort: api === "responses" ? "high" : undefined,
     temperature: undefined,
   };
   return settings;
 }
-export function wireModel(api: ModelApi, events: Record<string, unknown>[] = []) {
+export function wireModel(api: DiscoveryApi, events: Record<string, unknown>[] = []) {
   const requests: Record<string, unknown>[] = [],
     server = Bun.serve({
       async fetch(request) {
@@ -125,7 +132,7 @@ export function responsesSearchEvents() {
     };
   return [
     {
-      response: { created_at: 1, id: "response-1", model: "gpt-6.1-sol" },
+      response: { created_at: 1, id: "response-1", model: models.responses },
       type: "response.created",
     },
     ...[search, output, call].flatMap((item, output_index) => [
@@ -152,7 +159,7 @@ export function messagesSearchEvents(pause = false) {
     {
       message: {
         id: "response-1",
-        model: "claude-sonnet-5.5",
+        model: models.messages,
         role: "assistant",
         usage: { input_tokens: 10 },
       },

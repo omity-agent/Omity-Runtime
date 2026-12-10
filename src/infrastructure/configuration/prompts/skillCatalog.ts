@@ -46,6 +46,7 @@ export function readSkillCatalog({ directory, enabled }: AgentSettings["skills"]
 export function renderSkillIndex(
   { directory, enabled, skillEnabled }: AgentSettings["skills"],
   catalog: SkillCatalog,
+  inlined: ReadonlySet<string>,
 ) {
   if (!enabled) {
     return "";
@@ -56,7 +57,8 @@ export function renderSkillIndex(
     }
   }
   const skills = [...catalog.values()].filter(
-      ({ name }) => !Object.hasOwn(skillEnabled, name) || skillEnabled[name],
+      ({ name }) =>
+        !inlined.has(name) && (!Object.hasOwn(skillEnabled, name) || skillEnabled[name]),
     ),
     lines = [
       abbreviateHomePath(directory).replaceAll("\\", "/"),
@@ -66,7 +68,7 @@ export function renderSkillIndex(
       ),
     ];
   if (skills.length === 0) {
-    lines.push(localize("errors:skills.noneEnabled"));
+    lines.push(localize("errors:skills.noneListed"));
   }
   return lines.join("\n");
 }

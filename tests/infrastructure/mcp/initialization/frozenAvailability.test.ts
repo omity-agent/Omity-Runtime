@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -85,16 +86,19 @@ test.each([true, false])(
           },
         },
       });
-      await expect(loadSessionMcp(logger, context, snapshot)).rejects.toMatchObject({
-        code: "MCP_LOAD_FAILED",
-        details: {
-          failures: [
-            {
-              error: { message: "会话冻结的 MCP 工具不存在：frozen_tool" },
-              stage: "customization",
-            },
-          ],
-        },
+      await rejects(loadSessionMcp(logger, context, snapshot), (error: unknown) => {
+        expect(error).toMatchObject({
+          code: "MCP_LOAD_FAILED",
+          details: {
+            failures: [
+              {
+                error: { message: "会话冻结的 MCP 工具不存在：frozen_tool" },
+                stage: "customization",
+              },
+            ],
+          },
+        });
+        return true;
       });
     } finally {
       rmSync(root, { force: true, recursive: true });

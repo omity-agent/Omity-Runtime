@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
 
@@ -80,7 +81,7 @@ test("model failures are visible to callers and do not prevent a subsequent retr
       Response.json({ error: { message: "prediction unavailable" } }, { status: 500 }),
     ),
   );
-  await expect(value.service.get(value.sessionId)).rejects.toThrow("prediction unavailable");
+  await rejects(value.service.get(value.sessionId), { message: /prediction unavailable/u });
   value.respondWith(() => Promise.resolve(Response.json(completion(value.replies))));
   expect(await value.service.get(value.sessionId)).toEqual(value.replies);
   expect(value.requests).toHaveLength(2);
@@ -92,7 +93,7 @@ test.each([
 ])("invalid candidates are rejected instead of being persisted: %j", async ({ replies }) => {
   await using value = await createPredictionFixture();
   value.respondWith(() => Promise.resolve(Response.json(completion(replies))));
-  await expect(value.service.get(value.sessionId)).rejects.toThrow();
+  await rejects(value.service.get(value.sessionId));
   expect(
     value.database.db
       .query<{ total: number }, []>("SELECT COUNT(*) AS total FROM input_predictions")

@@ -40,7 +40,10 @@ export function composeSystemPrompt(
       dynamic: (name: string) => {
         switch (name) {
           case "skills":
-            return { matched: true, value: (index ??= renderSkillIndex(agent.skills, skills())) };
+            return {
+              matched: true,
+              value: (index ??= renderSkillIndex(agent.skills, skills(), included)),
+            };
           case "toolOutputMaxTokens":
             return { matched: true, value: agent.toolOutput.maxTokens };
           default:

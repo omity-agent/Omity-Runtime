@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
@@ -14,8 +15,8 @@ test.each(["completions", "responses", "messages"] as const)(
   async (api) => {
     await using wire = wireModel(api);
     const settings = discoverySettings(api);
-    await expect(wire.requestModel()).rejects.toThrow("request captured");
-    await expect(
+    await rejects(wire.requestModel(), { message: /request captured/u });
+    await rejects(
       generateText({
         ...structuredRequestOptions(settings.model),
         maxRetries: 0,
@@ -23,7 +24,8 @@ test.each(["completions", "responses", "messages"] as const)(
         output: Output.object({ schema: z.object({ reply: z.string() }) }),
         prompt: "Predict a reply",
       }),
-    ).rejects.toThrow("request captured");
+      { message: /request captured/u },
+    );
     expect(wire.requests).toHaveLength(2);
     for (const request of wire.requests) {
       expect(request).toMatchObject({
@@ -37,7 +39,7 @@ test.each(["completions", "responses", "messages"] as const)(
   "%s preserves application functions even when named like built-in tools",
   async (api) => {
     await using wire = wireModel(api);
-    await expect(
+    await rejects(
       wire.requestModel(
         aiModelTools(
           [
@@ -51,7 +53,8 @@ test.each(["completions", "responses", "messages"] as const)(
           api,
         ),
       ),
-    ).rejects.toThrow("request captured");
+      { message: /request captured/u },
+    );
     expect(wire.requests[0]?.["tools"]).toHaveLength(1);
     expect(wire.requests[0]?.["tool_choice"]).toEqual(
       api === "messages" ? { type: "auto" } : "auto",
@@ -62,18 +65,19 @@ test.each(["responses", "messages"] as const)(
   "%s rejects built-in web search before sending a request",
   async (api) => {
     await using wire = wireModel(api);
-    await expect(
+    await rejects(
       wire.requestModel({
         search:
           api === "responses" ? openai.tools.webSearch({}) : anthropic.tools.webSearch_20250305({}),
       }),
-    ).rejects.toThrow("供应商内置工具已禁用");
+      { message: /供应商内置工具已禁用/u },
+    );
     expect(wire.requests).toHaveLength(0);
   },
 );
 test("Responses preserves application free-form tools", async () => {
   await using wire = wireModel("responses");
-  await expect(
+  await rejects(
     wire.requestModel(
       aiModelTools(
         [
@@ -87,7 +91,8 @@ test("Responses preserves application free-form tools", async () => {
         "responses",
       ),
     ),
-  ).rejects.toThrow("request captured");
+    { message: /request captured/u },
+  );
   expect(wire.requests[0]?.["tools"]).toEqual([
     expect.objectContaining({ name: "shell", type: "custom" }),
   ]);

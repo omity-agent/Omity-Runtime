@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { HumanMessage } from "@langchain/core/messages";
 
@@ -11,7 +12,7 @@ import { wireModel } from "./wireFixtures";
 
 test("Messages disables strict for unsupported regular-expression features", async () => {
   await using wire = wireModel("messages");
-  await expect(
+  await rejects(
     wire.requestModel(
       aiModelTools(
         ["a(?=b)", "(?<=a)b", String.raw`(a)\1`, String.raw`\bword\b`].map((pattern, i) => ({
@@ -28,7 +29,8 @@ test("Messages disables strict for unsupported regular-expression features", asy
         "messages",
       ),
     ),
-  ).rejects.toThrow("request captured");
+    { message: /request captured/u },
+  );
   expect(wire.requests[0]?.["tools"]).toMatchObject(
     Array.from({ length: 4 }, () => ({ strict: false })),
   );
@@ -44,9 +46,9 @@ test.each(["completions", "responses", "messages"] as const)(
         name,
       })),
       before = JSON.stringify(definitions);
-    await expect(wire.requestModel(aiModelTools(definitions, api))).rejects.toThrow(
-      "request captured",
-    );
+    await rejects(wire.requestModel(aiModelTools(definitions, api)), {
+      message: /request captured/u,
+    });
     expect(wire.requests).toHaveLength(1);
     expect(wire.requests[0]?.["tools"]).toEqual(
       parameterCases.map(({ eligible, name, schema }) => {
@@ -81,14 +83,15 @@ test.each([...geminiApis])(
           })),
         tools = aiModelTools(definitions, api);
       expect(Object.values(tools).every((tool) => tool.strict === !mixed)).toBe(true);
-      await expect(
+      await rejects(
         streamAiModel({
           messages: [new HumanMessage("Use a tool")],
           sessionId: "strict-group",
           settings: wire.settings,
           tools,
         }),
-      ).rejects.toThrow("request captured");
+        { message: /request captured/u },
+      );
       const body = wire.requests.at(-1)?.body;
       expect(body).toMatchObject(
         api === "interactions"
@@ -101,7 +104,7 @@ test.each([...geminiApis])(
 );
 test.each(schemaBoundaries)("Responses checks the strict $name boundary", async ({ schemas }) => {
   await using wire = wireModel("responses");
-  await expect(
+  await rejects(
     wire.requestModel(
       aiModelTools(
         schemas.map((inputSchema, i) => ({
@@ -113,6 +116,7 @@ test.each(schemaBoundaries)("Responses checks the strict $name boundary", async 
         "responses",
       ),
     ),
-  ).rejects.toThrow("request captured");
+    { message: /request captured/u },
+  );
   expect(wire.requests[0]?.["tools"]).toMatchObject([{ strict: true }, { strict: false }]);
 });

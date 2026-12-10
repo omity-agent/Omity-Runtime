@@ -1,4 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -54,7 +55,7 @@ test("resume reloads the current MCP configuration", async () => {
   const controller = new AppController(fixture.root, { settingsContext: fixture.context }),
     failures = spyOn(controller.events, "notifyFailure");
   try {
-    await expect(controller.control("resume-failure", "running")).rejects.toThrow("MCP 配置");
+    await rejects(controller.control("resume-failure", "running"), { message: /MCP 配置/u });
     expect(failures).toHaveBeenCalledTimes(1);
     expect(failures.mock.calls[0]?.[0]).toMatchObject({
       error: { message: containingText("MCP 配置") },

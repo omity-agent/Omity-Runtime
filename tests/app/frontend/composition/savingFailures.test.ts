@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { DraftSaver } from "../../../../src/app/frontend/services/scheduling/draftSaver";
 
@@ -27,7 +28,7 @@ test("draft flush exposes HTTP failures and subsequent saves remain serialized",
     );
   try {
     saver.schedule("first draft", 1);
-    await expect(saver.flush()).rejects.toThrow("draft unavailable");
+    await rejects(saver.flush(), { message: /draft unavailable/u });
     failing = false;
     saver.schedule("second draft", 2);
     const first = saver.flush();

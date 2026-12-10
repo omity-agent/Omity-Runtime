@@ -4,11 +4,15 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { sessionOptionsSchema } from "../../../../src/app/contracts/results";
+import { abbreviateHomePath } from "../../../../src/infrastructure/configuration/configuredPath";
 import { readDefinitionRecord } from "../../../../src/infrastructure/database/records/session/metadata";
 import { containingItems, partialObject } from "../../../support/asymmetric";
 import { writeFixtureYaml } from "../../../support/configuration";
 import { scopedEnvironment } from "../../../support/scopedEnvironment";
 import { liveApplication } from "../liveApplication";
+
+const skillIndex = (prompt: string) =>
+  prompt.slice(prompt.indexOf("Index:"), prompt.indexOf("Last configured"));
 
 test("sessions apply configured prompt switches and append only opted-in skill bodies", async () => {
   await using app = liveApplication();
@@ -49,14 +53,16 @@ test("sessions apply configured prompt switches and append only opted-in skill b
   });
   const snapshot = (id: string) =>
       readDefinitionRecord(app.controller.database.db, id).prefix.systemPrompt,
+    listed = `${abbreviateHomePath(directory).replaceAll("\\", "/")}\n├── report/SKILL.md # Use write-report`,
     original = await app.createSession();
   await app.waitForRun(original.id);
   const baseline = snapshot(original.id);
   expect(baseline.startsWith("Header: ~/example workspace\n\nOptional prompt.\n\nIndex:")).toBe(
     true,
   );
-  expect(baseline).toContain("review/SKILL.md # Use review-work");
-  expect(baseline).toContain("report/SKILL.md # Use write-report");
+  expect(skillIndex(baseline)).toBe(
+    `Index:\n${listed}\n└── review/SKILL.md # Use review-work\n\n`,
+  );
   expect(baseline.endsWith("Last configured prompt.")).toBe(true);
   expect(baseline).not.toContain("<review-work_skill>");
   expect(baseline).not.toContain("<write-report_skill>");
@@ -73,7 +79,12 @@ test("sessions apply configured prompt switches and append only opted-in skill b
   const selected = await app.createSession({
       promptSelection: { disabledPrompts: ["optional.md"], enabledSkills: ["review-work"] },
     }),
-    expected = `${baseline.replace("Optional prompt.\n\n", "")}\n\n${appended}`;
+    expected = [
+      "Header: ~/example workspace",
+      `Index:\n${listed.replace("├──", "└──")}`,
+      "Last configured prompt.",
+      appended,
+    ].join("\n\n");
   await app.waitForRun(selected.id);
   expect(snapshot(selected.id)).toBe(expected);
   expect(app.requests.at(-1)).toMatchObject({

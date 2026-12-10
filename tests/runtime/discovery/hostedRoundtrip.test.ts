@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { HumanMessage, ToolMessage } from "@langchain/core/messages";
 
@@ -38,7 +39,7 @@ test.each(["responses", "messages"] as const)(
     const restored = required(db.history("discovery").at(-1));
     expect(required(modelTokenUsage(restored)).cacheReadTokens).toBeUndefined();
     expect(toModelMessages([restored], api)).toEqual(toModelMessages([response], api));
-    await expect(
+    await rejects(
       streamAiModel({
         ...options,
         messages: [
@@ -47,7 +48,8 @@ test.each(["responses", "messages"] as const)(
           new ToolMessage({ content: "found", name: "find_file", tool_call_id: "call-1" }),
         ],
       }),
-    ).rejects.toThrow("request captured");
+      { message: /request captured/u },
+    );
     expect(requests).toHaveLength(2);
     if (api === "responses") {
       for (const request of requests) {

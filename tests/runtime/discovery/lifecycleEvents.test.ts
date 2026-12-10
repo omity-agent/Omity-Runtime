@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { createResponsesWebsocketFetch } from "../../../src/agent/model/responsesWebsocket";
 import { captureError, summarizeError } from "../../../src/failures/details";
@@ -72,7 +73,7 @@ test("Responses request cancellation closes the active WebSocket", async () => {
         signal: controller.signal,
       },
     );
-    await expect(response.text()).rejects.toThrow("request cancelled");
+    await rejects(response.text(), { message: /request cancelled/u });
     await closed.promise;
   } finally {
     globalThis.fetch = previousFetch;
@@ -89,13 +90,14 @@ test("an already cancelled Responses request never starts a WebSocket handshake"
     previousFetch = globalThis.fetch;
   globalThis.fetch = runtime.fetch;
   try {
-    await expect(
+    await rejects(
       createResponsesWebsocketFetch({ apiKey: "test-key" })("http://cancelled.invalid/responses", {
         body: JSON.stringify({ input: [], model: "test-model" }),
         method: "POST",
         signal: AbortSignal.abort(new Error("cancelled before connect")),
       }),
-    ).rejects.toThrow("cancelled before connect");
+      { message: /cancelled before connect/u },
+    );
     expect(connections).toBe(0);
   } finally {
     globalThis.fetch = previousFetch;

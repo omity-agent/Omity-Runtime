@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { google } from "@ai-sdk/google";
 import { HumanMessage } from "@langchain/core/messages";
@@ -64,14 +65,15 @@ test.each([...geminiApis])(
   "%s surfaces HTTP errors without executing application tools",
   async (api) => {
     await using wire = geminiWire(api);
-    await expect(
+    await rejects(
       streamAiModel({
         messages: [new HumanMessage("Echo hello")],
         sessionId: "http-error",
         settings: wire.settings,
         tools: aiModelTools([echoDefinition], api),
       }),
-    ).rejects.toThrow("request captured");
+      { message: /request captured/u },
+    );
     expect(wire.requests).toHaveLength(1);
   },
 );
@@ -82,14 +84,15 @@ test.each([...geminiApis])("%s rejects built-in tools before sending requests", 
     google.tools.codeExecution({}),
     google.tools.urlContext({}),
   ]) {
-    await expect(
+    await rejects(
       streamAiModel({
         messages: [new HumanMessage("Use a built-in tool")],
         sessionId: "blocked-tool",
         settings: wire.settings,
         tools: { built_in: tool },
       }),
-    ).rejects.toThrow("供应商内置工具已禁用");
+      { message: /供应商内置工具已禁用/u },
+    );
   }
   expect(wire.requests).toHaveLength(0);
 });
@@ -98,28 +101,30 @@ test.each(["none", "xhigh", "max"] as const)(
   async (reasoning_effort) => {
     await using wire = geminiWire("interactions");
     wire.settings.model.reasoning_effort = reasoning_effort;
-    await expect(
+    await rejects(
       streamAiModel({
         messages: [new HumanMessage("Think")],
         sessionId: "unsupported-reasoning",
         settings: wire.settings,
         tools: {},
       }),
-    ).rejects.toThrow("Gemini Interactions API 不支持 reasoning_effort");
+      { message: /Gemini Interactions API 不支持 reasoning_effort/u },
+    );
     expect(wire.requests).toHaveLength(0);
   },
 );
 test("Generate Content maps reasoning to a budget for Gemini 2.5", async () => {
   await using wire = geminiWire("generate-content");
   wire.settings.model.model = "gemini-2.5-flash";
-  await expect(
+  await rejects(
     streamAiModel({
       messages: [new HumanMessage("Think")],
       sessionId: "budget",
       settings: wire.settings,
       tools: {},
     }),
-  ).rejects.toThrow("request captured");
+    { message: /request captured/u },
+  );
   expect(wire.requests[0]?.body).toMatchObject({
     generationConfig: {
       thinkingConfig: { includeThoughts: true, thinkingBudget: anyValue(Number) },

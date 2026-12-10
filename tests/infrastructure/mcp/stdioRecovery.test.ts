@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 import { join } from "node:path";
 
 import { z } from "zod";
@@ -45,7 +46,7 @@ test("real MCP process crash rejects the interrupted call and the next call uses
   } finally {
     await client.close();
   }
-  await expect(client.listTools({})).rejects.toThrow("正在关闭");
+  await rejects(client.listTools({}), { message: /正在关闭/u });
 }, 10_000);
 test("closing a real MCP process immediately rejects new requests", async () => {
   const client = await RestartingStdioClient.create(
@@ -57,7 +58,7 @@ test("closing a real MCP process immediately rejects new requests", async () => 
     closing = client.close(),
     concurrentClose = client.close();
   try {
-    await expect(client.listTools({})).rejects.toThrow("正在关闭");
+    await rejects(client.listTools({}), { message: /正在关闭/u });
     await Promise.all([closing, concurrentClose]);
     expect(client.getProtocolEra()).toBeUndefined();
   } finally {

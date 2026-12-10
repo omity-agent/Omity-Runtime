@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { z } from "zod";
 
@@ -101,13 +102,14 @@ test.each([
       port: 0,
     });
     try {
-      await expect(
+      await rejects(
         restrictedModelFetch(api)(server.url, {
           body: JSON.stringify({ model: "test", ...options }),
           headers: { "content-type": "application/json" },
           method: "POST",
         }),
-      ).rejects.toThrow("供应商内置工具已禁用");
+        { message: /供应商内置工具已禁用/u },
+      );
       expect(requests).toBe(0);
     } finally {
       await server.stop(true);

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
 import { startRecordingProxy } from "./localProxyFixture";
@@ -69,7 +70,7 @@ test("proxy failure never retries the target directly", async () => {
     runtime = createNetworkRuntime(() => brokenProxy.url.href);
   await brokenProxy.stop(true);
   try {
-    await expect(runtime.fetch(target.url)).rejects.toThrow();
+    await rejects(runtime.fetch(target.url));
     expect(directRequests).toBe(0);
   } finally {
     await runtime.close();

@@ -17,7 +17,7 @@
   "skills": {
     "duplicateName": "Skill 名称重复：{{skillName}}",
     "unknownToggle": "未知 Skill 开关：{{skillName}}",
-    "noneEnabled": "└── 当前没有启用的 Skill。",
+    "noneListed": "└── 当前没有可读取的 Skill。",
     "frontMatterMissing": "Skill 缺少 YAML front matter：{{path}}"
   },
   "failure": {
