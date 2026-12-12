@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { isPlainObject } from "es-toolkit";
 
-import { createResponsesWebsocketFetch } from "../../../../src/agent/model/responsesWebsocket";
+import { restrictedModelFetch } from "../../../../src/agent/model/restrictedFetch";
 import { captureError, summarizeError } from "../../../../src/failures/details";
 import { createNetworkRuntime } from "../../../../src/infrastructure/network/installNetworking";
 import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
@@ -17,15 +17,16 @@ async function streamFailure(mode: FramedOriginMode, proxied = false) {
     previousFetch = globalThis.fetch;
   globalThis.fetch = runtime.fetch;
   try {
-    const response = await createResponsesWebsocketFetch({ apiKey: "private-api-key" })(
-      origin.url,
-      {
-        body: JSON.stringify({ input: "private-prompt", model: "test-model" }),
-        headers: { cookie: "private-request-cookie=secret" },
-        method: "POST",
-        signal: AbortSignal.timeout(3000),
-      },
-    );
+    const response = await restrictedModelFetch(
+      "responses",
+      {},
+      { apiKey: "private-api-key" },
+    )(origin.url, {
+      body: JSON.stringify({ input: "private-prompt", model: "test-model" }),
+      headers: { cookie: "private-request-cookie=secret" },
+      method: "POST",
+      signal: AbortSignal.timeout(3000),
+    });
     let failure: unknown;
     try {
       if (mode === "hold") {

@@ -12,7 +12,7 @@ try {
   });
   const { buildAiModel } = await import("../../../src/agent/model/provider"),
     { createCodexConnection } = await import("../../../src/infrastructure/openai/oauthConnection"),
-    { createResponsesWebsocketFetch } = await import("../../../src/agent/model/responsesWebsocket"),
+    { restrictedModelFetch } = await import("../../../src/agent/model/restrictedFetch"),
     { McpClientPool } = await import("../../../src/infrastructure/mcp/client/pool"),
     { Logger } = await import("../../../src/infrastructure/logging/logger"),
     settings = testSettings();
@@ -28,13 +28,14 @@ try {
         tokenUrl: "http://auth.invalid/token",
       }),
     }),
-    response = await createResponsesWebsocketFetch(connection.websocket)(
-      "http://codex.invalid/responses",
-      {
-        body: JSON.stringify({ input: [], model: "test" }),
-        method: "POST",
-      },
-    ),
+    response = await restrictedModelFetch(
+      "responses",
+      {},
+      connection.websocket,
+    )("http://codex.invalid/responses", {
+      body: JSON.stringify({ input: [], model: "test" }),
+      method: "POST",
+    }),
     pool = new McpClientPool(
       {
         fixture: {

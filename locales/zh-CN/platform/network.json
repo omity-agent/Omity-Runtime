@@ -7,7 +7,6 @@
   },
   "outbound": {
     "closed": "出站网络已关闭",
-    "closedDuringRequest": "出站网络已关闭",
     "layerMissing": "Codex 请求需要先安装统一出站网络层",
     "protocolUnsupported": "统一代理请求层不支持此协议：{{protocol}}",
     "preconnectUnsupported": "统一代理请求层不支持绕过代理的 fetch.preconnect",

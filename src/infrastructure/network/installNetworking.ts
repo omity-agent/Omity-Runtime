@@ -31,21 +31,24 @@ export function createNetworkRuntime(resolveProxy?: ResolveOutboundProxy) {
           }),
         );
       }
-      const options: UndiciRequestInit = {
-        ...(input instanceof Request ? requestOptions(input) : {}),
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Bun and Undici declare distinct Fetch types; the shared request options pass through without conversion.
-        ...(init as UndiciRequestInit),
-        dispatcher:
-          policy === "explicit"
-            ? explicitHeaderDispatcher(
-                transport.dispatcher,
-                new Headers(
-                  init?.headers ?? (input instanceof Request ? input.headers : undefined),
-                ),
-              )
-            : transport.dispatcher,
-        duplex: "half",
-      };
+      const dispatcher = transport.dispatcher(
+          init?.signal ?? (input instanceof Request ? input.signal : undefined),
+        ),
+        options: UndiciRequestInit = {
+          ...(input instanceof Request ? requestOptions(input) : {}),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Bun and Undici declare distinct Fetch types; the shared request options pass through without conversion.
+          ...(init as UndiciRequestInit),
+          dispatcher:
+            policy === "explicit"
+              ? explicitHeaderDispatcher(
+                  dispatcher,
+                  new Headers(
+                    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+                  ),
+                )
+              : dispatcher,
+          duplex: "half",
+        };
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Preserve Undici response identity and streaming metadata across Bun's distinct Fetch declaration.
       return (await undiciFetch(url, options)) as unknown as Response;
     },

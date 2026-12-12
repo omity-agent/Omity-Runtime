@@ -1,43 +1,41 @@
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
+import { Socket } from "node:net";
 
-import type { DiagnosticsChannel, Dispatcher } from "undici/index.js";
+import { isObject } from "es-toolkit/compat";
+import type { Dispatcher } from "undici/index.js";
 
 import { connectionContext, ConnectionEvidence } from "./connectionEvidence";
-import { forwardDispatchHandler } from "./dispatchProxied";
-interface ChannelMessages {
-  "undici:client:sendHeaders": DiagnosticsChannel.ClientSendHeadersMessage;
-  "undici:request:create": DiagnosticsChannel.RequestCreateMessage;
-  "undici:request:error": DiagnosticsChannel.RequestErrorMessage;
-  "undici:request:headers": DiagnosticsChannel.RequestHeadersMessage;
+const peers = new WeakMap<object, ConnectionEvidence>();
+function requestCreated(message: unknown) {
+  const evidence = connectionContext.getStore();
+  if (evidence && isObject(message) && "request" in message && isObject(message.request)) {
+    const { request } = message;
+    if ("upgrade" in request && request.upgrade === "websocket") {
+      peers.set(request, evidence);
+    }
+  }
 }
-const requests = new WeakMap<object, ConnectionEvidence>(),
-  subscribers = [
-    subscriber("undici:client:sendHeaders", ({ request, socket }) =>
-      requests.get(request)?.capturePeer(socket),
-    ),
-    subscriber("undici:request:create", ({ request }) => {
-      const evidence = connectionContext.getStore();
-      if (evidence && "upgrade" in request && request.upgrade === "websocket") {
-        requests.set(request, evidence);
-      }
-    }),
-    subscriber("undici:request:error", ({ request, error }) => requests.get(request)?.fail(error)),
-    subscriber("undici:request:headers", ({ request, response }) =>
-      requests.get(request)?.captureResponse(response),
-    ),
-  ];
+function sendingHeaders(message: unknown) {
+  if (
+    isObject(message) &&
+    "request" in message &&
+    isObject(message.request) &&
+    "socket" in message &&
+    message.socket instanceof Socket
+  ) {
+    peers.get(message.request)?.capturePeer(message.socket);
+  }
+}
 let consumers = 0;
 export function registerHandshakeChannels() {
   if (consumers++ === 0) {
-    for (const [name, listener] of subscribers) {
-      subscribe(name, listener);
-    }
+    subscribe("undici:request:create", requestCreated);
+    subscribe("undici:client:sendHeaders", sendingHeaders);
   }
   return () => {
     if (--consumers === 0) {
-      for (const [name, listener] of subscribers) {
-        unsubscribe(name, listener);
-      }
+      unsubscribe("undici:request:create", requestCreated);
+      unsubscribe("undici:client:sendHeaders", sendingHeaders);
     }
   };
 }
@@ -49,26 +47,24 @@ export class SocketHandshake {
   observe(dispatcher: Dispatcher) {
     return dispatcher.compose((dispatch) => (options, handler) => {
       const evidence = new ConnectionEvidence(),
-        observed = forwardDispatchHandler(handler, {
-          onRequestUpgrade(controller, status, headers, socket) {
-            evidence.attach(socket);
-            return handler.onRequestUpgrade?.(controller, status, headers, socket);
-          },
-        });
+        upgrade = handler.onRequestUpgrade?.bind(handler),
+        start = handler.onResponseStart?.bind(handler),
+        fail = handler.onResponseError?.bind(handler);
       this.attempts.push(evidence);
-      return connectionContext.run(evidence, dispatch, options, observed);
+      handler.onRequestUpgrade = (controller, status, headers, socket) => {
+        evidence.captureResponse(controller, status, headers);
+        evidence.attach(socket);
+        return upgrade?.(controller, status, headers, socket);
+      };
+      handler.onResponseStart = (controller, status, headers, statusText) => {
+        evidence.captureResponse(controller, status, headers);
+        start?.(controller, status, headers, statusText);
+      };
+      handler.onResponseError = (controller, error) => {
+        evidence.fail(error);
+        fail?.(controller, error);
+      };
+      return connectionContext.run(evidence, dispatch, options, handler);
     });
   }
-}
-function subscriber<Name extends keyof ChannelMessages>(
-  name: Name,
-  listener: (message: ChannelMessages[Name]) => void,
-) {
-  return [
-    name,
-    (message: unknown) => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Undici owns these channel payloads; repeated validation would add overhead to every request.
-      listener(message as ChannelMessages[Name]);
-    },
-  ] as const;
 }

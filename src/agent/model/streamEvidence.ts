@@ -16,6 +16,9 @@ export class StreamEvidence {
   elapsed(timestamp: number) {
     return Math.round(timestamp - this.started);
   }
+  get connected() {
+    return this.openedAt !== undefined;
+  }
   opened() {
     this.openedAt = performance.now();
   }

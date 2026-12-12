@@ -3,7 +3,7 @@ import { rejects } from "node:assert/strict";
 
 import { isPlainObject } from "es-toolkit";
 
-import { createResponsesWebsocketFetch } from "../../../src/agent/model/responsesWebsocket";
+import { restrictedModelFetch } from "../../../src/agent/model/restrictedFetch";
 import { captureError } from "../../../src/failures/details";
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
 import { CloudflareCookieStore } from "../../../src/infrastructure/openai/cloudflareStore";
@@ -60,15 +60,16 @@ test("Codex WebSocket uses the selected proxy and the official wire protocol", a
   ]);
   globalThis.fetch = runtime.fetch;
   try {
-    const response = await createResponsesWebsocketFetch(connection.websocket)(
-      "http://socket.invalid/responses",
-      {
-        body: JSON.stringify({ input: [], model: "test-model", store: false, stream: true }),
-        headers: { "content-type": "application/json", "session-id": "test-session" },
-        method: "POST",
-        signal: AbortSignal.timeout(2000),
-      },
-    );
+    const response = await restrictedModelFetch(
+      "responses",
+      {},
+      connection.websocket,
+    )("http://socket.invalid/responses", {
+      body: JSON.stringify({ input: [], model: "test-model", store: false, stream: true }),
+      headers: { "content-type": "application/json", "session-id": "test-session" },
+      method: "POST",
+      signal: AbortSignal.timeout(2000),
+    });
     expect(await response.text()).toContain("event: response.completed");
     expect(destinations).toEqual(["http://socket.invalid/responses"]);
     expect(proxy.methods).toEqual(["GET"]);
@@ -93,6 +94,8 @@ test("Codex WebSocket uses the selected proxy and the official wire protocol", a
         model: "test-model",
         store: false,
         stream: true,
+        tool_choice: "none",
+        tools: [],
         type: "response.create",
       },
     ]);
@@ -116,9 +119,13 @@ test("rejected WebSocket handshakes expose HTTP status and request ID", async ()
     previousFetch = globalThis.fetch;
   globalThis.fetch = runtime.fetch;
   try {
-    const response = await createResponsesWebsocketFetch({
-      apiKey: "test-key",
-    })(new URL("/responses", target.url), {
+    const response = await restrictedModelFetch(
+      "responses",
+      {},
+      {
+        apiKey: "test-key",
+      },
+    )(new URL("/responses", target.url), {
       body: JSON.stringify({ input: [], model: "test-model", stream: true }),
       method: "POST",
     });
@@ -159,10 +166,14 @@ test("WebSocket proxy failures do not open a direct connection", async () => {
   await proxy.stop(true);
   globalThis.fetch = runtime.fetch;
   try {
-    const response = await createResponsesWebsocketFetch({ apiKey: "test-key" })(
-      new URL("/responses", target.url),
-      { body: JSON.stringify({ input: [], model: "test-model" }), method: "POST" },
-    );
+    const response = await restrictedModelFetch(
+      "responses",
+      {},
+      { apiKey: "test-key" },
+    )(new URL("/responses", target.url), {
+      body: JSON.stringify({ input: [], model: "test-model" }),
+      method: "POST",
+    });
     await rejects(response.text(), { message: /Responses WebSocket 连接失败/u });
     expect(directRequests).toBe(0);
   } finally {

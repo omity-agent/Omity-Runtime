@@ -2,8 +2,8 @@ import { set } from "es-toolkit/compat";
 import { z } from "zod";
 
 import { localize } from "../../i18n/server";
-import type { OutboundFetch } from "../../infrastructure/network/explicitHeaders";
 import type { ModelApi, ModelSettings } from "../../types";
+import { type ResponsesWebsocketSettings, sendResponsesWebsocket } from "./responsesWebsocket";
 import { isStrictSchema } from "./tools/eligibility";
 const modelToolPolicy = {
     allowedTypes: {
@@ -48,10 +48,10 @@ export function sdkGenerationOptions(model: GenerationSettings) {
 export function restrictedModelFetch(
   api: ModelApi,
   model: GenerationSettings,
-  fetch?: OutboundFetch,
+  websocket?: ResponsesWebsocketSettings,
 ) {
   const { reasoningEffort, textVerbosity } = sdkGenerationOptions(model),
-    restricted: OutboundFetch = async (input, init) => {
+    restricted = async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init),
         body = modelRequestSchema.parse(await request.json());
       for (const tool of body.tools) {
@@ -89,10 +89,13 @@ export function restrictedModelFetch(
       if (model.verbosity !== textVerbosity && (api === "responses" || api === "completions")) {
         set(body, api === "responses" ? "text.verbosity" : "verbosity", model.verbosity);
       }
+      if (websocket) {
+        return sendResponsesWebsocket(request, body, websocket);
+      }
       const headers = new Headers(request.headers),
         serializedBody = JSON.stringify(body);
       headers.delete("content-length");
-      return (fetch ?? globalThis.fetch)(
+      return globalThis.fetch(
         new Request(request, { body: serializedBody, headers, method: request.method }),
         { body: serializedBody, method: request.method },
       );

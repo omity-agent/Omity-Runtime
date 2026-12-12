@@ -1,10 +1,8 @@
-import { parseToolInput } from "../../../fileLinks/toolInput";
 import { localize } from "../../frontend/i18n";
 import type { DisplayEvent } from "../contracts/projection";
 type ToolDelta = Extract<DisplayEvent, { kind: "tool_call_delta" }>["value"];
 export interface ToolPart {
   args: string;
-  argumentEnds: number[];
   formal?: true;
   freeform?: boolean;
   id?: string;
@@ -14,10 +12,8 @@ export interface ToolPart {
   providerExecuted?: true;
 }
 export function beginToolPart(delta: ToolDelta): ToolPart {
-  const args = delta.argumentsText ?? delta.argumentsDelta ?? "";
   return {
-    args,
-    argumentEnds: args ? [args.length] : [],
+    args: delta.argumentsText ?? delta.argumentsDelta ?? "",
     ...(delta.freeform ? { freeform: true } : {}),
     ...(delta.idDelta ? { id: delta.idDelta } : {}),
     index: delta.index,
@@ -30,31 +26,11 @@ export function extendToolPart(part: ToolPart, delta: ToolDelta) {
   if (part.index !== delta.index) {
     throw new Error(localize("diagnostics:transcript.streamPartIndexChanged"));
   }
-  if (delta.argumentsText === undefined) {
-    part.args += delta.argumentsDelta ?? "";
-    if (delta.argumentsDelta) {
-      part.argumentEnds.push(part.args.length);
-    }
-  } else {
-    part.args = delta.argumentsText;
-    part.argumentEnds = part.args ? [part.args.length] : [];
-  }
+  part.args = delta.argumentsText ?? part.args + (delta.argumentsDelta ?? "");
   part.freeform ??= delta.freeform;
   part.providerExecuted ??= delta.providerExecuted;
   if (delta.idDelta) {
     part.id = (part.id ?? "") + delta.idDelta;
   }
   part.name += delta.nameDelta ?? "";
-}
-export function latestParsedInput(part: ToolPart) {
-  if (part.freeform) {
-    return undefined;
-  }
-  for (let index = part.argumentEnds.length - 1; index >= 0; index -= 1) {
-    const input = parseToolInput(part.args.slice(0, part.argumentEnds[index]));
-    if (input !== undefined) {
-      return input;
-    }
-  }
-  return undefined;
 }

@@ -7,7 +7,6 @@ import { localize } from "../../i18n/server";
 import { conversationHeaders } from "../../infrastructure/openai/conversationHeaders";
 import { createCodexConnection } from "../../infrastructure/openai/oauthConnection";
 import type { ModelApi, ModelSettings, Settings } from "../../types";
-import { createResponsesWebsocketFetch } from "./responsesWebsocket";
 import { restrictedModelFetch, sdkGenerationOptions } from "./restrictedFetch";
 export function buildAiModel(settings: Settings, codexVersion?: string) {
   return buildConfiguredAiModel(settings.model, codexVersion);
@@ -127,11 +126,7 @@ function providerOptions(model: ModelSettings, codexVersion?: string) {
     return {
       apiKey: connection.apiKey,
       baseURL: connection.baseURL,
-      fetch: restrictedModelFetch(
-        "responses",
-        model,
-        createResponsesWebsocketFetch(connection.websocket),
-      ),
+      fetch: restrictedModelFetch("responses", model, connection.websocket),
     };
   }
   const apiKey = process.env[model.apiKeyEnv];
@@ -140,8 +135,7 @@ function providerOptions(model: ModelSettings, codexVersion?: string) {
       localize("agent:model.apiKeyEnvironmentMissing", { variableName: model.apiKeyEnv }),
     );
   }
-  const transport =
-    model.adapter === "responses-websocket" ? createResponsesWebsocketFetch({ apiKey }) : undefined;
+  const transport = model.adapter === "responses-websocket" ? { apiKey } : undefined;
   return {
     apiKey,
     ...(model.baseURL ? { baseURL: model.baseURL } : {}),

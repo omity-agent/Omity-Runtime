@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { createResponsesWebsocketFetch } from "../../../../src/agent/model/responsesWebsocket";
+import { restrictedModelFetch } from "../../../../src/agent/model/restrictedFetch";
 import { captureError, summarizeError } from "../../../../src/failures/details";
 import { createNetworkRuntime } from "../../../../src/infrastructure/network/installNetworking";
 import {
@@ -13,20 +13,21 @@ import { type RetryOriginMode, startRetryOrigin } from "./retryOrigin";
 async function runRetriedRequest(mode: RetryOriginMode) {
   const origin = await startRetryOrigin(mode),
     runtime = createNetworkRuntime(async () => {}),
-    transport = createSocketTransport(origin.dispatcher),
+    transport = createSocketTransport(() => origin.dispatcher),
     previousFetch = globalThis.fetch;
   registerSocketTransport(runtime.fetch, transport.connect);
   globalThis.fetch = runtime.fetch;
   try {
-    const response = await createResponsesWebsocketFetch({ apiKey: "private-api-key" })(
-      `${origin.url}/responses?secret=private-query`,
-      {
-        body: JSON.stringify({ input: [], model: "test-model" }),
-        headers: { cookie: "private-request-cookie=secret" },
-        method: "POST",
-        signal: AbortSignal.timeout(3000),
-      },
-    );
+    const response = await restrictedModelFetch(
+      "responses",
+      {},
+      { apiKey: "private-api-key" },
+    )(`${origin.url}/responses?secret=private-query`, {
+      body: JSON.stringify({ input: [], model: "test-model" }),
+      headers: { cookie: "private-request-cookie=secret" },
+      method: "POST",
+      signal: AbortSignal.timeout(3000),
+    });
     let failure: unknown;
     try {
       const text = await response.text();

@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { Socket } from "node:net";
 import { promisify } from "node:util";
 
-import { createResponsesWebsocketFetch } from "../../../src/agent/model/responsesWebsocket";
+import { restrictedModelFetch } from "../../../src/agent/model/restrictedFetch";
 import { captureError } from "../../../src/failures/details";
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
 test("wss:// retains the HTTP proxy's default CONNECT route", async () => {
@@ -33,14 +33,15 @@ test("wss:// retains the HTTP proxy's default CONNECT route", async () => {
     previousFetch = globalThis.fetch;
   globalThis.fetch = runtime.fetch;
   try {
-    const response = await createResponsesWebsocketFetch({ apiKey: "test-key" })(
-        "https://secure-socket.invalid/responses",
-        {
-          body: JSON.stringify({ input: [], model: "test-model" }),
-          method: "POST",
-          signal: AbortSignal.timeout(2000),
-        },
-      ),
+    const response = await restrictedModelFetch(
+        "responses",
+        {},
+        { apiKey: "test-key" },
+      )("https://secure-socket.invalid/responses", {
+        body: JSON.stringify({ input: [], model: "test-model" }),
+        method: "POST",
+        signal: AbortSignal.timeout(2000),
+      }),
       failure: unknown = await response.text().catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(Error);
     if (!(failure instanceof Error)) {

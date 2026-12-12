@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { promisify } from "node:util";
 
-import { createResponsesWebsocketFetch } from "../../../../src/agent/model/responsesWebsocket";
+import { restrictedModelFetch } from "../../../../src/agent/model/restrictedFetch";
 import { captureError, summarizeError } from "../../../../src/failures/details";
 import type { ResolveOutboundProxy } from "../../../../src/infrastructure/network/dispatchProxied";
 import { createNetworkRuntime } from "../../../../src/infrastructure/network/installNetworking";
@@ -15,14 +15,15 @@ async function requestFailure(resolveProxy: ResolveOutboundProxy) {
     previousFetch = globalThis.fetch;
   globalThis.fetch = runtime.fetch;
   try {
-    const response = await createResponsesWebsocketFetch({ apiKey: "private-key" })(
-      "https://chatgpt.test/responses?private-query=secret",
-      {
-        body: JSON.stringify({ input: [], model: "test-model" }),
-        method: "POST",
-        signal: AbortSignal.timeout(3000),
-      },
-    );
+    const response = await restrictedModelFetch(
+      "responses",
+      {},
+      { apiKey: "private-key" },
+    )("https://chatgpt.test/responses?private-query=secret", {
+      body: JSON.stringify({ input: [], model: "test-model" }),
+      method: "POST",
+      signal: AbortSignal.timeout(3000),
+    });
     let failure: unknown;
     try {
       await response.text();

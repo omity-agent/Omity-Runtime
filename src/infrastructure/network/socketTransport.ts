@@ -27,7 +27,7 @@ export function openOutboundSocket(url: URL, headers: Headers) {
   }
   return connect(url, headers);
 }
-export function createSocketTransport(dispatcher: Dispatcher) {
+export function createSocketTransport(dispatcher: (signal: AbortSignal) => Dispatcher) {
   const sockets = new Map<WebSocket, SocketHandshake>(),
     releaseChannels = registerHandshakeChannels();
   let closed = false;
@@ -51,16 +51,24 @@ export function createSocketTransport(dispatcher: Dispatcher) {
         throw new Error(localize("network:outbound.closed"));
       }
       const handshake = new SocketHandshake(),
+        lifetime = new AbortController(),
         socket = new WebSocket(url, {
           dispatcher: explicitHeaderDispatcher(
-            handshake.observe(dispatcher),
+            handshake.observe(dispatcher(lifetime.signal)),
             headers,
             websocketHandshakeHeaders,
           ),
           headers: [...headers],
         });
       sockets.set(socket, handshake);
-      socket.addEventListener("close", () => sockets.delete(socket), { once: true });
+      socket.addEventListener(
+        "close",
+        () => {
+          lifetime.abort();
+          sockets.delete(socket);
+        },
+        { once: true },
+      );
       return { handshake, socket };
     },
   };

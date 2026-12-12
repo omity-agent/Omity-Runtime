@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { createResponsesWebsocketFetch } from "../../../src/agent/model/responsesWebsocket";
+import { restrictedModelFetch } from "../../../src/agent/model/restrictedFetch";
 import { captureError, summarizeError } from "../../../src/failures/details";
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
 import { isRetryableModelError } from "../../../src/runtime/transientErrors";
@@ -21,10 +21,14 @@ test("a policy close retains its reason and stream progress without being retrie
     previousFetch = globalThis.fetch;
   globalThis.fetch = runtime.fetch;
   try {
-    const response = await createResponsesWebsocketFetch({ apiKey: "test-key" })(
-      new URL("/responses", target.url),
-      { body: JSON.stringify({ input: [], model: "test-model" }), method: "POST" },
-    );
+    const response = await restrictedModelFetch(
+      "responses",
+      {},
+      { apiKey: "test-key" },
+    )(new URL("/responses", target.url), {
+      body: JSON.stringify({ input: [], model: "test-model" }),
+      method: "POST",
+    });
     let failure: unknown;
     try {
       await response.text();
@@ -64,14 +68,15 @@ test("Responses request cancellation closes the active WebSocket", async () => {
     previousFetch = globalThis.fetch;
   globalThis.fetch = runtime.fetch;
   try {
-    const response = await createResponsesWebsocketFetch({ apiKey: "test-key" })(
-      new URL("/responses", target.url),
-      {
-        body: JSON.stringify({ input: [], model: "test-model" }),
-        method: "POST",
-        signal: controller.signal,
-      },
-    );
+    const response = await restrictedModelFetch(
+      "responses",
+      {},
+      { apiKey: "test-key" },
+    )(new URL("/responses", target.url), {
+      body: JSON.stringify({ input: [], model: "test-model" }),
+      method: "POST",
+      signal: controller.signal,
+    });
     await rejects(response.text(), { message: /request cancelled/u });
     await closed.promise;
   } finally {
@@ -90,7 +95,11 @@ test("an already cancelled Responses request never starts a WebSocket handshake"
   globalThis.fetch = runtime.fetch;
   try {
     await rejects(
-      createResponsesWebsocketFetch({ apiKey: "test-key" })("http://cancelled.invalid/responses", {
+      restrictedModelFetch(
+        "responses",
+        {},
+        { apiKey: "test-key" },
+      )("http://cancelled.invalid/responses", {
         body: JSON.stringify({ input: [], model: "test-model" }),
         method: "POST",
         signal: AbortSignal.abort(new Error("cancelled before connect")),

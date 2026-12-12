@@ -49,7 +49,7 @@ test("concurrent handshakes retain independent responses and exclude ordinary HT
         sockets.connect(new URL("/slow", target.url.href.replace("http:", "ws:")), new Headers()),
       ),
       finishedHandshake(sockets.connect(new URL("ws://concurrent.invalid/fast"), new Headers())),
-      requestDirect("http://concurrent.invalid/ordinary", { dispatcher: transport.dispatcher }),
+      requestDirect("http://concurrent.invalid/ordinary", { dispatcher: transport.dispatcher() }),
     ]);
     await ordinary.body?.cancel();
     for (const [handshake, status, requestId] of [
@@ -92,11 +92,11 @@ test("proxy resolver failures remain observable before an Undici request exists"
   }
 });
 test("diagnostic subscriptions survive another transport closing and are released by the last owner", async () => {
-  const headers = channel("undici:request:headers"),
+  const headers = channel("undici:client:sendHeaders"),
     baseline = headers.hasSubscribers,
     agent = new Agent(),
-    first = createSocketTransport(agent),
-    second = createSocketTransport(agent),
+    first = createSocketTransport(() => agent),
+    second = createSocketTransport(() => agent),
     target = Bun.serve({
       fetch: () =>
         new Response(null, { headers: { "x-request-id": "remaining-owner" }, status: 403 }),

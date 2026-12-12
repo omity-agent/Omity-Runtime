@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 
-import { createResponsesWebsocketFetch } from "../../src/agent/model/responsesWebsocket";
+import { restrictedModelFetch } from "../../src/agent/model/restrictedFetch";
 import { reportBrowserWarning } from "../../src/app/frontend/services/events/console";
 import { type ErrorDetails, summarizeError } from "../../src/failures/details";
 import { transcriptInputRows } from "../../src/infrastructure/database/records/execution/queue/workItems";
@@ -106,7 +106,7 @@ test.each(websocketFailures)("handles $name through the model graph", async (fai
   resources.defer(() => {
     globalThis.fetch = previousFetch;
   });
-  const fetchResponse = createResponsesWebsocketFetch({ apiKey: "test-key" }),
+  const fetchResponse = restrictedModelFetch("responses", {}, { apiKey: "test-key" }),
     model = recoveringModel((signal) => {
       const timeout = AbortSignal.timeout(3000);
       return fetchResponse(new URL("/responses", target.url), {

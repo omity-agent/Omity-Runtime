@@ -21,7 +21,6 @@
     "adapterBranchMissing": "模型适配器分支未覆盖",
     "apiKeyEnvironmentMissing": "缺少环境变量 {{variableName}}",
     "otherRequestWon": "其他模型请求已返回首个 Chunk",
-    "websocketRequestBodyInvalid": "Responses WebSocket 请求正文必须是对象",
     "websocketUrlInvalid": "Responses WebSocket 请求地址应使用 HTTP 或 HTTPS",
     "websocketTextFrameRequired": "Responses WebSocket 响应应为文本帧",
     "websocketEventTypeMissing": "Responses WebSocket 响应缺少事件类型",

@@ -1,3 +1,5 @@
+import { parsePartial } from "json-so-far";
+
 import type { FileLinkSet } from "../../../fileLinks/types";
 import { countTokens } from "../../../runtime/tokenizer";
 import { localize } from "../../frontend/i18n";
@@ -11,7 +13,7 @@ import type {
   TimelinePart,
 } from "../contracts/projection";
 import { streamCallKey } from "../tool/correlation";
-import { beginToolPart, extendToolPart, latestParsedInput, type ToolPart } from "./callAssembly";
+import { beginToolPart, extendToolPart, type ToolPart } from "./callAssembly";
 import { localStreamLinks, optionalStreamLinks } from "./fileLinks";
 type StreamPart = TextPart | ToolPart;
 type TextPart = {
@@ -163,7 +165,7 @@ function displayCall(
   return {
     id: part.id ?? streamCallKey(messageId, partId),
     index: part.index,
-    input: latestParsedInput(part),
+    input: part.freeform ? undefined : parsePartial(inputText, { partialNumbers: true }),
     inputText,
     inputTokens: countTokens(inputText),
     messageId,

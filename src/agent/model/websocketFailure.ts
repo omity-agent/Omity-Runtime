@@ -58,14 +58,9 @@ export class ResponsesWebsocketError extends Error {
   readonly stream?: ReturnType<StreamEvidence["snapshot"]>["stream"];
   readonly timing: ReturnType<StreamEvidence["snapshot"]>["timing"];
   readonly transport?: ReturnType<NonNullable<SocketHandshake["current"]>["snapshot"]>;
-  constructor(
-    url: URL,
-    handshake: SocketHandshake,
-    opened: boolean,
-    event: FailureEvent,
-    progress: StreamEvidence,
-  ) {
+  constructor(url: URL, handshake: SocketHandshake, event: FailureEvent, progress: StreamEvidence) {
     const { current } = handshake,
+      opened = progress.connected,
       cause = current?.error ?? event.error,
       status = current?.status,
       eventMessage = event.message?.trim(),

@@ -3,7 +3,7 @@ import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { TLSSocket } from "node:tls";
 
-import { type DiagnosticsChannel, util } from "undici/index.js";
+import type { Dispatcher } from "undici/index.js";
 export const connectionContext = new AsyncLocalStorage<ConnectionEvidence>();
 export class ConnectionEvidence {
   readonly startedMs = performance.now();
@@ -37,18 +37,21 @@ export class ConnectionEvidence {
   recordRoute(proxy?: string) {
     this.route = proxy ? { origin: new URL(proxy).origin, type: "proxy" } : { type: "direct" };
   }
-  captureResponse(response: DiagnosticsChannel.Response) {
-    const raw = response.headers,
-      values = Array.isArray(raw) ? util.parseHeaders(raw) : raw;
-    this.headers = new Headers(
-      Object.entries(values).flatMap(([name, value]) =>
-        (Array.isArray(value) ? value : value === undefined ? [] : [value]).map(
-          (entry): [string, string] => [name, entry],
-        ),
-      ),
-    );
-    this.protocol = Array.isArray(raw) ? "HTTP/1.1" : "HTTP/2";
-    this.status = response.statusCode;
+  captureResponse(
+    controller: Dispatcher.DispatchController,
+    status: number,
+    headers: Record<string, string | string[] | undefined>,
+  ) {
+    this.headers = new Headers();
+    for (const [name, value] of Object.entries(headers)) {
+      if (value !== undefined) {
+        for (const item of Array.isArray(value) ? value : [value]) {
+          this.headers.append(name, item);
+        }
+      }
+    }
+    this.protocol = Array.isArray(controller.rawHeaders) ? "HTTP/1.1" : "HTTP/2";
+    this.status = status;
     this.durationMs = Math.round(performance.now() - this.startedMs);
   }
   fail(error: Error) {
