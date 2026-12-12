@@ -69,9 +69,8 @@ export const transcript: TranscriptSnapshot = {
       ],
       toolOutputs: {
         [callId]: {
-          content: JSON.stringify({ counts, fullScale, limit }),
-          images: [],
           outputTokens: 28,
+          parts: [{ text: JSON.stringify({ counts, fullScale, limit }), type: "text" }],
         },
       },
     },
@@ -96,7 +95,6 @@ function message(
     content,
     createdAt: observedAt + id,
     id,
-    images: [],
     inputId,
     reasoning: "",
     role,

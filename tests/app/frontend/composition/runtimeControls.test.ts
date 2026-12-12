@@ -116,7 +116,6 @@ test("a pending Fork does not disable another session or override its route", as
           content,
           createdAt: 1,
           id: index + 1,
-          images: [],
           inputId: null,
           reasoning: "",
           role: "user",

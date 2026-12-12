@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { Buffer } from "node:buffer";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type MessageContent, ToolMessage } from "@langchain/core/messages";
@@ -6,9 +7,9 @@ import { isPlainObject as isRecord } from "es-toolkit";
 
 import { localize } from "../../i18n/server";
 import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
-import { writeUniqueFile } from "../../infrastructure/exclusiveCreation";
-import { countTokens } from "../tokenizer";
-import { inspectToolTextContent } from "./blocks";
+import { reserveDirectory, writeUniqueFile } from "../../infrastructure/exclusiveCreation";
+import { normalizeToolContent } from "./blocks";
+import { outputTokenCount, toolOutputParts } from "./multimodal";
 interface LargeToolOutputOptions {
   maxTokens: number;
   sessionId: string;
@@ -17,29 +18,15 @@ export async function redirectLargeToolOutput(
   message: ToolMessage,
   options: LargeToolOutputOptions,
 ) {
-  if (message.status === "error") {
-    return message;
-  }
-  const normalized = inspectToolTextContent(message.content);
-  if (normalized === null || normalized.isError) {
-    return message;
-  }
-  const original = normalized.text,
-    tokens = countTokens(original);
+  const normalized = normalizeToolContent(message.content),
+    parts = toolOutputParts(normalized),
+    tokens = outputTokenCount(parts);
   if (tokens <= options.maxTokens) {
-    return normalized.normalized === message.content
-      ? message
-      : copyToolMessage(message, normalized.normalized);
+    return normalized === message.content ? message : copyToolMessage(message, normalized);
   }
-  const outputPath = await writeLargeToolOutput(original, options.sessionId),
-    content = localize("runtime:output.tooLarge", {
-      count: tokens,
-      path: outputPath,
-    });
-  return copyToolMessage(message, normalized.replaceText(content), {
-    path: outputPath,
-    tokens,
-  });
+  const outputPath = await writeLargeToolOutput(parts, options.sessionId),
+    content = localize("runtime:output.tooLarge", { count: tokens, path: outputPath });
+  return copyToolMessage(message, content, { path: outputPath, tokens });
 }
 function copyToolMessage(
   message: ToolMessage,
@@ -69,8 +56,32 @@ function mergeMetadata(
   }
   return { ...metadata, ...(largeOutput ? { largeOutput } : {}) };
 }
-async function writeLargeToolOutput(content: string, sessionId: string) {
-  const dir = join(resolveSessionPaths(sessionId).dir, "large_output");
-  await mkdir(dir, { recursive: true });
-  return writeUniqueFile(dir, ".txt", content);
+async function writeLargeToolOutput(parts: ReturnType<typeof toolOutputParts>, sessionId: string) {
+  const root = join(resolveSessionPaths(sessionId).dir, "large_output"),
+    first = parts[0];
+  if (parts.length === 1 && first?.type === "text") {
+    await mkdir(root, { recursive: true });
+    return writeUniqueFile(root, ".txt", first.text);
+  }
+  const directory = join(root, await reserveDirectory(root)),
+    path = join(directory, "output.txt"),
+    fragments: string[] = [];
+  let index = 0;
+  try {
+    for (const part of parts) {
+      if (part.type === "text") {
+        fragments.push(part.text);
+        continue;
+      }
+      const name = `${(++index).toString()}.png`,
+        bytes = Buffer.from(part.src.slice(part.src.indexOf(",") + 1), "base64");
+      await new Bun.Image(bytes).png().write(join(directory, name));
+      fragments.push(`![](./${name})`);
+    }
+    await writeFile(path, fragments.join(""));
+    return path;
+  } catch (error) {
+    await rm(directory, { force: true, recursive: true });
+    throw error;
+  }
 }

@@ -2,9 +2,13 @@ import { z } from "zod";
 
 import { fileLinkSetSchema } from "../../../fileLinks/types";
 export const toolOutputSnapshotSchema = z.object({
-  content: z.string(),
-  images: z.array(z.object({ mimeType: z.string(), src: z.string() })),
   outputTokens: z.number().int().nonnegative().optional(),
+  parts: z.array(
+    z.discriminatedUnion("type", [
+      z.object({ text: z.string(), type: z.literal("text") }),
+      z.object({ mimeType: z.string(), src: z.string(), type: z.literal("image") }),
+    ]),
+  ),
 });
 const streamEventBaseSchema = z.object({
   fileLinks: z.array(fileLinkSetSchema).optional(),

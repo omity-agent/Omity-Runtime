@@ -1,5 +1,11 @@
 import type { BaseMessage } from "@langchain/core/messages";
 import { isNotNil } from "es-toolkit";
+
+import type { ToolOutputSnapshot } from "../types";
+
+export function toolPartText(part: ToolOutputSnapshot["parts"][number]) {
+  return part.type === "text" ? part.text : "\n";
+}
 function partText(part: unknown, requireTextType: boolean) {
   if (typeof part === "string") {
     return part;

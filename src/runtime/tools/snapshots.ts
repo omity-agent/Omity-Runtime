@@ -4,15 +4,20 @@ import { stringify } from "yaml";
 
 import { localize } from "../../i18n/server";
 import type { ToolOutputSnapshot } from "../../types";
-import { contentToText } from "../content";
-import { countTokens } from "../tokenizer";
-import { extractToolImages } from "./multimodal";
+import { isContentBlockArray, unwrapToolContent } from "./blocks";
+import { outputTokenCount, toolOutputParts } from "./multimodal";
 export type { ToolOutputSnapshot } from "../../types";
-export function textOutputSnapshot(content: string): ToolOutputSnapshot {
-  return { content, images: [], outputTokens: countTokens(content) };
+
+function outputSnapshot(content: unknown, tokens?: number): ToolOutputSnapshot {
+  const parts = toolOutputParts(content);
+  return { outputTokens: tokens ?? outputTokenCount(parts), parts };
 }
-export function toolOutputText(value: unknown): string {
-  return typeof value === "string" ? value : stringify(value, { lineWidth: 0 }).replace(/\n$/u, "");
+export function providerOutputSnapshot(value: unknown) {
+  const content = unwrapToolContent(value);
+  if (typeof content === "string" || isContentBlockArray(content)) {
+    return outputSnapshot(content);
+  }
+  return outputSnapshot(stringify(value, { lineWidth: 0 }).replace(/\n$/u, ""));
 }
 export function cancelledToolMessage(callId: string, durationMs: number, name?: string) {
   return new ToolMessage({
@@ -41,12 +46,7 @@ function formatDuration(durationMs: number) {
       });
 }
 export function toolOutputSnapshot(message: ToolMessage): ToolOutputSnapshot {
-  const content = contentToText(message.content);
-  return {
-    content,
-    images: extractToolImages(message.content),
-    outputTokens: readLargeOutputTokens(message) ?? countTokens(content),
-  };
+  return outputSnapshot(message.content, readLargeOutputTokens(message));
 }
 export function readLargeOutputTokens(message: ToolMessage) {
   const largeOutput: unknown = message.metadata?.["largeOutput"];

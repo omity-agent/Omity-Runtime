@@ -1,86 +1,97 @@
+import { Buffer } from "node:buffer";
+
 import { isPlainObject as isRecord } from "es-toolkit";
 
 import { localize } from "../../i18n/server";
-import type { ModelApi } from "../../types";
+import type { ToolOutputSnapshot } from "../../types";
+import { countTokens } from "../tokenizer";
 import { isTextBlock, unwrapToolContent } from "./blocks";
-interface ToolImage {
-  src: string;
-  mimeType: string;
+type OutputPart = ToolOutputSnapshot["parts"][number];
+type ToolImage = Extract<OutputPart, { type: "image" }>;
+
+export function outputTokenCount(parts: OutputPart[]) {
+  return parts.reduce(
+    (total, part) => (part.type === "text" ? total + countTokens(part.text) : total),
+    0,
+  );
 }
-export function modelToolOutput(content: unknown, api: ModelApi) {
-  const images: ToolImage[] = [],
-    fragments: string[] = [];
-  collectToolParts(content, images, fragments);
-  const text = fragments.join("");
-  if (images.length === 0) {
-    return { type: "text" as const, value: text };
+
+export function toolOutputParts(value: unknown) {
+  const parts: OutputPart[] = [];
+  collect(value);
+  return parts;
+
+  function collect(input: unknown) {
+    const content = unwrapToolContent(input);
+    if (Array.isArray(content)) {
+      for (const child of content) {
+        collect(child);
+      }
+    } else if (isRecord(content)) {
+      const image = readImage(content);
+      if (image) {
+        parts.push(image);
+      } else {
+        appendText(isTextBlock(content) ? content.text : JSON.stringify(content));
+      }
+    } else if (content != null) {
+      if (
+        typeof content !== "string" &&
+        typeof content !== "number" &&
+        typeof content !== "boolean" &&
+        typeof content !== "bigint"
+      ) {
+        throw new TypeError(
+          localize("runtime:tool.contentTypeUnsupported", { contentType: typeof content }),
+        );
+      }
+      appendText(String(content));
+    }
   }
-  if (api === "completions") {
-    const notice = localize("runtime:tool.imagesUnsupportedByCompletions", {
-      count: images.length,
-    });
-    return { type: "text" as const, value: [text, notice].filter(Boolean).join("\n\n") };
-  }
-  return {
-    type: "content" as const,
-    value: [
-      ...(text ? [{ text, type: "text" as const }] : []),
-      ...images.map(({ mimeType, src }) => ({
-        data: { type: "url" as const, url: new URL(src) },
-        mediaType: mimeType,
-        type: "file" as const,
-      })),
-    ],
-  };
-}
-export function extractToolImages(content: unknown) {
-  const images: ToolImage[] = [];
-  collectToolParts(content, images);
-  return images;
-}
-function collectToolParts(value: unknown, images: ToolImage[], fragments?: string[]) {
-  const { value: content } = unwrapToolContent(value);
-  if (Array.isArray(content)) {
-    for (const part of content) {
-      collectToolParts(part, images, fragments);
+  function appendText(text: string) {
+    const last = parts.at(-1);
+    if (last?.type === "text") {
+      last.text += text;
+    } else if (text) {
+      parts.push({ text, type: "text" });
     }
-  } else if (isRecord(content)) {
-    const image = readImage(content);
-    if (image) {
-      images.push(image);
-    } else if (fragments) {
-      fragments.push(isTextBlock(content) ? content.text : JSON.stringify(content));
-    }
-  } else if (fragments && content != null) {
-    if (
-      typeof content !== "string" &&
-      typeof content !== "number" &&
-      typeof content !== "boolean" &&
-      typeof content !== "bigint"
-    ) {
-      throw new TypeError(
-        localize("runtime:tool.contentTypeUnsupported", { contentType: typeof content }),
-      );
-    }
-    fragments.push(String(content));
   }
 }
-function readImage(value: Record<string, unknown>): ToolImage | null {
-  if (value["type"] === "image") {
-    const { data } = value,
-      mimeType = value["mimeType"] ?? value["mime_type"];
+function readImage(value: Record<string, unknown>): ToolImage | undefined {
+  const { type, data } = value;
+  if (type === "image") {
+    const mimeType = value["mimeType"] ?? value["mime_type"];
     if (typeof data === "string" && typeof mimeType === "string") {
-      return { mimeType, src: `data:${mimeType};base64,${data}` };
+      return inlineImage(mimeType, data);
     }
   }
-  if (value["type"] !== "image_url" && value["type"] !== "input_image") {
-    return null;
+  if (type === "file" && isRecord(data)) {
+    const mimeType = value["mediaType"];
+    if (data["type"] === "url") {
+      return parseImageDataUrl(String(data["url"]));
+    }
+    if (data["type"] === "data" && typeof mimeType === "string" && mimeType.startsWith("image/")) {
+      const bytes: unknown = data["data"];
+      if (typeof bytes === "string") {
+        return inlineImage(mimeType, bytes);
+      }
+      if (bytes instanceof ArrayBuffer || bytes instanceof Uint8Array) {
+        return inlineImage(mimeType, Buffer.from(new Uint8Array(bytes)).toString("base64"));
+      }
+    }
   }
-  const raw = value["image_url"],
-    src: unknown = typeof raw === "string" ? raw : isRecord(raw) ? raw["url"] : null;
-  return typeof src === "string" ? parseImageDataUrl(src) : null;
+  if (type === "image_url" || type === "input_image") {
+    const raw = value["image_url"],
+      src: unknown = isRecord(raw) ? raw["url"] : raw;
+    return typeof src === "string" ? parseImageDataUrl(src) : undefined;
+  }
+  return undefined;
 }
-function parseImageDataUrl(src: string): ToolImage | null {
-  const match = /^data:(?<mimeType>[^;,]+)(?:;[^,]*)*;base64,/i.exec(src);
-  return match?.groups?.["mimeType"] ? { mimeType: match.groups["mimeType"], src } : null;
+function inlineImage(mimeType: string, data: string): ToolImage {
+  return { mimeType, src: `data:${mimeType};base64,${data}`, type: "image" };
+}
+function parseImageDataUrl(src: string): ToolImage | undefined {
+  const match = /^data:(?<mimeType>image\/[^;,]+)(?:;[^,]*)?;base64,/i.exec(src),
+    mimeType = match?.groups?.["mimeType"];
+  return mimeType ? { mimeType, src, type: "image" } : undefined;
 }

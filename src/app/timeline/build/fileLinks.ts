@@ -27,6 +27,9 @@ export function linksFor(
   if (!range) {
     return { fileLinks: matches };
   }
+  return linksInRange(matches, range);
+}
+export function linksInRange(matches: FilePathMatch[], range: { content: string; offset: number }) {
   const { offset, content } = range,
     fileLinks = matches
       .filter(({ position }) => position.start >= offset && position.end <= offset + content.length)

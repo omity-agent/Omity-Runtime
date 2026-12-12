@@ -143,7 +143,7 @@ test("paused cancellation is visible immediately and survives host reconstructio
     ({ parts }) => parts,
   );
   expect(timelineParts.find((part) => part.type === "tool")).toMatchObject({
-    output: { content: "工具运行 0 毫秒后被用户手动终止。" },
+    output: { parts: [{ text: "工具运行 0 毫秒后被用户手动终止。", type: "text" }] },
     phase: "completed",
   });
   first.executions.close();

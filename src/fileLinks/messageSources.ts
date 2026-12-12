@@ -3,9 +3,10 @@ import { randomUUID } from "node:crypto";
 import { AIMessage, type BaseMessage, ToolMessage } from "@langchain/core/messages";
 
 import { localize } from "../i18n/server";
-import { contentToText } from "../runtime/content";
+import { contentToText, toolPartText } from "../runtime/content";
 import { messageReasoning } from "../runtime/reasoning";
 import { freeformCallInput } from "../runtime/tools/arguments";
+import { toolOutputParts } from "../runtime/tools/multimodal";
 import { formatToolInput } from "./toolInput";
 import type { FileLinkSurface } from "./types";
 interface FileLinkSource {
@@ -23,7 +24,7 @@ function messageSources(message: BaseMessage): FileLinkSource[] {
       {
         ownerId: message.tool_call_id,
         surface: "tool_output",
-        text: contentToText(message.content),
+        text: toolOutputParts(message.content).map(toolPartText).join(""),
       },
     ];
   }

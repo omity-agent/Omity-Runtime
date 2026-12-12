@@ -13,12 +13,8 @@ export function langChainClient(client: McpOperations): LangChainClient {
       } catch (error) {
         throw new ToolException(errorMessage(error), error);
       }
-      if (result.isError) {
-        throw new ToolException(
-          result.content
-            .map((block) => (block.type === "text" ? block.text : JSON.stringify(block)))
-            .join("\n") || localize("mcp:tools.executionFailed"),
-        );
+      if (result.isError && result.content.length === 0) {
+        throw new ToolException(localize("mcp:tools.executionFailed"));
       }
       return result;
     },

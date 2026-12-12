@@ -6,10 +6,10 @@ import { isPlainObject } from "es-toolkit";
 import { localize } from "../../i18n/server";
 import { modelText } from "../../runtime/content";
 import { freeformCallInput } from "../../runtime/tools/arguments";
-import { modelToolOutput } from "../../runtime/tools/multimodal";
 import type { ModelApi } from "../../types";
 import { assistantContent, type ModelAssistantPart } from "./assistantContent";
 import { isProviderOptions } from "./providerOptions";
+import { modelToolOutput } from "./toolResults";
 type ModelToolCallPart = Extract<ModelAssistantPart, { type: "tool-call" }>;
 export function toModelMessages(
   messages: BaseMessage[],

@@ -8,7 +8,6 @@ export function prependInstructions(messages: DisplayMessage[], instructions?: s
       content: instructions,
       createdAt: 0,
       id: 0,
-      images: [],
       inputId: null,
       reasoning: "",
       role: "system" as const,

@@ -1,14 +1,15 @@
 import { AIMessage, type BaseMessage } from "@langchain/core/messages";
 import { isPlainObject } from "es-toolkit";
 
-import { assistantContent, toolResultText } from "../../../agent/messages/assistantContent";
+import { assistantContent } from "../../../agent/messages/assistantContent";
+import { toolResultValue } from "../../../agent/messages/toolResults";
 import { countTokens } from "../../../runtime/tokenizer";
 import {
   displayToolInput,
   freeformCallInput,
   toolValueText,
 } from "../../../runtime/tools/arguments";
-import { textOutputSnapshot, toolOutputText } from "../../../runtime/tools/snapshots";
+import { providerOutputSnapshot } from "../../../runtime/tools/snapshots";
 import type { DisplayMessage, DisplayToolCall } from "../contracts/projection";
 export function extractToolActivity(
   message: BaseMessage,
@@ -17,10 +18,10 @@ export function extractToolActivity(
   if (!AIMessage.isInstance(message)) {
     return { toolCalls };
   }
-  const outputs = new Map<string, ReturnType<typeof textOutputSnapshot>>();
+  const outputs = new Map<string, ReturnType<typeof providerOutputSnapshot>>();
   for (const part of assistantContent(message)) {
     if (part.type === "tool-result") {
-      outputs.set(part.toolCallId, textOutputSnapshot(toolResultText(part.output, toolOutputText)));
+      outputs.set(part.toolCallId, providerOutputSnapshot(toolResultValue(part.output)));
     } else if (part.type === "tool-call") {
       const input = displayToolInput(part.input),
         text = toolValueText(input);

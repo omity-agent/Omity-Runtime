@@ -7,12 +7,9 @@ import { localize } from "../../i18n/server";
 import { modelText } from "../../runtime/content";
 import type { ModelApi } from "../../types";
 import { reportedModelUsage } from "../model/usage/providerCounts";
-import {
-  isStoredAssistantPart,
-  type ModelAssistantContent,
-  toolResultText,
-} from "./assistantContent";
+import { isStoredAssistantPart, type ModelAssistantContent } from "./assistantContent";
 import { omitToolItemIds } from "./providerOptions";
+import { toolResultContent } from "./toolResults";
 export function fromModelMessages(
   messages: ModelMessage[],
   assistantId: string,
@@ -40,7 +37,7 @@ export function fromModelMessages(
         if (part.type === "tool-result") {
           result.push(
             new ToolMessage({
-              content: toolResultText(part.output, JSON.stringify),
+              content: toolResultContent(part.output),
               id: `${assistantId}:tool:${part.toolCallId}`,
               name: part.toolName,
               tool_call_id: part.toolCallId,

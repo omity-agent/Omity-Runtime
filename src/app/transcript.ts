@@ -19,9 +19,13 @@ import { decodeMessage } from "../infrastructure/database/records/transcript/mes
 import { loadReasoningTranslations } from "../infrastructure/database/records/transcript/reasoningTranslations";
 import { streamEventCursor } from "../infrastructure/database/records/transcript/streamEvents";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
-import { contentToText, messageContentParts, messageContentToText } from "../runtime/content";
+import {
+  contentToText,
+  messageContentParts,
+  messageContentToText,
+  toolPartText,
+} from "../runtime/content";
 import { messageReasoning } from "../runtime/reasoning";
-import { extractToolImages } from "../runtime/tools/multimodal";
 import { toolOutputSnapshot } from "../runtime/tools/snapshots";
 import type { DisplayMessage } from "./timeline";
 import { prependInstructions } from "./timeline/build/instructions";
@@ -68,9 +72,11 @@ function toDisplayMessage(row: ReturnType<typeof transcriptMessageRows>[number])
     role = messageRole(message),
     contentParts = message.type === "ai" ? messageContentParts(message) : undefined,
     tool = ToolMessage.isInstance(message)
-      ? { ...toolOutputSnapshot(message), toolCallId: message.tool_call_id }
+      ? { callId: message.tool_call_id, output: toolOutputSnapshot(message) }
       : undefined,
-    content = tool?.content ?? contentParts?.join("") ?? contentToText(message.content),
+    content = tool
+      ? tool.output.parts.map(toolPartText).join("")
+      : (contentParts?.join("") ?? contentToText(message.content)),
     copyContent = message.type === "ai" ? messageContentToText(message) : content;
   if (role === "tool" && !tool) {
     throw new Error(localize("application:transcript.toolMessageInvalid"));
@@ -81,7 +87,12 @@ function toDisplayMessage(row: ReturnType<typeof transcriptMessageRows>[number])
     content,
     ...(copyContent === content ? {} : { copyContent }),
     ...(contentParts && contentParts.length > 0 ? { contentParts } : {}),
-    ...(tool ?? { images: extractToolImages(message.content) }),
+    ...(tool
+      ? {
+          toolCallId: tool.callId,
+          toolOutputs: { [tool.callId]: tool.output },
+        }
+      : {}),
     inputId: row.inputId,
     reasoning: messageReasoning(message),
     role,

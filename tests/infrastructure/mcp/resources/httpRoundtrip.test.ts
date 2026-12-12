@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
+import { dirname, join } from "node:path";
 
 import { ToolMessage } from "@langchain/core/messages";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import { Logger } from "../../../../src/infrastructure/logging/logger";
 import { McpClientPool } from "../../../../src/infrastructure/mcp/client/pool";
 import { loadServerTools } from "../../../../src/infrastructure/mcp/loadServers";
 import { structuredToolOutput } from "../../../../src/infrastructure/mcp/tools/structured";
+import { redirectLargeToolOutput } from "../../../../src/runtime/tools/redirect";
 import { fixtureDiagnosticLimits } from "../../../support/builtins";
 test.each(["modern", "legacy"] as const)(
   "%s HTTP catalog owns one connection and preserves multimodal results and tool errors",
@@ -86,29 +88,55 @@ test.each(["modern", "legacy"] as const)(
       if (!ToolMessage.isInstance(result)) {
         throw new Error("工具适配器未生成 ToolMessage");
       }
-      expect(result.content).toEqual([
-        { text: "result", type: "text" },
-        { data: "AA==", mimeType: "image/png", type: "image" },
-      ]);
+      expect(result.content).toEqual(blocks);
+      const saved = await redirectLargeToolOutput(result, { maxTokens: 1, sessionId: era });
+      expect(typeof saved.content).toBe("string");
+      const path = saved.text.split("\n").at(-1)!;
+      expect(await Bun.file(path).text()).toBe("before![](./1.png)between![](./2.png)after");
+      for (const name of ["1.png", "2.png"]) {
+        expect(await new Bun.Image(join(dirname(path), name)).metadata()).toMatchObject({
+          format: "png",
+        });
+      }
       expect(structuredToolOutput(result.artifact)).toEqual({ answer: 42 });
       expect(result.artifact).toContainEqual({
         resource: { mimeType: "text/plain", text: "resource", uri: "file:///result.txt" },
         type: "resource",
       });
       await rejects(tools[1]!.invoke({}), { message: /tool rejected/u });
+      const error: unknown = await tools[1]!.invoke({
+        args: {},
+        id: "call-2",
+        name: "remote__reject",
+        type: "tool_call",
+      });
+      expect(error).toMatchObject({ content: failure, status: "error" });
       await rejects(tools[2]!.invoke({}), { message: /upstream unavailable/u });
-      expect(methods.filter((method) => method === "tools/call")).toHaveLength(3);
+      expect(methods.filter((method) => method === "tools/call")).toHaveLength(4);
     } finally {
       await pool.close();
       await server.stop(true);
     }
   },
 );
-const requestSchema = z.object({
-  id: z.union([z.string(), z.number()]).optional(),
-  method: z.string(),
-  params: z.record(z.string(), z.unknown()).optional(),
-});
+const image = {
+    data: "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAUAmJaQAA3AA/vz0AAA=",
+    mimeType: "image/webp",
+    type: "image",
+  },
+  failure = [image, { text: "tool rejected", type: "text" }, image],
+  blocks = [
+    { text: "before", type: "text" },
+    image,
+    { text: "between", type: "text" },
+    image,
+    { text: "after", type: "text" },
+  ],
+  requestSchema = z.object({
+    id: z.union([z.string(), z.number()]).optional(),
+    method: z.string(),
+    params: z.record(z.string(), z.unknown()).optional(),
+  });
 function responseFor(era: "modern" | "legacy", request: z.infer<typeof requestSchema>) {
   if (request.method === "server/discover") {
     return era === "legacy"
@@ -150,11 +178,10 @@ function responseFor(era: "modern" | "legacy", request: z.infer<typeof requestSc
     result: {
       ...completion,
       ...(request.params?.["name"] === "reject"
-        ? { content: [{ text: "tool rejected", type: "text" }], isError: true }
+        ? { content: failure, isError: true }
         : {
             content: [
-              { text: "result", type: "text" },
-              { data: "AA==", mimeType: "image/png", type: "image" },
+              ...blocks,
               {
                 resource: {
                   mimeType: "text/plain",

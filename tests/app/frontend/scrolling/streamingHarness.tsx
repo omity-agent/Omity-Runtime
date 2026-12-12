@@ -15,6 +15,11 @@ declare global {
 }
 const mode = new URL(location.href).searchParams.get("mode"),
   longLine = "Text that wraps into several measured lines. ".repeat(6),
+  tallImage = {
+    mimeType: "image/svg+xml",
+    src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='3000'%3E%3Crect%20width='100%25'%20height='100%25'%20fill='%23303030'/%3E%3C/svg%3E",
+    type: "image" as const,
+  },
   historicalTool: TimelineMessage = {
     content: "",
     createdAt: 99,
@@ -33,16 +38,8 @@ const mode = new URL(location.href).searchParams.get("mode"),
         },
         key: "historical-tool",
         output: {
-          content: Array.from({ length: 80 }, (_, index) => `Output ${index.toString()}`).join(
-            "\n",
-          ),
-          images: [
-            {
-              mimeType: "image/svg+xml",
-              src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='3000'%3E%3Crect%20width='100%25'%20height='100%25'%20fill='%23303030'/%3E%3C/svg%3E",
-            },
-          ],
           outputTokens: 1,
+          parts: [{ text: "Before", type: "text" }, tallImage, { text: "After", type: "text" }],
         },
         phase: "completed",
         type: "tool",
@@ -92,17 +89,8 @@ function liveMessage(revision: number): TimelineMessage {
           },
           key: "tool-1",
           output: {
-            content: code,
-            images:
-              mode === "expand"
-                ? [
-                    {
-                      mimeType: "image/svg+xml",
-                      src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='3000'%3E%3Crect%20width='100%25'%20height='100%25'%20fill='%23303030'/%3E%3C/svg%3E",
-                    },
-                  ]
-                : [],
             outputTokens: revision,
+            parts: [{ text: code, type: "text" }, ...(mode === "expand" ? [tallImage] : [])],
           },
           phase: "running",
           type: "tool",

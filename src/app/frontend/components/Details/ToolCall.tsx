@@ -1,11 +1,13 @@
 import { Wrench } from "lucide-react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
 import { formatToolInput } from "../../../../fileLinks/toolInput";
 import type { FilePathMatch } from "../../../../fileLinks/types";
+import { toolPartText } from "../../../../runtime/content";
+import type { ToolOutputSnapshot } from "../../../../types";
 import { canCancelToolCall, type TimelinePart } from "../../../timeline";
+import { linksInRange } from "../../../timeline/build/fileLinks";
 import { formatTokens } from "../../presentation/tokenUnits";
 import { CopyButton } from "../Chat/messages/CopyButton";
 import { ForkButton } from "../Chat/messages/ForkButton";
@@ -48,7 +50,6 @@ const ioGrid = css({
     whiteSpace: "pre-wrap",
     wordBreak: "break-word",
   }),
-  imageList = css({ display: "grid", gap: "2" }),
   outputImage = css({ display: "block", height: "auto", maxWidth: "full" });
 export function ToolCall({
   part,
@@ -62,12 +63,6 @@ export function ToolCall({
   const { t } = useTranslation("conversation"),
     { batch, call, output, phase } = part,
     cancellable = canCancelToolCall(phase, call.providerExecuted),
-    running = phase === "running",
-    showOutput = output !== undefined || running,
-    showOutputCode = output
-      ? output.content.trim().length > 0 || output.images.length === 0
-      : showOutput,
-    inputCode = formatToolInput(call),
     frameAccessory = useToolAccessory({
       callId: call.id,
       cancellable,
@@ -90,41 +85,27 @@ export function ToolCall({
           messageId={batch?.messageId}
           tokens={call.inputTokens}
           latest={latest}
-          code={inputCode}
+          content={formatToolInput(call)}
           fileLinks={call.fileLinks}
           language={call.rawInput === undefined ? "yaml" : "plaintext"}
         />
-        {showOutput ? (
+        {output || phase === "running" ? (
           <Panel
             source="output"
             messageId={batch?.complete ? batch.messageId : undefined}
             tokens={output ? (output.outputTokens ?? 0) : undefined}
             latest={latest}
-            code={showOutputCode ? (output?.content ?? "") : undefined}
+            content={output?.parts}
             fileLinks={output?.fileLinks}
             language={call.providerExecuted ? "yaml" : undefined}
-          >
-            {output && output.images.length > 0 ? (
-              <div className={imageList}>
-                {output.images.map((image, index) => (
-                  <img
-                    alt=""
-                    className={outputImage}
-                    key={`${image.mimeType}-${index.toString()}`}
-                    src={image.src}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </Panel>
+          />
         ) : null}
       </div>
     </Frame>
   );
 }
 function Panel({
-  children,
-  code,
+  content,
   fileLinks,
   language,
   latest,
@@ -132,8 +113,7 @@ function Panel({
   source,
   tokens,
 }: {
-  children?: ReactNode;
-  code?: string;
+  content?: string | ToolOutputSnapshot["parts"];
   fileLinks?: FilePathMatch[];
   language?: string;
   latest: boolean;
@@ -141,7 +121,8 @@ function Panel({
   source: "input" | "output";
   tokens?: number;
 }) {
-  const { t } = useTranslation("conversation");
+  const { t } = useTranslation("conversation"),
+    { text, blocks } = panelContent(content, fileLinks);
   return (
     <section className={ioPanel}>
       <div className={panelTitle}>
@@ -150,19 +131,43 @@ function Panel({
           {tokens === undefined ? t("tokens.unavailable") : formatTokens(t, tokens)}
         </span>
         <ForkButton source={source} messageId={messageId} />
-        {code === undefined ? null : <CopyButton value={code} />}
+        {text === undefined ? null : <CopyButton value={text} />}
       </div>
-      {code === undefined ? null : (
-        <HighlightedCode
-          autoFollow={latest}
-          className={codeBlock}
-          code={code}
-          fileLinkMatches={fileLinks}
-          language={language}
-          showCopy={false}
-        />
+      {blocks.map((part) =>
+        part.type === "image" ? (
+          <img alt="" className={outputImage} key={part.offset} src={part.src} />
+        ) : (
+          <HighlightedCode
+            key={part.offset}
+            autoFollow={latest}
+            className={codeBlock}
+            code={part.text}
+            fileLinkMatches={part.fileLinks}
+            language={language}
+            showCopy={false}
+          />
+        ),
       )}
-      {children}
     </section>
   );
+}
+function panelContent(
+  content: string | ToolOutputSnapshot["parts"] | undefined,
+  fileLinks?: FilePathMatch[],
+) {
+  if (typeof content === "string" || !content?.length) {
+    const text = typeof content === "string" ? content : "";
+    return { blocks: [{ fileLinks, offset: 0, text, type: "text" as const }], text };
+  }
+  let text = "";
+  const blocks = content.map((part) => {
+    const offset = text.length;
+    text += toolPartText(part);
+    if (part.type === "image") {
+      return { ...part, offset };
+    }
+    const links = fileLinks && linksInRange(fileLinks, { content: part.text, offset });
+    return { ...part, fileLinks: links?.fileLinks, offset };
+  });
+  return { blocks, text: content.some((part) => part.type === "text") ? text : undefined };
 }

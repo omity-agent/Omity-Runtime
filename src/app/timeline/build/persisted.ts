@@ -1,10 +1,5 @@
 import type { FileLinkSet } from "../../../fileLinks/types";
-import type {
-  DisplayEvent,
-  DisplayMessage,
-  DisplayToolOutput,
-  ReasoningTranslation,
-} from "../contracts/projection";
+import type { DisplayEvent, DisplayMessage, ReasoningTranslation } from "../contracts/projection";
 import { groupAssistantMessages } from "../grouping";
 import { batchLengthAt } from "../tool/batchBoundary";
 import { toolCallLifecycle } from "../tool/lifecycle";
@@ -23,14 +18,7 @@ export function projectPersistedHistory(
   );
 }
 function prepare(messages: DisplayMessage[]) {
-  const outputs = new Map(
-      messages.flatMap((item) => [
-        ...Object.entries(item.toolOutputs ?? {}),
-        ...(item.role === "tool" && item.toolCallId
-          ? [[item.toolCallId, item as DisplayToolOutput] as const]
-          : []),
-      ]),
-    ),
+  const outputs = new Map(messages.flatMap((item) => Object.entries(item.toolOutputs ?? {}))),
     calls = messages.flatMap((item) => item.toolCalls),
     sources = new Set(
       messages.flatMap(({ sourceId }) => (sourceId === undefined ? [] : [sourceId])),

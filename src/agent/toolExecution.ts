@@ -32,7 +32,11 @@ export function createToolInvoker(
       throw new Error(localize("agent:tool.notFound", { toolName: call.name }));
     }
     const execution = options.toolExecutions?.begin(callId, config.signal),
-      signal = execution?.signal ?? config.signal;
+      signal = execution?.signal ?? config.signal,
+      outputOptions = {
+        maxTokens: options.settings.toolOutput.maxTokens,
+        sessionId: options.sessionId,
+      };
     try {
       signal?.throwIfAborted();
       const raw: unknown = await raceSignal(
@@ -48,7 +52,10 @@ export function createToolInvoker(
       if (duration !== undefined) {
         return cancelledToolMessage(callId, duration, call.name);
       }
-      return await normalizeOutput(raw, call, callId, options);
+      const message = ToolMessage.isInstance(raw)
+        ? raw
+        : toolMessage(messageContent(raw), call, callId);
+      return await redirectLargeToolOutput(message, outputOptions);
     } catch (error) {
       const duration = execution?.cancellationDurationMs();
       if (duration !== undefined) {
@@ -61,7 +68,10 @@ export function createToolInvoker(
       if (unavailable) {
         throw unavailable;
       }
-      return toolMessage(errorMessage(error), call, callId, "error");
+      return redirectLargeToolOutput(
+        toolMessage(errorMessage(error), call, callId, "error"),
+        outputOptions,
+      );
     } finally {
       execution?.complete();
     }
@@ -70,20 +80,6 @@ export function createToolInvoker(
 function materializeFreeformInput(call: ToolCall, parameters: ReadonlyMap<string, string>) {
   const parameter = parameters.get(call.name);
   return parameter === undefined ? call.args : { [parameter]: rawFreeformInput(call.args) };
-}
-async function normalizeOutput(
-  value: unknown,
-  call: ToolCall,
-  callId: string,
-  options: ToolInvokerOptions,
-) {
-  const message = ToolMessage.isInstance(value)
-    ? value
-    : toolMessage(messageContent(value), call, callId);
-  return redirectLargeToolOutput(message, {
-    maxTokens: options.settings.toolOutput.maxTokens,
-    sessionId: options.sessionId,
-  });
 }
 function toolMessage(
   content: BaseMessage["content"],

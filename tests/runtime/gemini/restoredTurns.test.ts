@@ -5,6 +5,8 @@ import { HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { toModelMessages } from "../../../src/agent/messages/encode";
 import { type ModelStreamEvent, streamAiModel } from "../../../src/agent/model/request";
 import { aiModelTools } from "../../../src/agent/model/tools";
+import { buildTimeline } from "../../../src/app/timeline";
+import { loadTranscript } from "../../../src/app/transcript";
 import { containingItems } from "../../support/asymmetric";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../../support/database";
 import { echoDefinition, geminiApis, geminiWire } from "./endpointFixture";
@@ -38,24 +40,26 @@ test.each([...geminiApis])(
       output: 7,
     });
     db.createSession("gemini", workspace);
-    await db.syncHistory("gemini", [user, response]);
-    const restored = required(db.history("gemini").at(-1)),
-      result = await streamAiModel({
-        ...options,
-        messages: [
-          user,
-          restored,
-          new ToolMessage({
-            content: [
-              { text: "hello", type: "text" },
-              { data: "aGVsbG8=", mimeType: "image/png", type: "image" },
-            ],
-            name: "echo",
-            tool_call_id: "echo-call",
-          }),
-        ],
-      });
-    expect(toModelMessages([restored], api)).toEqual(toModelMessages([response], api));
+    const tool = new ToolMessage({
+      content: [
+        { text: "hello", type: "text" },
+        { data: "aGVsbG8=", mimeType: "image/png", type: "image" },
+        { text: "after", type: "text" },
+      ],
+      name: "echo",
+      tool_call_id: "echo-call",
+    });
+    await db.syncHistory("gemini", [user, response, tool]);
+    const history = db.history("gemini"),
+      timeline = buildTimeline(loadTranscript(db.db, "gemini")),
+      output = timeline.flatMap(({ parts }) => parts).find((part) => part.type === "tool")?.output,
+      result = await streamAiModel({ ...options, messages: history });
+    expect(output?.parts).toEqual([
+      { text: "hello", type: "text" },
+      { mimeType: "image/png", src: "data:image/png;base64,aGVsbG8=", type: "image" },
+      { text: "after", type: "text" },
+    ]);
+    expect(toModelMessages(history, api)).toEqual(toModelMessages([user, response, tool], api));
     expect(result.text).toBe("Finished");
     expect(events).toContain("text-delta");
     const request = required(wire.requests[1]);
@@ -88,6 +92,7 @@ test.each([...geminiApis])(
             result: [
               { text: "hello", type: "text" },
               { data: "aGVsbG8=", mime_type: "image/png", type: "image" },
+              { text: "after", type: "text" },
             ],
             type: "function_result",
           },
@@ -117,7 +122,7 @@ test.each([...geminiApis])(
                   id: "echo-call",
                   name: "echo",
                   parts: [{ inlineData: { data: "aGVsbG8=", mimeType: "image/png" } }],
-                  response: { content: "hello", name: "echo" },
+                  response: { content: "hello\n[图片 1]\nafter", name: "echo" },
                 },
               },
             ],

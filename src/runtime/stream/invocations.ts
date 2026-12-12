@@ -8,7 +8,7 @@ import type { PlainStreamEventDraft } from "../../infrastructure/database/schema
 import type { HostContext } from "../context";
 import type { StreamLogState } from "../stream";
 import { displayToolInput, toolValueText } from "../tools/arguments";
-import { textOutputSnapshot, toolOutputText } from "../tools/snapshots";
+import { providerOutputSnapshot } from "../tools/snapshots";
 import { toolPart } from "./parts";
 import type { TextStreamWriter } from "./textWriter";
 type InvocationContext = Pick<HostContext, "db" | "sessionId">;
@@ -142,6 +142,6 @@ export async function recordInvocation(
     kind: "tool_finished",
     messageId: identity.messageId,
     partId: identity.partId,
-    value: { callId, output: textOutputSnapshot(toolOutputText(output)) },
+    value: { callId, output: providerOutputSnapshot(output) },
   });
 }

@@ -50,8 +50,12 @@ export async function expandOffscreenTool(session: BrowserSession) {
       contentHeight: contentRect.height,
       contentVisible:
         contentRect.bottom > viewportRect.top && contentRect.top < viewportRect.bottom,
+      order: [...content.querySelectorAll("section:last-child pre, img")].map(
+        (node) => node.tagName,
+      ),
     };
   });
+  expect(state.order).toEqual(["PRE", "IMG", "PRE"]);
   expect(state.contentHeight).toBeGreaterThan(0);
   expect(state.contentVisible).toBe(true);
 }

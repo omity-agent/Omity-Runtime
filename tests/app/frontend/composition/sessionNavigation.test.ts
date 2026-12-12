@@ -145,7 +145,6 @@ test("compact layout keeps setup, navigation and message preview controls usable
             content,
             createdAt: 1,
             id: 1,
-            images: [],
             inputId: null,
             reasoning: "",
             role: "assistant",
