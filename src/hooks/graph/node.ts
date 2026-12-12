@@ -47,58 +47,45 @@ export function createHookNode(
         outputs = [...outputs, ...completedOutputs];
       }
     }
+    const original = plan.kind === "tools" ? restoreOriginal(plan.original) : undefined;
     for (;;) {
+      let rule: HookRule | undefined, sourceId: string;
       if (plan.kind === "agent") {
-        const sourceId = plan.sources[plan.sourceIndex];
-        if (!sourceId) {
+        const source = plan.sources[plan.sourceIndex];
+        if (!source) {
           return finishAgent(plan, clearPending, outputs);
         }
-        const rule = hooks.matching("agent", plan.when)[plan.hookIndex];
-        if (rule) {
-          const result = await executeRule(
-            rule,
-            sourceId,
-            hooks,
-            threadId,
-            consumeHook,
-            invokeTool,
-            outputs,
-          );
-          plan = { ...plan, hookIndex: plan.hookIndex + 1 };
-          if (result) {
-            return hookCommand(plan, rule, result, clearPending, outputs);
-          }
-        } else {
+        rule = hooks.ruleAt("agent", plan.when, plan.hookIndex);
+        if (!rule) {
           plan = { ...plan, hookIndex: 0, sourceIndex: plan.sourceIndex + 1 };
+          continue;
         }
+        sourceId = source;
       } else {
-        const original = restoreOriginal(plan.original),
-          call = original.tool_calls?.[plan.toolIndex];
-        if (!call) {
+        const call = original?.tool_calls?.[plan.toolIndex];
+        if (!original || !call) {
           return command(null, modelNode, clearPending, outputs);
         }
         if (plan.stage === "original") {
           const calls = options.parallelToolCalls ? (original.tool_calls ?? []) : [call];
           return originalToolsCommand(plan, original, calls, outputs);
         }
-        const rule = hooks.matching(call.name, plan.stage)[plan.hookIndex];
-        if (rule) {
-          const result = await executeRule(
-            rule,
-            requireCallId(call),
-            hooks,
-            threadId,
-            consumeHook,
-            invokeTool,
-            outputs,
-          );
-          plan = { ...plan, hookIndex: plan.hookIndex + 1 };
-          if (result) {
-            return hookCommand(plan, rule, result, clearPending, outputs);
-          }
-        } else {
+        rule = hooks.ruleAt(call.name, plan.stage, plan.hookIndex);
+        if (!rule) {
           plan = nextToolStage(plan, original.tool_calls?.length ?? 0, options.parallelToolCalls);
+          continue;
         }
+        sourceId = requireCallId(call);
+      }
+      const { mode } = rule,
+        result = await hooks.execute(rule, sourceId, threadId, {
+          consume: consumeHook,
+          invoke: (call) => invokeTool(call, mode),
+          toolOutputs: outputs,
+        });
+      plan = { ...plan, hookIndex: plan.hookIndex + 1 };
+      if (result) {
+        return hookCommand(plan, rule, result, clearPending, outputs);
       }
     }
   };
@@ -108,21 +95,6 @@ function initialPlan(state: HookState): HookPlan | null {
     state.hookPlan ??
     (state.hookPendingUserIds.length > 0 ? agentPlan("before", state.hookPendingUserIds) : null)
   );
-}
-function executeRule(
-  rule: HookRule,
-  sourceId: string,
-  hooks: HookRuntime,
-  threadId: string,
-  consume: ConsumeHook,
-  invoke: InvokeTool,
-  toolOutputs: HookState["hookToolOutputs"],
-) {
-  return hooks.execute(rule, sourceId, threadId, {
-    consume,
-    invoke: (call) => invoke(call, rule.mode),
-    toolOutputs,
-  });
 }
 function requireThreadId(configurable: Record<string, unknown> | undefined) {
   const threadId = configurable?.["thread_id"];

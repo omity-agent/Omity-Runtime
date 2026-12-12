@@ -1,113 +1,66 @@
-import type { RefObject } from "react";
-
-import type { PendingAttachment } from "../../../../../attachments/contract";
 import { localize } from "../../../../i18n";
-import { composerDraftKey, type ComposerDraftTarget } from "../../../../services/composerDrafts";
-import type { DraftSaver } from "../../../../services/scheduling/draftSaver";
+import { composerDraftKey } from "../../../../services/composerDrafts";
+import type { usePendingAttachments } from "../../../../services/drafts/pendingAttachments";
+import { useFormSubmission } from "../../../../services/drafts/useFormSubmission";
 import { createOptimisticUser } from "../../../../services/transcript/optimistic";
-import type { AskUserAnswer, AskUserQuestion } from "../../toolActions";
+import type { useMessageCandidates } from "../../MarkdownEditor/candidateBrowsing";
+import type { useQuestionAnswerState } from "../AskUser/state";
 import type { ComposerProps } from "../props";
-import { submitMessage } from "./submit";
+import type { useComposerDraft } from "./editing";
 export function useComposerSubmit({
-  askNote,
+  answerState,
   askUser,
-  attachmentValues,
-  clearAttachments,
-  contentRef,
-  draftTarget,
-  inputRef,
+  attachmentsRef,
+  candidates,
+  disabled,
+  editor,
   onAnswer,
   onSend,
-  revisionRef,
-  reset,
-  saverRef,
-  selectedOptions,
-  setAskNote,
-  setContent,
-  setSelectedOptions,
-  setSubmitting,
-  submittingRef,
-}: {
-  askNote: string;
-  askUser?: AskUserQuestion | null;
-  attachmentValues: (content: string) => PendingAttachment[];
-  clearAttachments: () => void;
-  contentRef: RefObject<string | null>;
-  draftTarget: ComposerDraftTarget;
-  inputRef: RefObject<string>;
-  onAnswer?: (callId: string, answer: AskUserAnswer) => Promise<void>;
-  onSend: ComposerProps["onSend"];
-  revisionRef: RefObject<number | null>;
-  reset: (content: string) => void;
-  saverRef: RefObject<DraftSaver | undefined>;
-  selectedOptions: string[];
-  setAskNote: (note: string) => void;
-  setContent: (content: string) => void;
-  setSelectedOptions: (options: string[]) => void;
-  setSubmitting: (submitting: boolean) => void;
-  submittingRef: RefObject<boolean | null>;
+}: Pick<ComposerProps, "askUser" | "disabled" | "onAnswer" | "onSend"> & {
+  answerState: ReturnType<typeof useQuestionAnswerState>;
+  attachmentsRef: ReturnType<typeof usePendingAttachments>;
+  candidates: ReturnType<typeof useMessageCandidates>;
+  editor: ReturnType<typeof useComposerDraft>;
 }) {
-  return async () => {
+  const { note, options } = answerState,
+    ready = askUser
+      ? Boolean(onAnswer) &&
+        (askUser.kind !== "choice" || options.length > 0 || Boolean(note.trim()))
+      : Boolean(candidates.content.trim());
+  return useFormSubmission(!disabled && ready, async () => {
     if (askUser) {
-      if (!onAnswer || submittingRef.current) {
-        return;
-      }
-      if (
-        askUser.kind === "choice" &&
-        selectedOptions.length === 0 &&
-        askNote.trim().length === 0
-      ) {
-        return;
-      }
-      const answer: AskUserAnswer =
-        askUser.kind === "choice"
-          ? { kind: "choice", note: askNote, options: selectedOptions }
-          : { answer: askNote, kind: "open_ended" };
-      submittingRef.current = true;
-      setSubmitting(true);
-      try {
-        await onAnswer(askUser.callId, answer);
-        setAskNote("");
-        setSelectedOptions([]);
-      } finally {
-        submittingRef.current = false;
-        setSubmitting(false);
+      if (onAnswer) {
+        await onAnswer(
+          askUser.callId,
+          askUser.kind === "choice"
+            ? { kind: "choice", note, options }
+            : { answer: note, kind: "open_ended" },
+        );
+        answerState.clear();
       }
       return;
     }
-    const submittedContent = inputRef.current;
-    if (submittingRef.current || !submittedContent.trim()) {
+    const { target, revisionRef, saverRef } = editor,
+      content = candidates.contentRef.current;
+    if (!content.trim()) {
       return;
     }
-    const submittedRevision = revisionRef.current ?? 0;
-    submittingRef.current = true;
-    setSubmitting(true);
-    if (draftTarget.kind === "new") {
+    if (target.kind === "new") {
       throw new Error(localize("diagnostics:composer.chatProtocolUnsupported"));
     }
-    const submissionTarget =
-        draftTarget.kind === "session" ? draftTarget.sessionId : composerDraftKey(draftTarget),
-      optimistic = createOptimisticUser(submissionTarget, submittedContent),
-      sending = onSend(optimistic, submittedRevision, attachmentValues(submittedContent));
-    contentRef.current = "";
-    reset("");
-    setContent("");
+    const id = target.kind === "session" ? target.sessionId : composerDraftKey(target),
+      optimistic = createOptimisticUser(id, content),
+      sending = onSend(optimistic, revisionRef.current, attachmentsRef.current.values([content]));
+    saverRef.current?.discardPending();
+    editor.replace("");
+    candidates.reset("");
     try {
-      await submitMessage({
-        clearPending: () => saverRef.current?.discardPending(),
-        restore: () => {
-          revisionRef.current = submittedRevision + 1;
-          contentRef.current = submittedContent;
-          reset(submittedContent);
-          setContent(submittedContent);
-          saverRef.current?.schedule(submittedContent, revisionRef.current);
-        },
-        sending,
-      });
-      clearAttachments();
-    } finally {
-      submittingRef.current = false;
-      setSubmitting(false);
+      await sending;
+    } catch (error) {
+      editor.change(content);
+      candidates.reset(content);
+      throw error;
     }
-  };
+    attachmentsRef.current.clear();
+  });
 }

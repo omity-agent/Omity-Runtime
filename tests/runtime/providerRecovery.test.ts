@@ -4,7 +4,7 @@ import { restrictedModelFetch } from "../../src/agent/model/restrictedFetch";
 import { reportBrowserWarning } from "../../src/app/frontend/services/events/console";
 import { type ErrorDetails, summarizeError } from "../../src/failures/details";
 import { transcriptInputRows } from "../../src/infrastructure/database/records/execution/queue/workItems";
-import { createNetworkRuntime } from "../../src/infrastructure/network/installNetworking";
+import { installNetworking } from "../../src/infrastructure/network/installNetworking";
 import { processInput } from "../../src/runtime/consumeInputs";
 import { isRetryableModelError } from "../../src/runtime/transientErrors";
 import type { BrowserWarning } from "../../src/types";
@@ -100,12 +100,7 @@ test.each(websocketFailures)("handles $name through the model graph", async (fai
     },
   });
   resources.defer(() => target.stop(true));
-  const runtime = createNetworkRuntime(async () => {}),
-    previousFetch = globalThis.fetch;
-  resources.defer(() => runtime.close());
-  resources.defer(() => {
-    globalThis.fetch = previousFetch;
-  });
+  resources.defer(installNetworking(() => undefined));
   const fetchResponse = restrictedModelFetch("responses", {}, { apiKey: "test-key" }),
     model = recoveringModel((signal) => {
       const timeout = AbortSignal.timeout(3000);
@@ -121,7 +116,6 @@ test.each(websocketFailures)("handles $name through the model graph", async (fai
   const { context, db } = fixture,
     warnings: BrowserWarning[] = [],
     reportedFailures: ErrorDetails[] = [];
-  globalThis.fetch = runtime.fetch;
   context.settings.model.maxConcurrentRequests = 1;
   context.settings.model.retryDelayMs = 1;
   context.observer = {

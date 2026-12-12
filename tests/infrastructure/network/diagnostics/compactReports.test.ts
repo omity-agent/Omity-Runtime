@@ -3,42 +3,23 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { promisify } from "node:util";
 
-import { restrictedModelFetch } from "../../../../src/agent/model/restrictedFetch";
 import { captureError, summarizeError } from "../../../../src/failures/details";
 import type { ResolveOutboundProxy } from "../../../../src/infrastructure/network/dispatchProxied";
-import { createNetworkRuntime } from "../../../../src/infrastructure/network/installNetworking";
+import { installNetworking } from "../../../../src/infrastructure/network/installNetworking";
 import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
 import { startRecordingProxy } from "../localProxyFixture";
+import { responsesRequest, streamError } from "../responsesRequest";
 async function requestFailure(resolveProxy: ResolveOutboundProxy) {
-  const runtime = createNetworkRuntime(resolveProxy),
-    previousFetch = globalThis.fetch;
-  globalThis.fetch = runtime.fetch;
-  try {
-    const response = await restrictedModelFetch(
-      "responses",
-      {},
-      { apiKey: "private-key" },
-    )("https://chatgpt.test/responses?private-query=secret", {
-      body: JSON.stringify({ input: [], model: "test-model" }),
-      method: "POST",
+  await using networking = new AsyncDisposableStack();
+  networking.defer(installNetworking(resolveProxy));
+  const response = await responsesRequest("https://chatgpt.test/responses?private-query=secret", {
+      apiKey: "private-key",
       signal: AbortSignal.timeout(3000),
-    });
-    let failure: unknown;
-    try {
-      await response.text();
-    } catch (error) {
-      failure = error;
-    }
-    if (!(failure instanceof Error)) {
-      throw new TypeError("错误摘要测试没有收到连接失败");
-    }
-    const error = captureError(failure);
-    return { error, native: failure, summary: summarizeError(error) };
-  } finally {
-    globalThis.fetch = previousFetch;
-    await runtime.close();
-  }
+    }),
+    failure = await streamError(response),
+    error = captureError(failure);
+  return { error, native: failure, summary: summarizeError(error) };
 }
 test("a single proxied TLS failure reports each diagnostic in exactly one place", async () => {
   const target = createServer((socket) => socket.once("data", () => socket.end()));

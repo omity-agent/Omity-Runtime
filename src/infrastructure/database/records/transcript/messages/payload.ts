@@ -10,6 +10,8 @@ import { isPlainObject as isRecord } from "es-toolkit";
 import { omitToolItemIds } from "../../../../../agent/messages/providerOptions";
 import { readReportedUsage } from "../../../../../agent/model/usage/reportedTokens";
 import { localize } from "../../../../../i18n/server";
+import { isFreeformCall } from "../../../../../runtime/tools/arguments";
+import { readLargeOutputTokens } from "../../../../../runtime/tools/snapshots";
 import { structuredToolOutput } from "../../../../mcp/tools/structured";
 import {
   type StoredAi,
@@ -85,7 +87,7 @@ function storedToolCall(value: ToolCall) {
     name: value.name,
     type: "tool_call" as const,
     ...(value.id ? { id: value.id } : {}),
-    ...(Reflect.get(value, "isCustomTool") === true ? { isCustomTool: true } : {}),
+    ...(isFreeformCall(value) ? { isCustomTool: true } : {}),
   };
 }
 function storedReasoning(message: AIMessage) {
@@ -105,10 +107,4 @@ function storedReasoning(message: AIMessage) {
       ? { encrypted_content: raw["encrypted_content"] }
       : {}),
   };
-}
-function readLargeOutputTokens(message: ToolMessage) {
-  const largeOutput = message.metadata?.["largeOutput"];
-  return isRecord(largeOutput) && typeof largeOutput["tokens"] === "number"
-    ? largeOutput["tokens"]
-    : undefined;
 }

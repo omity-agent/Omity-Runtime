@@ -5,13 +5,11 @@ import { useTranslation } from "react-i18next";
 import type { ForkPoint } from "../../../../contracts/commands";
 import { reportPromiseErrors } from "../../../services/errors";
 import { IconButton } from "../../ui";
-
 export interface ForkActions {
   forkDisabled: boolean;
   onFork: (point: ForkPoint) => Promise<void>;
 }
 export const ForkContext = createContext<ForkActions | undefined>(undefined);
-
 export function ForkButton({
   className,
   messageId,

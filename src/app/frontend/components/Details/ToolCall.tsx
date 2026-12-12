@@ -122,7 +122,6 @@ export function ToolCall({
     </Frame>
   );
 }
-
 function Panel({
   children,
   code,

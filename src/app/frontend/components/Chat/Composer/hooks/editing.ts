@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   type ComposerDraftTarget,
-  flushComposerDraft,
   readComposerDraft,
   writeComposerDraft,
 } from "../../../../services/composerDrafts";
-import { reportError, reportPromiseErrors } from "../../../../services/errors";
-import { DraftSaver } from "../../../../services/scheduling/draftSaver";
+import { nextDraftRevision, useDraftPersistence } from "../../../../services/drafts/persistence";
+import { reportPromiseErrors } from "../../../../services/errors";
 export function useComposerDraft({
   draft,
   draftSaveDelayMs,
@@ -17,12 +16,14 @@ export function useComposerDraft({
   draftSaveDelayMs?: number;
   draftTarget: ComposerDraftTarget;
 }) {
-  const [target] = useReducer((value: ComposerDraftTarget) => value, draftTarget),
+  const [target] = useState(draftTarget),
     [content, setContent] = useState(draft ?? ""),
     [loading, setLoading] = useState(true),
-    contentRef = useRef(content),
-    revisionRef = useRef(0),
-    saverRef = useRef<DraftSaver | undefined>(undefined);
+    {
+      valueRef: contentRef,
+      revisionRef,
+      saverRef,
+    } = useDraftPersistence(target, draftSaveDelayMs, content, String);
   useEffect(() => {
     let current = true;
     const load = async () => {
@@ -38,52 +39,23 @@ export function useComposerDraft({
     return () => {
       current = false;
     };
-  }, [draft, target]);
-  useEffect(() => {
-    if (draftSaveDelayMs === undefined) {
-      return undefined;
-    }
-    const saver = new DraftSaver(target, draftSaveDelayMs, reportError);
-    saverRef.current = saver;
-    return () => {
-      if (saverRef.current === saver) {
-        saverRef.current = undefined;
-      }
-      reportPromiseErrors(saver.flush());
-    };
-  }, [draftSaveDelayMs, target]);
-  useEffect(() => {
-    const flush = () => {
-      flushComposerDraft(target, contentRef.current, revisionRef.current);
-    };
-    window.addEventListener("pagehide", flush);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-    };
-  }, [target]);
-  const flush = useCallback(async () => {
+  }, [draft, target, revisionRef, contentRef]);
+  const flush = async () => {
       await saverRef.current?.flush();
       if (target.kind !== "session") {
         await writeComposerDraft(target, contentRef.current, revisionRef.current);
       }
-    }, [target]),
-    change = (nextContent: string) => {
-      if (nextContent !== contentRef.current) {
-        contentRef.current = nextContent;
-        setContent(nextContent);
-        revisionRef.current += 1;
-        saverRef.current?.schedule(nextContent, revisionRef.current);
+    },
+    replace = (value: string) => {
+      contentRef.current = value;
+      setContent(value);
+    },
+    change = (value: string) => {
+      if (value !== contentRef.current) {
+        revisionRef.current = nextDraftRevision(revisionRef.current);
+        replace(value);
+        saverRef.current?.schedule(value, revisionRef.current);
       }
     };
-  return {
-    change,
-    content,
-    contentRef,
-    flush,
-    loading,
-    revisionRef,
-    saverRef,
-    setContent,
-    target,
-  };
+  return { change, content, flush, loading, replace, revisionRef, saverRef, target };
 }

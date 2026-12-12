@@ -2,31 +2,21 @@ import { expect, test } from "bun:test";
 
 import { isPlainObject } from "es-toolkit";
 
-import { restrictedModelFetch } from "../../../../src/agent/model/restrictedFetch";
 import { captureError, summarizeError } from "../../../../src/failures/details";
-import { createNetworkRuntime } from "../../../../src/infrastructure/network/installNetworking";
+import { installNetworking } from "../../../../src/infrastructure/network/installNetworking";
 import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
 import { startRecordingProxy } from "../localProxyFixture";
+import { diagnosticRequest } from "../responsesRequest";
 import { type FramedOriginMode, startFramedOrigin } from "./framedOrigin";
 async function streamFailure(mode: FramedOriginMode, proxied = false) {
   const origin = await startFramedOrigin(mode),
     proxy = proxied ? await startRecordingProxy(origin.port) : undefined,
-    proxyUrl = proxy?.url.replace("://", "://private-user:private-password@"),
-    runtime = createNetworkRuntime(() => proxyUrl),
-    previousFetch = globalThis.fetch;
-  globalThis.fetch = runtime.fetch;
+    proxyUrl = proxy?.url.replace("://", "://private-user:private-password@");
   try {
-    const response = await restrictedModelFetch(
-      "responses",
-      {},
-      { apiKey: "private-api-key" },
-    )(origin.url, {
-      body: JSON.stringify({ input: "private-prompt", model: "test-model" }),
-      headers: { cookie: "private-request-cookie=secret" },
-      method: "POST",
-      signal: AbortSignal.timeout(3000),
-    });
+    await using networking = new AsyncDisposableStack();
+    networking.defer(installNetworking(() => proxyUrl));
+    const response = await diagnosticRequest(origin.url, "private-prompt");
     let failure: unknown;
     try {
       if (mode === "hold") {
@@ -35,7 +25,7 @@ async function streamFailure(mode: FramedOriginMode, proxied = false) {
           throw new Error("诊断测试响应没有消息流");
         }
         await reader.read();
-        await runtime.close();
+        await networking.disposeAsync();
         let result = await reader.read();
         while (!result.done) {
           result = await reader.read();
@@ -55,8 +45,6 @@ async function streamFailure(mode: FramedOriginMode, proxied = false) {
       retryable: isRetryableModelError(failure),
     };
   } finally {
-    globalThis.fetch = previousFetch;
-    await runtime.close();
     await proxy?.close();
     await origin.close();
   }

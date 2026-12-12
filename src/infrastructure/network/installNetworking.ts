@@ -71,9 +71,9 @@ export function createNetworkRuntime(resolveProxy?: ResolveOutboundProxy) {
     fetch,
   };
 }
-export function installNetworking() {
+export function installNetworking(resolveProxy?: ResolveOutboundProxy) {
   const previous = globalThis.fetch,
-    runtime = createNetworkRuntime();
+    runtime = createNetworkRuntime(resolveProxy);
   globalThis.fetch = runtime.fetch;
   return async () => {
     globalThis.fetch = previous;

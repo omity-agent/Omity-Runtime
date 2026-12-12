@@ -1,5 +1,6 @@
 import { type RefObject, type UIEventHandler, useCallback, useLayoutEffect, useRef } from "react";
 
+import { onNextFrame } from "../../services/scheduling/frameBatcher";
 import { BottomFollower } from "./scrolling/BottomFollower";
 export function useFollowBottom<T extends HTMLElement>({
   contentRef,
@@ -19,25 +20,17 @@ export function useFollowBottom<T extends HTMLElement>({
       return undefined;
     }
     const controller = new BottomFollower(),
-      stopObserving = controller.observe(element);
-    let frame: number | undefined;
-    const align = () => controller.align(element),
-      schedule = () => {
-        frame ??= requestAnimationFrame(() => {
-          frame = undefined;
-          align();
-        });
+      stopObserving = controller.observe(element),
+      align = () => controller.align(element),
+      frame = onNextFrame(align),
+      refresh = () => {
+        align();
+        frame.schedule();
       },
-      observer = new ResizeObserver(() => {
-        align();
-        schedule();
-      }),
-      mutations = new MutationObserver(() => {
-        align();
-        schedule();
-      });
+      observer = new ResizeObserver(refresh),
+      mutations = new MutationObserver(refresh);
     controllerRef.current = controller;
-    scheduleRef.current = schedule;
+    scheduleRef.current = frame.schedule;
     observer.observe(content);
     observer.observe(element);
     mutations.observe(content, {
@@ -47,9 +40,7 @@ export function useFollowBottom<T extends HTMLElement>({
     });
     align();
     return () => {
-      if (frame !== undefined) {
-        cancelAnimationFrame(frame);
-      }
+      frame.cancel();
       observer.disconnect();
       mutations.disconnect();
       stopObserving();

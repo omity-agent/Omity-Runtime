@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { type MessageContent, ToolMessage } from "@langchain/core/messages";
 import { isPlainObject as isRecord } from "es-toolkit";
 
-import { localize } from "../i18n/server";
-import { resolveSessionPaths } from "../infrastructure/configuration/sessionPaths";
-import { writeUniqueFile } from "../infrastructure/exclusiveCreation";
-import { inspectToolTextContent } from "./outputText";
-import { countTokens } from "./tokenizer";
+import { localize } from "../../i18n/server";
+import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
+import { writeUniqueFile } from "../../infrastructure/exclusiveCreation";
+import { countTokens } from "../tokenizer";
+import { inspectToolTextContent } from "./blocks";
 interface LargeToolOutputOptions {
   maxTokens: number;
   sessionId: string;
@@ -25,13 +25,11 @@ export async function redirectLargeToolOutput(
     return message;
   }
   const original = normalized.text,
-    tokens = countTokens(original),
-    normalizedMessage =
-      normalized.normalized === message.content
-        ? message
-        : copyToolMessage(message, normalized.normalized);
+    tokens = countTokens(original);
   if (tokens <= options.maxTokens) {
-    return normalizedMessage;
+    return normalized.normalized === message.content
+      ? message
+      : copyToolMessage(message, normalized.normalized);
   }
   const outputPath = await writeLargeToolOutput(original, options.sessionId),
     content = localize("runtime:output.tooLarge", {

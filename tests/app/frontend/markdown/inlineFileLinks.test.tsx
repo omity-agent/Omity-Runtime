@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { FileLinkProvider } from "../../../../src/app/frontend/components/FileLink/context";
 import { MarkdownView } from "../../../../src/app/frontend/components/Markdown";
 import { i18nReady } from "../../../../src/app/frontend/i18n";
+import { streamTimelineMessages } from "../../../../src/app/timeline/streamEvents";
 import { elementAttributes } from "../elementAttributes";
 const linkCases = ["“src/demo(1).ts”", "`src/demo(1).ts`"].map((text) => {
   const path = "src/demo(1).ts",
@@ -48,4 +49,38 @@ test("keeps file-link offsets and GFM formatting alongside formulas", () => {
   expect(markup).toContain(`title="${linkedPath}"`);
   expect(markup).toMatch(/<table\b/u);
   expect(markup).toContain("<strong>值</strong>");
+});
+test("replaying a multipart stream preserves file links in the second Markdown block", async () => {
+  const prefix = "First paragraph\n\n",
+    text = `See ${linkedPath}`,
+    start = prefix.length + text.indexOf(linkedPath),
+    position = { end: start + linkedPath.length, start },
+    links = [
+      {
+        matches: [{ kind: "file" as const, path: linkedPath, position }],
+        ownerId: "answer",
+        surface: "content" as const,
+      },
+    ],
+    events = [prefix, text].map((value, index) => ({
+      id: index + 1,
+      inputId: 1,
+      kind: "assistant_text_delta" as const,
+      messageId: "answer",
+      partId: String(index),
+      value,
+    }));
+  for (let replay = 0; replay < 2; replay += 1) {
+    const part = streamTimelineMessages(events, new Map(), links)[0]?.parts[1];
+    if (part?.type !== "content") {
+      throw new Error("Missing second content part");
+    }
+    const markup = renderToStaticMarkup(
+      <FileLinkProvider sessionId="replay">
+        <MarkdownView content={part.content} fileLinks={part.fileLinks} />
+      </FileLinkProvider>,
+    );
+    expect(await elementAttributes(markup, "button[title]")).toMatchObject([{ title: linkedPath }]);
+  }
+  expect(links[0]?.matches[0]?.position).toEqual(position);
 });

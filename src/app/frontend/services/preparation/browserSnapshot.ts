@@ -27,7 +27,9 @@ export async function restorePreparation() {
   };
 }
 export function retainPreparation(draft: SessionPreparation, revision: number) {
-  sessionStorage.setItem(key, JSON.stringify({ content: JSON.stringify(draft), revision }));
+  const content = JSON.stringify(draft);
+  sessionStorage.setItem(key, JSON.stringify({ content, revision }));
+  return content;
 }
 export function retainFiles(attachments: PendingAttachment[]) {
   return attachments.length === 0 ? del(key) : set(key, attachments);

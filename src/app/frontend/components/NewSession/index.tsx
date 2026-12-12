@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { PendingAttachment } from "../../../attachments/contract";
 import type { InitialSessionState } from "../../../initialState";
 import type { useNewSessionDraft } from "../../services/preparation/editorState";
-import { usePreparationCandidates } from "./editor/historyCandidates";
+import { usePreparationCandidates } from "../Chat/MarkdownEditor/candidateBrowsing";
 import { useSessionCreation } from "./editor/submission";
 import { MessageStack } from "./MessageStack";
 import { ModelFields } from "./ModelFields";

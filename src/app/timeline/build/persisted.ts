@@ -6,8 +6,8 @@ import type {
   ReasoningTranslation,
 } from "../contracts/projection";
 import { groupAssistantMessages } from "../grouping";
-import { toolCallLifecycle } from "../streamEvents";
 import { batchLengthAt } from "../tool/batchBoundary";
+import { toolCallLifecycle } from "../tool/lifecycle";
 import { persistedTimelineMessage } from "./message";
 const projections = new WeakMap<DisplayMessage[], ReturnType<typeof prepare>>();
 export function projectPersistedHistory(
@@ -62,9 +62,9 @@ function prepare(messages: DisplayMessage[]) {
     const lifecycle = toolCallLifecycle(events, outputs),
       history = groupAssistantMessages(
         visible.map(({ message, complete }) =>
-          persistedTimelineMessage(message, complete, outputs, lifecycle, links, translations),
+          persistedTimelineMessage(message, complete, lifecycle, links, translations),
         ),
       );
-    return { calls, events, history, inputs, lifecycle, links, outputs, sources, translations };
+    return { calls, events, history, inputs, lifecycle, links, sources, translations };
   }
 }

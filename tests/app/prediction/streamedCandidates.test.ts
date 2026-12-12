@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
+import { installNetworking } from "../../../src/infrastructure/network/installNetworking";
 import { completion, createPredictionFixture } from "./modelFixture";
 test.each([false, true])(
   "WebSocket prediction consumes events and reports failures: %s",
@@ -54,13 +54,7 @@ test.each([false, true])(
         },
       });
     resources.defer(() => server.stop(true));
-    const runtime = createNetworkRuntime(async () => {}),
-      previousFetch = globalThis.fetch;
-    resources.defer(() => runtime.close());
-    resources.defer(() => {
-      globalThis.fetch = previousFetch;
-    });
-    globalThis.fetch = runtime.fetch;
+    resources.defer(installNetworking(() => undefined));
     if (
       !value.settings.prediction?.enabled ||
       value.settings.prediction.model.adapter === "codex"

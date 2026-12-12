@@ -2,72 +2,55 @@ import { AIMessage, type BaseMessage } from "@langchain/core/messages";
 import { isPlainObject } from "es-toolkit";
 
 import { assistantContent, toolResultText } from "../../../agent/messages/assistantContent";
-import { rawFreeformInput } from "../../../runtime/freeform";
+import { countTokens } from "../../../runtime/tokenizer";
 import {
   displayToolInput,
-  textOutputSnapshot,
-  toolOutputText,
+  freeformCallInput,
   toolValueText,
-} from "../../../runtime/toolOutput";
+} from "../../../runtime/tools/arguments";
+import { textOutputSnapshot, toolOutputText } from "../../../runtime/tools/snapshots";
 import type { DisplayMessage, DisplayToolCall } from "../contracts/projection";
-import { toolInputTokens } from "../tokenCounts";
 export function extractToolActivity(
   message: BaseMessage,
 ): Pick<DisplayMessage, "toolCalls" | "toolOutputs"> {
+  const toolCalls: DisplayToolCall[] = [];
   if (!AIMessage.isInstance(message)) {
-    return { toolCalls: [] };
+    return { toolCalls };
   }
-  const content = assistantContent(message),
-    hosted = content.flatMap((part) =>
-      part.type === "tool-call"
-        ? [
-            {
-              id: part.toolCallId,
-              input: displayToolInput(part.input),
-              name: part.toolName,
-              providerExecuted: true as const,
-            },
-          ]
-        : [],
-    ),
-    calls = [...hosted, ...(message.tool_calls ?? [])],
-    outputs = content.flatMap((part) =>
-      part.type === "tool-result"
-        ? [
-            [
-              part.toolCallId,
-              textOutputSnapshot(toolResultText(part.output, toolOutputText)),
-            ] as const,
-          ]
-        : [],
-    );
-  return {
-    toolCalls: calls.map((call, index) => displayInvocation(call, index, message.id)),
-    ...(outputs.length > 0 ? { toolOutputs: Object.fromEntries(outputs) } : {}),
-  };
-}
-function displayInvocation(
-  call: Record<string, unknown>,
-  index: number,
-  messageId?: string,
-): DisplayToolCall {
-  const input = call["args"] ?? call["input"] ?? call,
-    callId = typeof call["id"] === "string" ? call["id"] : undefined,
-    freeform = call["isCustomTool"] === true,
-    providerExecuted = call["providerExecuted"] === true,
-    toolCall: DisplayToolCall = {
-      id: callId ?? `tool-${index.toString()}`,
+  const outputs = new Map<string, ReturnType<typeof textOutputSnapshot>>();
+  for (const part of assistantContent(message)) {
+    if (part.type === "tool-result") {
+      outputs.set(part.toolCallId, textOutputSnapshot(toolResultText(part.output, toolOutputText)));
+    } else if (part.type === "tool-call") {
+      const input = displayToolInput(part.input),
+        text = toolValueText(input);
+      toolCalls.push({
+        ...identity(part.toolCallId, part.toolName),
+        input,
+        inputTokens: countTokens(text),
+        providerExecuted: true,
+        ...(isPlainObject(input) ? {} : { rawInput: text }),
+      });
+    }
+  }
+  for (const call of message.tool_calls ?? []) {
+    const rawInput = freeformCallInput(call);
+    toolCalls.push({
+      ...identity(call.id, call.name),
+      input: call.args,
+      inputTokens: countTokens(rawInput ?? toolValueText(call.args)),
+      ...(rawInput === undefined ? {} : { rawInput }),
+    });
+  }
+  return { toolCalls, ...(outputs.size > 0 ? { toolOutputs: Object.fromEntries(outputs) } : {}) };
+  function identity(id: string | undefined, name: string) {
+    const index = toolCalls.length;
+    return {
+      id: id ?? `tool-${index.toString()}`,
       index,
-      input,
-      inputTokens: toolInputTokens(call, input),
-      name: typeof call["name"] === "string" ? call["name"] : "tool",
-      ...(messageId ? { messageId } : {}),
-      ...(callId ? {} : { temporary: true }),
-      ...(providerExecuted ? { providerExecuted: true } : {}),
-      ...(freeform ? { rawInput: rawFreeformInput(input) } : {}),
+      name,
+      ...(message.id ? { messageId: message.id } : {}),
+      ...(id ? {} : { temporary: true as const }),
     };
-  if (providerExecuted && !isPlainObject(input)) {
-    toolCall.rawInput = toolValueText(input);
   }
-  return toolCall;
 }

@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 
+import { normalizeWorkspacePath } from "../../../infrastructure/configuration/configuredPath";
 import { resolveSessionPaths } from "../../../infrastructure/configuration/sessionPaths";
 import {
   prioritizeSettingsProfile,
@@ -8,7 +9,6 @@ import {
 } from "../../../infrastructure/configuration/settings/context";
 import { userDataDirectory } from "../../../infrastructure/configuration/settings/files";
 import { loadSettings } from "../../../infrastructure/configuration/settings/load";
-import { normalizeWorkspacePath } from "../../../infrastructure/configuration/workspacePath";
 import type { AgentDatabase } from "../../../infrastructure/database/agentDatabase";
 import { createSessionDefinition } from "../../../infrastructure/database/session/sessionDefinition";
 import { removeDatabaseDirectory } from "../../../infrastructure/database/sqlite/connection";

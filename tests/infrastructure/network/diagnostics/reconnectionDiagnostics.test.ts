@@ -1,55 +1,40 @@
 import { expect, test } from "bun:test";
 
-import { restrictedModelFetch } from "../../../../src/agent/model/restrictedFetch";
 import { captureError, summarizeError } from "../../../../src/failures/details";
-import { createNetworkRuntime } from "../../../../src/infrastructure/network/installNetworking";
+import { installNetworking } from "../../../../src/infrastructure/network/installNetworking";
 import {
   createSocketTransport,
   registerSocketTransport,
 } from "../../../../src/infrastructure/network/socketTransport";
 import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
+import { diagnosticRequest } from "../responsesRequest";
 import { type RetryOriginMode, startRetryOrigin } from "./retryOrigin";
 async function runRetriedRequest(mode: RetryOriginMode) {
   const origin = await startRetryOrigin(mode),
-    runtime = createNetworkRuntime(async () => {}),
-    transport = createSocketTransport(() => origin.dispatcher),
-    previousFetch = globalThis.fetch;
-  registerSocketTransport(runtime.fetch, transport.connect);
-  globalThis.fetch = runtime.fetch;
+    transport = createSocketTransport(() => origin.dispatcher);
+  await using networking = new AsyncDisposableStack();
+  networking.defer(() => origin.close());
+  networking.defer(installNetworking(() => undefined));
+  networking.defer(() => transport.close());
+  registerSocketTransport(globalThis.fetch, transport.connect);
+  const response = await diagnosticRequest(`${origin.url}/responses?secret=private-query`);
+  let failure: unknown;
   try {
-    const response = await restrictedModelFetch(
-      "responses",
-      {},
-      { apiKey: "private-api-key" },
-    )(`${origin.url}/responses?secret=private-query`, {
-      body: JSON.stringify({ input: [], model: "test-model" }),
-      headers: { cookie: "private-request-cookie=secret" },
-      method: "POST",
-      signal: AbortSignal.timeout(3000),
-    });
-    let failure: unknown;
-    try {
-      const text = await response.text();
-      return { protocols: origin.protocols, text };
-    } catch (error) {
-      failure = error;
-    }
-    expect(failure).toBeInstanceOf(Error);
-    if (!(failure instanceof Error)) {
-      throw new TypeError("重连测试没有收到 Error");
-    }
-    return {
-      error: captureError(failure),
-      protocols: origin.protocols,
-      retryable: isRetryableModelError(failure),
-    };
-  } finally {
-    globalThis.fetch = previousFetch;
-    transport.close();
-    await runtime.close();
-    await origin.close();
+    const text = await response.text();
+    return { protocols: origin.protocols, text };
+  } catch (error) {
+    failure = error;
   }
+  expect(failure).toBeInstanceOf(Error);
+  if (!(failure instanceof Error)) {
+    throw new TypeError("重连测试没有收到 Error");
+  }
+  return {
+    error: captureError(failure),
+    protocols: origin.protocols,
+    retryable: isRetryableModelError(failure),
+  };
 }
 test("a rejected HTTP/1.1 retry reports its response instead of the earlier HTTP/2 error", async () => {
   const { error, protocols, retryable } = await runRetriedRequest("rejected");

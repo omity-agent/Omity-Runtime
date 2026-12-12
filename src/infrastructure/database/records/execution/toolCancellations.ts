@@ -4,7 +4,7 @@ import { type BaseMessage, ToolMessage } from "@langchain/core/messages";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 
 import { toolNotRunning } from "../../../../failures/rejections";
-import { cancelledToolMessage, toolOutputSnapshot } from "../../../../runtime/toolOutput";
+import { cancelledToolMessage, toolOutputSnapshot } from "../../../../runtime/tools/snapshots";
 import { events, inputs, runs, toolCancellations } from "../../schema";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { touchSessionRecord } from "../session/metadata";

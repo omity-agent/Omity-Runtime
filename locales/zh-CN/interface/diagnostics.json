@@ -3,7 +3,9 @@
     "rootMissing": "缺少 root 容器"
   },
   "drafts": {
-    "temporaryStorageOnly": "仅 Fork 草稿使用临时存储"
+    "temporaryStorageOnly": "仅 Fork 草稿使用临时存储",
+    "saveFailed": "草稿未能提交保存",
+    "revisionOverflow": "草稿版本号溢出"
   },
   "api": {
     "successResponseInvalid": "API 成功响应结构无效：HTTP {{status}}",
@@ -11,8 +13,7 @@
   },
   "fork": {
     "actionInProgress": "正在处理此 Fork 的操作",
-    "pendingSessionMissing": "没有等待创建的 Fork 会话",
-    "revisionOverflow": "Composer 草稿版本号溢出：{{sessionId}}"
+    "pendingSessionMissing": "没有等待创建的 Fork 会话"
   },
   "transcript": {
     "sessionIdMissing": "Transcript 查询缺少 sessionId",
@@ -27,8 +28,7 @@
     "formalCallMultipleStreams": "正式工具调用 ID {{callId}} 绑定了多个流身份",
     "formalCallMultipleStreamParts": "正式工具调用 ID {{callId}} 绑定了多个流身份",
     "streamPartIndexChanged": "工具流片段的索引发生变化",
-    "streamPartTypeChanged": "流片段 {{partId}} 的类型发生变化",
-    "streamPartMissing": "流消息缺少片段：{{partId}}"
+    "streamPartTypeChanged": "流片段 {{partId}} 的类型发生变化"
   },
   "events": {
     "deltaIdMismatch": "SSE delta 事件 ID 与 data.id 不一致",
@@ -46,10 +46,6 @@
   },
   "sidebar": {
     "titleElementMissing": "会话标题元素未挂载"
-  },
-  "newSession": {
-    "draftSaveFailed": "新建会话草稿未能提交保存",
-    "draftRevisionUnsafe": "新建会话草稿版本号溢出"
   },
   "highlight": {
     "workerFailed": "代码高亮 Worker 运行失败",

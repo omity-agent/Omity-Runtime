@@ -1,6 +1,6 @@
 import { Fragment, memo, useMemo } from "react";
 
-import type { FilePathMatch } from "../../../../fileLinks/types";
+import { type FilePathMatch, relativeMatch } from "../../../../fileLinks/types";
 import { HighlightedText } from "../FileLink/HighlightedText";
 import type { HighlightedCodeResult } from "./background/dispatch";
 interface CodeLine {
@@ -76,10 +76,7 @@ export function codeLines(code: string, matches: FilePathMatch[] = []) {
     while (cursor < ordered.length && ordered[cursor]!.position.start <= end) {
       const match = ordered[cursor++]!;
       if (match.position.start >= start && match.position.end <= end) {
-        line.matches.push({
-          ...match,
-          position: { end: match.position.end - start, start: match.position.start - start },
-        });
+        line.matches.push(relativeMatch(match, start));
       }
     }
     start = end + 1;

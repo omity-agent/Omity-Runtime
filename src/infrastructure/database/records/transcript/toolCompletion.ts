@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { isPlainObject as isRecord } from "es-toolkit";
 
 import { localize } from "../../../../i18n/server";
-import { toolOutputSnapshot } from "../../../../runtime/toolOutput";
+import { toolOutputSnapshot } from "../../../../runtime/tools/snapshots";
 import { events } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
 import { nextStreamEvent } from "./streamEvents";

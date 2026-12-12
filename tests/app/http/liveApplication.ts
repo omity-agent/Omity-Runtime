@@ -11,6 +11,7 @@ import { closeAppResources } from "../../../src/app/runtime/shutdown";
 import { userSettingsDirectory } from "../../../src/infrastructure/configuration/settings/files";
 import { loadSettings } from "../../../src/infrastructure/configuration/settings/load";
 import type { Settings } from "../../../src/types";
+import { eventStream } from "../../runtime/support/modelEndpoint";
 import { createTestDirectory } from "../../support/artifacts";
 import { writeTestConfiguration } from "../../support/configuration";
 import { scopedEnvironment } from "../../support/scopedEnvironment";
@@ -40,12 +41,7 @@ export function liveApplication({
             object: "chat.completion.chunk",
           },
           ending = { ...frame, choices: [{ delta: {}, finish_reason: "stop", index: 0 }] };
-        return new Response(
-          `${[frame, ending]
-            .map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`)
-            .join("")}data: [DONE]\n\n`,
-          { headers: { "content-type": "text/event-stream" } },
-        );
+        return eventStream([frame, ending], true);
       },
       hostname: "127.0.0.1",
       port: 0,
@@ -163,8 +159,5 @@ function responsesReply(model: string) {
         type: "response.completed",
       },
     ];
-  return new Response(
-    events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(""),
-    { headers: { "content-type": "text/event-stream" } },
-  );
+  return eventStream(events);
 }

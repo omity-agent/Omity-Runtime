@@ -4,7 +4,6 @@ import { parseArgs } from "node:util";
 
 import { executableBuild, frontendOutput } from "./distribution";
 import { bundleFrontend } from "./frontend/bundle";
-
 parseArgs();
 const assets = await bundleFrontend();
 await rm(frontendOutput, { force: true, recursive: true });

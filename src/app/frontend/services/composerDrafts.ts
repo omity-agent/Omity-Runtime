@@ -38,9 +38,6 @@ export function writeComposerDraft(target: ComposerDraftTarget, content: string,
 }
 export function flushComposerDraft(target: ComposerDraftTarget, content: string, revision: number) {
   if (target.kind !== "fork") {
-    if (revision === 0) {
-      return true;
-    }
     return target.kind === "session"
       ? beaconComposerDraft(target.sessionId, content, revision)
       : beaconPreparationDraft(content, revision);

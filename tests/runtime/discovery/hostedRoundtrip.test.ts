@@ -6,12 +6,11 @@ import { HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { toModelMessages } from "../../../src/agent/messages/encode";
 import { streamAiModel } from "../../../src/agent/model/request";
 import { aiModelTools } from "../../../src/agent/model/tools";
-import { modelTokenUsage } from "../../../src/app/timeline/tokenCounts";
+import { modelTokenUsage } from "../../../src/app/transcript";
 import { anyValue, containingItems, partialObject } from "../../support/asymmetric";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../../support/database";
 import {
   deferredDefinition,
-  discoverySettings,
   messagesSearchEvents,
   responsesSearchEvents,
   wireModel,
@@ -25,9 +24,9 @@ test.each(["responses", "messages"] as const)(
       api === "responses" ? responsesSearchEvents() : messagesSearchEvents(),
     );
     using db = makeDb();
-    const { model, requests } = wire,
+    const { model } = wire,
       tools = aiModelTools([deferredDefinition], api),
-      options = { model, sessionId: "discovery", settings: discoverySettings(api), tools },
+      options = { model, sessionId: "discovery", settings: wire.settings, tools },
       response = await streamAiModel({ ...options, messages: [new HumanMessage("Find a file")] });
     expect(response.tool_calls).toMatchObject([
       { args: { query: "file" }, id: "call-1", name: "find_file" },
@@ -49,6 +48,7 @@ test.each(["responses", "messages"] as const)(
       }),
       { message: /request captured/u },
     );
+    const requests = wire.requests.map(({ body }) => body);
     expect(requests).toHaveLength(2);
     if (api === "responses") {
       for (const request of requests) {
@@ -121,7 +121,7 @@ test("Messages adapter retains a hosted search pause without inventing a local t
       messages: [new HumanMessage("Find a file")],
       model,
       sessionId: "paused-search",
-      settings: discoverySettings("messages"),
+      settings: wire.settings,
       tools: aiModelTools([deferredDefinition], "messages"),
     });
   expect(response.tool_calls).toEqual([]);

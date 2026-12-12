@@ -1,27 +1,21 @@
 import type { FileLinkSet } from "../../../fileLinks/types";
 import type {
   DisplayMessage,
-  DisplayToolCall,
-  DisplayToolOutput,
   ReasoningTranslation,
   TimelineMessage,
-  TimelinePart,
 } from "../contracts/projection";
 import { displayToolCallKey } from "../tool/correlation";
-import { linkedCall, linkedOutput, matchesFor, optionalLinks } from "./fileLinks";
-type ToolLifecycle = Map<
-  string,
-  { phase: "running" } | { output: DisplayToolOutput; phase: "completed" }
->;
+import { type ToolStates, toolTimelinePart } from "../tool/lifecycle";
+import { linksFor } from "./fileLinks";
 export function persistedTimelineMessage(
   message: DisplayMessage,
   complete: boolean,
-  outputs: Map<string, DisplayToolOutput>,
-  lifecycle: ToolLifecycle,
+  lifecycle: ToolStates,
   fileLinks: FileLinkSet[],
   reasoningTranslations: ReasoningTranslation[],
 ): TimelineMessage {
   const contentParts = message.contentParts ?? (message.content.trim() ? [message.content] : []);
+  let offset = 0;
   return {
     content: message.content,
     ...(message.copyContent === undefined ? {} : { copyContent: message.copyContent }),
@@ -35,7 +29,7 @@ export function persistedTimelineMessage(
         ? [
             {
               content: message.reasoning,
-              ...optionalLinks(matchesFor(fileLinks, message.sourceId, "reasoning")),
+              ...linksFor(fileLinks, message.sourceId, "reasoning"),
               ...(message.sourceId ? { messageId: message.sourceId } : {}),
               translations: reasoningTranslations.filter(
                 (translation) => translation.source === message.reasoning,
@@ -44,51 +38,23 @@ export function persistedTimelineMessage(
             } as const,
           ]
         : []),
-      ...contentParts.flatMap((content) =>
-        content.trim()
+      ...contentParts.flatMap((content) => {
+        const range = { content, offset };
+        offset += content.length;
+        return content.trim()
           ? [
               {
                 content,
-                ...optionalLinks(matchesFor(fileLinks, message.sourceId, "content")),
-                type: "content",
-              } as const,
+                ...linksFor(fileLinks, message.sourceId, "content", range),
+                type: "content" as const,
+              },
             ]
-          : [],
-      ),
+          : [];
+      }),
       ...message.toolCalls.map((call) => ({
-        ...toolPart(call, outputs, lifecycle, fileLinks),
+        ...toolTimelinePart(call, displayToolCallKey(call), "pending", lifecycle, fileLinks),
         batch: { complete, messageId: message.id },
       })),
     ],
   };
-}
-function toolPart(
-  call: DisplayToolCall,
-  outputs: Map<string, DisplayToolOutput>,
-  lifecycle: ToolLifecycle,
-  fileLinks: FileLinkSet[],
-): Extract<TimelinePart, { type: "tool" }> {
-  const key = displayToolCallKey(call),
-    withLinks = linkedCall(call, fileLinks),
-    output = outputs.get(call.id);
-  if (output) {
-    return {
-      call: withLinks,
-      key,
-      output: linkedOutput(output, call.id, fileLinks),
-      phase: "completed",
-      type: "tool",
-    };
-  }
-  const state = lifecycle.get(call.id);
-  if (state?.phase === "completed") {
-    return {
-      call: withLinks,
-      key,
-      output: linkedOutput(state.output, call.id, fileLinks),
-      phase: "completed",
-      type: "tool",
-    };
-  }
-  return { call: withLinks, key, phase: state?.phase ?? "pending", type: "tool" };
 }

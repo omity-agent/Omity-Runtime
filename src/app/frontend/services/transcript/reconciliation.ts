@@ -8,6 +8,7 @@ import {
   type DisplayQueue,
   type TimelineMessage,
 } from "../../../timeline";
+import { linkKey } from "../../../timeline/build/fileLinks";
 import type { TranscriptSnapshot } from "../../../timeline/contracts/records";
 export interface TranscriptData extends TranscriptSnapshot {
   snapshotCursor: number;
@@ -101,9 +102,7 @@ function buildTranscript(
   };
 }
 function mergeFileLinks(left: FileLinkSet[], right: FileLinkSet[]) {
-  return right.length === 0
-    ? left
-    : Object.values(keyBy([...left, ...right], (link) => `${link.ownerId}\0${link.surface}`));
+  return right.length === 0 ? left : Object.values(keyBy([...left, ...right], linkKey));
 }
 function mergeEventBatches(current: DisplayEvent[], incoming: DisplayEvent[]) {
   if (incoming.length === 0) {

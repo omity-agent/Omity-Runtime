@@ -4,12 +4,11 @@ import { resolve } from "node:path";
 import { isPlainObject, omit } from "es-toolkit";
 
 import type { Settings } from "../../../types";
-import { resolveConfiguredPath } from "../configuredPath";
+import { normalizeWorkspacePath, resolveConfiguredPath } from "../configuredPath";
 import { loadConfiguredHookRules } from "../hookRules";
 import { readSettingsText } from "../placeholders";
 import { composeSystemPrompt, type PromptComposition } from "../prompts/compose";
 import { safeId } from "../sessionPaths";
-import { normalizeWorkspacePath } from "../workspacePath";
 import { createSettingsContext, type SettingsContext } from "./context";
 import { requireLayeredSettingsYaml, resolveLayeredSettingsText, userDataDirectory } from "./files";
 import { prepareMainSettings } from "./models";

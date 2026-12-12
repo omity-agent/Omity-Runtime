@@ -1,26 +1,35 @@
+export function onNextFrame(run: () => void) {
+  let frame: number | undefined;
+  const flush = () => {
+    frame = undefined;
+    run();
+  };
+  return {
+    cancel: () => {
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+        frame = undefined;
+      }
+    },
+    schedule: () => {
+      frame ??= requestAnimationFrame(flush);
+    },
+  };
+}
 export class FrameBatcher<T> {
-  private frame?: number;
   private items: T[] = [];
+  private readonly frame = onNextFrame(() => {
+    const { items } = this;
+    this.items = [];
+    this.flush(items);
+  });
   constructor(private readonly flush: (items: T[]) => void) {}
   add(item: T) {
     this.items.push(item);
-    if (this.frame !== undefined) {
-      return;
-    }
-    this.frame = globalThis.requestAnimationFrame(() => {
-      this.frame = undefined;
-      const { items } = this;
-      this.items = [];
-      if (items.length > 0) {
-        this.flush(items);
-      }
-    });
+    this.frame.schedule();
   }
   cancel() {
-    if (this.frame !== undefined) {
-      globalThis.cancelAnimationFrame(this.frame);
-      this.frame = undefined;
-    }
+    this.frame.cancel();
     this.items = [];
   }
 }

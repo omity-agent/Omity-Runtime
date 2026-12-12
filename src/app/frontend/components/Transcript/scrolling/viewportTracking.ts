@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffectEvent, useLayoutEffect, useRef } 
 import type { VirtualizerHandle } from "virtua";
 
 import { localize } from "../../../i18n";
+import { onNextFrame } from "../../../services/scheduling/frameBatcher";
 import { updateOverflowCues } from "./cues";
 import { ReadingAnchor } from "./ReadingAnchor";
 export function useTranscriptScroll({
@@ -26,8 +27,7 @@ export function useTranscriptScroll({
     if (!element || !content || !handle) {
       throw new Error(localize("diagnostics:transcript.scrollContainerMissing"));
     }
-    let disposed = false,
-      frame: number | undefined;
+    let disposed = false;
     const layout = new ReadingAnchor(element, content, handle, details.current, () =>
         notify(handle),
       ),
@@ -36,12 +36,7 @@ export function useTranscriptScroll({
         layout.stabilize();
         updateOverflowCues(element);
       },
-      schedule = () => {
-        frame ??= requestAnimationFrame(() => {
-          frame = undefined;
-          resize();
-        });
-      },
+      { schedule, cancel } = onNextFrame(resize),
       scroll = () => {
         schedule();
         const { changed, userIntent } = layout.scroll();
@@ -82,9 +77,7 @@ export function useTranscriptScroll({
     resize();
     return () => {
       disposed = true;
-      if (frame !== undefined) {
-        cancelAnimationFrame(frame);
-      }
+      cancel();
       observer.disconnect();
       mutations.disconnect();
       stopFollowing();

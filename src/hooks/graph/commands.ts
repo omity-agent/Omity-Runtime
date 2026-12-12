@@ -3,7 +3,7 @@ import { Command, END } from "@langchain/langgraph";
 
 import { localize } from "../../i18n/server";
 import type { HookRule } from "../../types";
-import type { AgentHookPlan, HookPlan, ToolHookPlan } from "../plan";
+import { type AgentHookPlan, type HookPlan, requireCallId, type ToolHookPlan } from "../plan";
 import type { HookRuntime } from "../runtime";
 import type { HookToolOutput } from "../storage/outputs";
 import { partitionToolResponse } from "./responsePartition";
@@ -41,37 +41,26 @@ export function originalToolsCommand(
   calls: ToolCall[],
   outputs: HookToolOutput[],
 ) {
-  const callIds = calls.map((call) => {
-    if (!call.id) {
-      throw new Error(localize("hooks:graph.callIdMissing", { toolName: call.name }));
-    }
-    return call.id;
-  });
+  const callIds = calls.map(requireCallId);
   if (callIds.length === 0) {
     throw new Error(localize("hooks:graph.emptyBatch"));
   }
   if (new Set(callIds).size !== callIds.length) {
     throw new Error(localize("hooks:graph.duplicateCallId"));
   }
-  return new Command({
-    goto: toolsNode,
-    update: {
-      hookPlan: {
-        ...plan,
-        awaiting: { callIds },
-        replaceMessageId: undefined,
-        responseEmitted: true,
-      },
-      hookToolOutputs: outputs,
-      messages: [
-        new AIMessage({
-          id: plan.replaceMessageId,
-          tool_calls: calls,
-          ...partitionToolResponse(original, callIds, !plan.responseEmitted),
-        }),
-      ],
-    },
-  });
+  return command(
+    { ...plan, awaiting: { callIds }, replaceMessageId: undefined, responseEmitted: true },
+    toolsNode,
+    false,
+    outputs,
+    [
+      new AIMessage({
+        id: plan.replaceMessageId,
+        tool_calls: calls,
+        ...partitionToolResponse(original, callIds, !plan.responseEmitted),
+      }),
+    ],
+  );
 }
 export function finishAgent(plan: AgentHookPlan, clearPending: boolean, outputs: HookToolOutput[]) {
   if (plan.when === "before") {

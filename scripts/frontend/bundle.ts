@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { once } from "es-toolkit";
 
 import { localize } from "../../src/i18n/server";
-
 const root = resolve(import.meta.dir, "../.."),
   workerEntry = fileURLToPath(
     import.meta
@@ -12,12 +11,10 @@ const root = resolve(import.meta.dir, "../.."),
   ),
   katex = dirname(Bun.resolveSync("katex/dist/katex.min.css", root)),
   publicPath = "/assets/";
-
 interface FrontendOptions {
   entrypoint?: string;
   files?: Bun.BuildConfig["files"];
 }
-
 async function bundle(options: Bun.BuildConfig) {
   const { outputs, logs } = await Bun.build({
     minify: true,
@@ -32,7 +29,6 @@ async function bundle(options: Bun.BuildConfig) {
   }
   return outputs;
 }
-
 const prepareFrontend = once(async () => {
   const [outputs] = await Promise.all([
       bundle({ entrypoints: [workerEntry] }),
@@ -44,7 +40,6 @@ const prepareFrontend = once(async () => {
   }
   return { outputs, url: publicPath + basename(entry.path) };
 });
-
 export async function bundleFrontend({
   entrypoint = resolve(root, "src/app/frontend/index.html"),
   files,
@@ -69,7 +64,6 @@ export async function bundleFrontend({
   }
   return assets;
 }
-
 export async function serveFrontend(options?: FrontendOptions) {
   const assets = await bundleFrontend(options),
     routes: Record<string, Response> = {};

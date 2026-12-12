@@ -2,13 +2,13 @@ import { buildGraph } from "../../agent";
 import type { ToolExecutions } from "../../agent/toolExecutions";
 import { HookRuntime } from "../../hooks/runtime";
 import { localize } from "../../i18n/server";
+import { normalizeWorkspacePath } from "../../infrastructure/configuration/configuredPath";
 import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
 import {
   selectSettingsProfiles,
   type SettingsContext,
 } from "../../infrastructure/configuration/settings/context";
 import { loadSettings } from "../../infrastructure/configuration/settings/load";
-import { normalizeWorkspacePath } from "../../infrastructure/configuration/workspacePath";
 import { readDefinitionRecord } from "../../infrastructure/database/records/session/metadata";
 import { restoreSessionOverrides } from "../../infrastructure/database/session/sessionDefinition";
 import { Logger } from "../../infrastructure/logging/logger";

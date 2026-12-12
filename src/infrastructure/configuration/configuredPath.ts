@@ -2,6 +2,8 @@ import { homedir } from "node:os";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
 import untildify from "untildify";
+
+import { localize } from "../../i18n/server";
 export function resolveConfiguredPath(root: string, path: string) {
   const expanded = untildify(path);
   return isAbsolute(expanded) ? resolve(expanded) : resolve(root, expanded);
@@ -24,4 +26,50 @@ export function abbreviateHomePath(path: string) {
     return path;
   }
   return `~/${fromHome.replaceAll("\\", "/")}`;
+}
+export function normalizeWorkspacePath(
+  input: string,
+  base = process.cwd(),
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  let path = input.trim();
+  while (path.length >= 2 && /^(?<quote>["'\u0060])[\s\S]*\k<quote>$/u.test(path)) {
+    path = path.slice(1, -1).trim();
+  }
+  if (!path) {
+    throw new Error(localize("configuration:workspace.empty"));
+  }
+  const expand = (_: string, name: string) => environmentValue(name, env),
+    expanded = untildify(
+      path
+        .replaceAll(/%(?<name>[^%]+)%/g, expand)
+        .replaceAll(/\$env:(?<name>[A-Za-z_][A-Za-z0-9_]*)/gi, expand)
+        .replaceAll(/\$\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}/g, expand)
+        .replaceAll(/\$(?<name>[A-Za-z_][A-Za-z0-9_]*)/g, expand),
+    );
+  return resolve(
+    base,
+    process.platform === "win32" && /^[A-Za-z]:$/u.test(expanded) ? `${expanded}\\` : expanded,
+  );
+}
+export function environmentValue(name: string, env: NodeJS.ProcessEnv, source?: string) {
+  const exact = env[name];
+  if (exact !== undefined) {
+    return exact;
+  }
+  if (source !== undefined) {
+    throw new Error(
+      localize("configuration:placeholders.environmentMissing", {
+        path: source,
+        variableName: name,
+      }),
+    );
+  }
+  const lower = name.toLowerCase(),
+    key = Object.keys(env).find((candidate) => candidate.toLowerCase() === lower),
+    value = key === undefined ? undefined : env[key];
+  if (value === undefined) {
+    throw new Error(localize("configuration:workspace.environmentMissing", { variableName: name }));
+  }
+  return value;
 }

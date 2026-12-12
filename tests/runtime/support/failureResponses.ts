@@ -2,6 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { MockLanguageModelV4 } from "ai/test";
 
 import { textResponse } from "./agentFixture";
+import { eventStream } from "./modelEndpoint";
 const upstreamError = {
     code: "basispoints_upstream_error",
     message:
@@ -126,9 +127,7 @@ function failedEvent(error: Record<string, string>) {
     },
     type: "response.failed",
   };
-  return new Response(`event: response.failed\ndata: ${JSON.stringify(event)}\n\n`, {
-    headers: { "content-type": "text/event-stream" },
-  });
+  return eventStream([event]);
 }
 export function recoveringModel(response: (signal?: AbortSignal) => Response | Promise<Response>) {
   const provider = createOpenAI({

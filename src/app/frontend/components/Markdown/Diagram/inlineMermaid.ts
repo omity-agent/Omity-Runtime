@@ -57,9 +57,7 @@ async function renderLayout(source: string, container: HTMLElement) {
   }
   return { height, root, width };
 }
-
 type Layout = Awaited<ReturnType<typeof renderLayout>>;
-
 function preferredLayout(first: Layout, second: Layout, available: number) {
   const readableWidth = available / rendering.mermaid.minimumScale;
   if (Math.max(first.width, second.width) <= readableWidth) {
@@ -67,7 +65,6 @@ function preferredLayout(first: Layout, second: Layout, available: number) {
   }
   return first.width <= second.width ? first : second;
 }
-
 export async function prepareMermaid(code: string, signal: AbortSignal) {
   const container = document.createElement("div");
   container.className = staging;

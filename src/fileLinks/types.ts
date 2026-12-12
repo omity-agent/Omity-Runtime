@@ -22,3 +22,7 @@ export type FileLinkSurface = z.infer<typeof fileLinkSurfaceSchema>;
 export type FilePathKind = z.infer<typeof filePathKindSchema>;
 export type FilePathMatch = z.infer<typeof filePathMatchSchema>;
 export type FileLinkSet = z.infer<typeof fileLinkSetSchema>;
+export function relativeMatch(match: FilePathMatch, offset: number) {
+  const { start, end } = match.position;
+  return { ...match, position: { end: end - offset, start: start - offset } };
+}

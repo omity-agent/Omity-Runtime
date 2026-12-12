@@ -1,20 +1,10 @@
 import { localize } from "../../frontend/i18n";
 import type { DisplayEvent, DisplayToolCall } from "../contracts/projection";
-interface StreamIdentityPart {
-  formal?: true;
-  id?: string;
-  index?: number;
-  kind: string;
-}
-interface StreamIdentityMessage {
-  messageId: string;
-  parts: Map<string, StreamIdentityPart>;
-}
+import type { StreamMessage } from "../stream/message";
 export function reconcileToolStreams(
-  messages: Iterable<StreamIdentityMessage>,
+  byMessage: Map<string, StreamMessage>,
   events: DisplayEvent[],
 ) {
-  const byMessage = new Map([...messages].map((message) => [message.messageId, message]));
   for (const event of events) {
     if (event.kind === "tool_started") {
       const part = byMessage.get(event.messageId)?.parts.get(event.partId);
@@ -69,7 +59,7 @@ export function sameToolCall(a: DisplayToolCall, b: DisplayToolCall) {
   }
   return samePosition;
 }
-function validateFormalCallIds(messages: Iterable<StreamIdentityMessage>) {
+function validateFormalCallIds(messages: Iterable<StreamMessage>) {
   const owners = new Map<string, string>();
   for (const message of messages) {
     for (const [partId, part] of message.parts) {

@@ -9,7 +9,6 @@ import { usePendingFork } from "./pendingFork";
 import { useSessionTranscript } from "./query";
 import type { TranscriptData } from "./reconciliation";
 import { useUserMessageSubmissions } from "./submissions";
-
 function previewFork(
   { messages, fileLinks, reasoningTranslations }: TranscriptData,
   { messageId, side }: ForkPoint,

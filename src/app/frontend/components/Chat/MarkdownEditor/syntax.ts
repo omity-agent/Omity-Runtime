@@ -1,7 +1,6 @@
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 import { css } from "styled-system/css";
-
 const title = css({ color: "syntax.title", fontWeight: "bold" }),
   strong = css({ color: "syntax.number", fontWeight: "bold" }),
   emphasis = css({ color: "syntax.keyword", fontStyle: "italic" }),

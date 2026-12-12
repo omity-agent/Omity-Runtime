@@ -1,36 +1,30 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { HumanMessage } from "@langchain/core/messages";
-
-import { streamAiModel } from "../../../src/agent/model/request";
 import { aiModelTools } from "../../../src/agent/model/tools";
 import { partialObject } from "../../support/asymmetric";
 import { geminiApis, geminiWire } from "../gemini/endpointFixture";
-import { parameterCases, schemaBoundaries } from "./parameterCases";
+import { objectParameters, parameterCases, schemaBoundaries } from "./parameterCases";
 import { wireModel } from "./wireFixtures";
+function toolDefinition({
+  name,
+  schema,
+}: Pick<(typeof parameterCases)[number], "name" | "schema">) {
+  return { description: name, freeform: false, inputSchema: schema, name };
+}
 test("Messages disables strict for unsupported regular-expression features", async () => {
   await using wire = wireModel("messages");
-  await rejects(
-    wire.requestModel(
-      aiModelTools(
-        ["a(?=b)", "(?<=a)b", String.raw`(a)\1`, String.raw`\bword\b`].map((pattern, i) => ({
-          description: "Pattern",
-          freeform: false,
-          inputSchema: {
-            additionalProperties: false,
-            properties: { text: { pattern, type: "string" } },
-            required: ["text"],
-            type: "object",
-          },
-          name: `pattern_${i}`,
-        })),
-        "messages",
-      ),
-    ),
-    { message: /request captured/u },
+  const definitions = ["a(?=b)", "(?<=a)b", String.raw`(a)\1`, String.raw`\bword\b`].map(
+    (pattern, index) =>
+      toolDefinition({
+        name: `pattern_${index}`,
+        schema: objectParameters({ text: { pattern, type: "string" } }),
+      }),
   );
-  expect(wire.requests[0]?.["tools"]).toMatchObject(
+  await rejects(wire.requestModel(aiModelTools(definitions, "messages")), {
+    message: /request captured/u,
+  });
+  expect(wire.requests[0]?.body["tools"]).toMatchObject(
     Array.from({ length: 4 }, () => ({ strict: false })),
   );
 });
@@ -38,23 +32,18 @@ test.each(["completions", "responses", "messages"] as const)(
   "%s enables strict only for eligible schemas without rewriting parameters",
   async (api) => {
     await using wire = wireModel(api);
-    const definitions = parameterCases.map(({ name, schema }) => ({
-        description: name,
-        freeform: false,
-        inputSchema: schema,
-        name,
-      })),
+    const definitions = parameterCases.map(toolDefinition),
       before = JSON.stringify(definitions);
     await rejects(wire.requestModel(aiModelTools(definitions, api)), {
       message: /request captured/u,
     });
     expect(wire.requests).toHaveLength(1);
-    expect(wire.requests[0]?.["tools"]).toEqual(
+    expect(wire.requests[0]?.body["tools"]).toEqual(
       parameterCases.map(({ eligible, name, schema }) => {
         const definition = {
           description: name,
           name,
-          strict: eligible[api === "messages" ? 1 : 0],
+          strict: eligible.includes(api === "messages" ? "anthropic" : "openai"),
         };
         return api === "completions"
           ? { function: { ...definition, parameters: schema }, type: "function" }
@@ -73,24 +62,11 @@ test.each([...geminiApis])(
     await using wire = geminiWire(api);
     for (const mixed of [false, true]) {
       const definitions = parameterCases
-          .filter(({ eligible }) => mixed || eligible[2])
-          .map(({ name, schema }) => ({
-            description: name,
-            freeform: false,
-            inputSchema: schema,
-            name,
-          })),
+          .filter(({ eligible }) => mixed || eligible.includes("gemini"))
+          .map(toolDefinition),
         tools = aiModelTools(definitions, api);
       expect(Object.values(tools).every((tool) => tool.strict === !mixed)).toBe(true);
-      await rejects(
-        streamAiModel({
-          messages: [new HumanMessage("Use a tool")],
-          sessionId: "strict-group",
-          settings: wire.settings,
-          tools,
-        }),
-        { message: /request captured/u },
-      );
+      await rejects(wire.requestModel(tools, "Use a tool"), { message: /request captured/u });
       const body = wire.requests.at(-1)?.body;
       expect(body).toMatchObject(
         api === "interactions"
@@ -103,19 +79,11 @@ test.each([...geminiApis])(
 );
 test.each(schemaBoundaries)("Responses checks the strict $name boundary", async ({ schemas }) => {
   await using wire = wireModel("responses");
-  await rejects(
-    wire.requestModel(
-      aiModelTools(
-        schemas.map((inputSchema, i) => ({
-          description: "Boundary",
-          freeform: false,
-          inputSchema,
-          name: `boundary_${i}`,
-        })),
-        "responses",
-      ),
-    ),
-    { message: /request captured/u },
+  const definitions = schemas.map((schema, index) =>
+    toolDefinition({ name: `boundary_${index}`, schema }),
   );
-  expect(wire.requests[0]?.["tools"]).toMatchObject([{ strict: true }, { strict: false }]);
+  await rejects(wire.requestModel(aiModelTools(definitions, "responses")), {
+    message: /request captured/u,
+  });
+  expect(wire.requests[0]?.body["tools"]).toMatchObject([{ strict: true }, { strict: false }]);
 });

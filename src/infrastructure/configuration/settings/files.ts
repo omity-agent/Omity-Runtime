@@ -5,9 +5,9 @@ import { dirname, join, resolve } from "node:path";
 import { deepmergeCustom } from "deepmerge-ts";
 import { config as loadDotenv } from "dotenv";
 import { isPlainObject as isRecord } from "es-toolkit";
-import untildify from "untildify";
 
 import { localize } from "../../../i18n/server";
+import { resolveConfiguredPath } from "../configuredPath";
 import {
   type PlaceholderOptions,
   readSettingsYamlFile,
@@ -36,7 +36,7 @@ interface LayeredSettingsTransforms {
 }
 export function userDataDirectory() {
   const configured = process.env["OMITY_HOME"];
-  return configured ? resolve(untildify(configured)) : join(homedir(), ".omity");
+  return configured ? resolveConfiguredPath(process.cwd(), configured) : join(homedir(), ".omity");
 }
 function userEnvironmentPath() {
   return join(userDataDirectory(), ".env");

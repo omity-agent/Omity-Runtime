@@ -6,6 +6,7 @@ import { isPlainObject as isRecord } from "es-toolkit";
 import { parseAllDocuments } from "yaml";
 
 import { localize } from "../../i18n/server";
+import { environmentValue } from "./configuredPath";
 const embeddedPlaceholder = /\$\{(?<name>[^}]+)\}/g,
   environmentName = /^[A-Za-z_][A-Za-z0-9_]*$/,
   exactPlaceholder = /^\$\{(?<name>[^}]+)\}$/;
@@ -98,8 +99,7 @@ function appDataRoot() {
 function resolveString(value: string, options: PlaceholderOptions) {
   const exact = exactPlaceholder.exec(value);
   if (exact) {
-    const name = requireName(exact),
-      resolved = resolveVariable(name, options);
+    const resolved = resolveVariable(exact[1]!, options);
     return resolved.matched ? resolved.value : value;
   }
   return value.replaceAll(embeddedPlaceholder, (placeholder, name: string) => {
@@ -145,15 +145,7 @@ function resolveVariable(name: string, options: PlaceholderOptions): Placeholder
     return { matched: false };
   }
   if (environmentName.test(name)) {
-    const value = process.env[name];
-    if (value === undefined) {
-      throw new Error(
-        localize("configuration:placeholders.environmentMissing", {
-          path: options.source,
-          variableName: name,
-        }),
-      );
-    }
+    const value = environmentValue(name, process.env, options.source);
     return { matched: true, value: options.formatPath?.(value) ?? value };
   }
   throw new Error(
@@ -162,17 +154,6 @@ function resolveVariable(name: string, options: PlaceholderOptions): Placeholder
       placeholder: formatPlaceholder(name),
     }),
   );
-}
-function requireName(match: RegExpExecArray) {
-  const name = match.groups?.["name"];
-  if (!name) {
-    throw new Error(
-      localize("configuration:placeholders.invalid", {
-        placeholder: match[0],
-      }),
-    );
-  }
-  return name;
 }
 function isScalar(value: unknown): value is string | number | boolean | null {
   return (

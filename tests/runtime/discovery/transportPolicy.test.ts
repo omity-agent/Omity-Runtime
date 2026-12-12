@@ -4,7 +4,7 @@ import { rejects } from "node:assert/strict";
 import { z } from "zod";
 
 import { restrictedModelFetch } from "../../../src/agent/model/restrictedFetch";
-import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
+import { installNetworking } from "../../../src/infrastructure/network/installNetworking";
 import { createCodexConnection } from "../../../src/infrastructure/openai/oauthConnection";
 import { createOAuthFile } from "../../infrastructure/openai/authSessionFixture";
 test("Codex OAuth preserves explicit tool restrictions and hosted discovery", async () => {
@@ -27,8 +27,6 @@ test("Codex OAuth preserves explicit tool restrictions and hosted discovery", as
         },
       },
     }),
-    runtime = createNetworkRuntime(async () => {}),
-    previousFetch = globalThis.fetch,
     connection = createCodexConnection({ authFilePath: auth.path, codexVersion: "0.154.4" }),
     fetch = restrictedModelFetch("responses", {}, connection.websocket),
     input = [{ content: "test", role: "developer" }],
@@ -36,46 +34,42 @@ test("Codex OAuth preserves explicit tool restrictions and hosted discovery", as
       { execution: "server", type: "tool_search" },
       { defer_loading: true, name: "find_file", parameters: { type: "object" }, type: "function" },
     ];
-  globalThis.fetch = runtime.fetch;
-  try {
-    for (const declaredTools of [[], tools]) {
-      const response = await fetch(new URL("responses", server.url), {
-        body: JSON.stringify({
-          input,
-          model: "test",
-          store: false,
-          tools: declaredTools,
-        }),
-        headers: { "content-type": "application/json" },
-        method: "POST",
-      });
-      expect(await response.text()).toContain("event: response.completed");
-    }
-    expect(requests).toEqual([
-      {
+  await using networking = new AsyncDisposableStack();
+  networking.defer(() => server.stop(true));
+  networking.defer(installNetworking(() => undefined));
+  for (const declaredTools of [[], tools]) {
+    const response = await fetch(new URL("responses", server.url), {
+      body: JSON.stringify({
         input,
         model: "test",
         store: false,
-        stream: true,
-        tool_choice: "none",
-        tools: [],
-        type: "response.create",
-      },
-      {
-        input,
-        model: "test",
-        store: false,
-        stream: true,
-        tool_choice: "auto",
-        tools,
-        type: "response.create",
-      },
-    ]);
-  } finally {
-    globalThis.fetch = previousFetch;
-    await runtime.close();
-    await server.stop(true);
+        tools: declaredTools,
+      }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    expect(await response.text()).toContain("event: response.completed");
   }
+  expect(requests).toEqual([
+    {
+      input,
+      model: "test",
+      store: false,
+      stream: true,
+      tool_choice: "none",
+      tools: [],
+      type: "response.create",
+    },
+    {
+      input,
+      model: "test",
+      store: false,
+      stream: true,
+      tool_choice: "auto",
+      tools,
+      type: "response.create",
+    },
+  ]);
 });
 test.each([
   ["responses", { tools: [{ type: "code_interpreter" }] }],

@@ -2,22 +2,14 @@ import { ToolMessage } from "@langchain/core/messages";
 import { isPlainObject as isRecord } from "es-toolkit";
 import { stringify } from "yaml";
 
-import { localize } from "../i18n/server";
-import type { ToolOutputSnapshot } from "../types";
-import { contentToText } from "./content";
+import { localize } from "../../i18n/server";
+import type { ToolOutputSnapshot } from "../../types";
+import { contentToText } from "../content";
+import { countTokens } from "../tokenizer";
 import { extractToolImages } from "./multimodal";
-import { countTokens } from "./tokenizer";
-export type { ToolOutputSnapshot } from "../types";
+export type { ToolOutputSnapshot } from "../../types";
 export function textOutputSnapshot(content: string): ToolOutputSnapshot {
   return { content, images: [], outputTokens: countTokens(content) };
-}
-export function displayToolInput(value: unknown): unknown {
-  return isRecord(value) && Object.hasOwn(value, "arguments") && Object.hasOwn(value, "call_id")
-    ? value["arguments"]
-    : value;
-}
-export function toolValueText(value: unknown): string {
-  return typeof value === "string" ? value : JSON.stringify(value);
 }
 export function toolOutputText(value: unknown): string {
   return typeof value === "string" ? value : stringify(value, { lineWidth: 0 }).replace(/\n$/u, "");
@@ -53,13 +45,13 @@ export function toolOutputSnapshot(message: ToolMessage): ToolOutputSnapshot {
   return {
     content,
     images: extractToolImages(message.content),
-    outputTokens: toolOutputTokens(message, content),
+    outputTokens: readLargeOutputTokens(message) ?? countTokens(content),
   };
 }
-export function toolOutputTokens(message: ToolMessage, text: string) {
+export function readLargeOutputTokens(message: ToolMessage) {
   const largeOutput: unknown = message.metadata?.["largeOutput"];
   if (largeOutput === undefined) {
-    return countTokens(text);
+    return undefined;
   }
   if (!isRecord(largeOutput)) {
     throw new Error(localize("runtime:output.metadataInvalid"));

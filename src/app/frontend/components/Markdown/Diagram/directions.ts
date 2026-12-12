@@ -5,7 +5,6 @@ const directionStatement =
     /^(?<type>flowchart-elk|flowchart|graph|swimlane-beta|gitGraph|timeline|(?:class|state)Diagram(?:-v2)?|erDiagram|requirement(?:Diagram)?|usecase-beta|xychart(?:-beta)?)\b/u,
   preamble =
     /^\s*(?:---[ \t]*\n[\s\S]*?\n---[ \t]*(?:\n|$)\s*)?(?:(?:%%\{[\s\S]*?\}%%|%%[^\n]*)\s*)*/u;
-
 export function layoutSources(code: string) {
   const prefix = code.match(preamble)?.[0] ?? "",
     definition = code.slice(prefix.length),

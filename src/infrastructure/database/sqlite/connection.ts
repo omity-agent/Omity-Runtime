@@ -9,7 +9,6 @@ import { z } from "zod";
 import initialization from "../../../../dist/database/schema.sql" with { type: "text" };
 import storage from "../../../../settings/runtime/storage.yaml";
 import { localize } from "../../../i18n/server";
-
 const nonnegativeInteger = z.number().int().nonnegative(),
   { deletion, sqlite } = z
     .object({

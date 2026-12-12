@@ -1,15 +1,17 @@
-import { claimShortId } from "../../../../../infrastructure/randomId";
+import { useEffect, useRef } from "react";
+
+import { claimShortId } from "../../../../infrastructure/randomId";
 import {
   attachmentIds,
   attachmentPlaceholder,
   type AttachmentSettings,
   type PendingAttachment,
   validateAttachmentBatch,
-} from "../../../../attachments/contract";
-import { browserI18n } from "../../../i18n";
-import { reportError } from "../../../services/errors";
+} from "../../../attachments/contract";
+import { browserI18n } from "../../i18n";
+import { reportError } from "../errors";
 const t = browserI18n.getFixedT(null, "attachments");
-export class PendingAttachments {
+class PendingAttachments {
   private readonly entries = new Map<string, PendingAttachment>();
   constructor(private settings?: AttachmentSettings) {}
   configure(settings?: AttachmentSettings) {
@@ -55,4 +57,11 @@ export class PendingAttachments {
   clear() {
     this.entries.clear();
   }
+}
+export function usePendingAttachments(settings?: AttachmentSettings) {
+  const attachmentsRef = useRef(new PendingAttachments(settings));
+  useEffect(() => {
+    attachmentsRef.current.configure(settings);
+  }, [settings]);
+  return attachmentsRef;
 }

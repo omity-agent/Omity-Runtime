@@ -1,4 +1,3 @@
-import type { toUIMessageChunk } from "ai";
 import { z } from "zod";
 
 import type { ModelStreamEvent } from "../../agent/model/request";
@@ -8,7 +7,8 @@ import { findToolStreamIdentity } from "../../infrastructure/database/records/tr
 import type { PlainStreamEventDraft } from "../../infrastructure/database/schema/streamEvent";
 import type { HostContext } from "../context";
 import type { StreamLogState } from "../stream";
-import { displayToolInput, textOutputSnapshot, toolOutputText, toolValueText } from "../toolOutput";
+import { displayToolInput, toolValueText } from "../tools/arguments";
+import { textOutputSnapshot, toolOutputText } from "../tools/snapshots";
 import { toolPart } from "./parts";
 import type { TextStreamWriter } from "./textWriter";
 type InvocationContext = Pick<HostContext, "db" | "sessionId">;
@@ -66,16 +66,16 @@ export async function recordInvocation(
   ctx: InvocationContext,
   inputId: number,
   event: ModelStreamEvent,
-  state: StreamLogState,
+  parts: StreamLogState["parts"],
   writer: TextStreamWriter,
-  chunk: ReturnType<typeof toUIMessageChunk>,
 ) {
+  const { part } = event;
   if (
-    chunk?.type !== "tool-input-start" &&
-    chunk?.type !== "tool-input-delta" &&
-    chunk?.type !== "tool-input-available" &&
-    chunk?.type !== "tool-output-available" &&
-    chunk?.type !== "tool-output-error"
+    part.type !== "tool-input-start" &&
+    part.type !== "tool-input-delta" &&
+    (part.type !== "tool-call" || part.invalid) &&
+    part.type !== "tool-result" &&
+    part.type !== "tool-error"
   ) {
     return;
   }
@@ -83,86 +83,65 @@ export async function recordInvocation(
   if (writer.signal.aborted) {
     return;
   }
-  if (chunk?.type === "tool-input-start") {
-    const identity = invocationIdentity(state, chunk.toolCallId);
+  const { messageId } = parts;
+  if (part.type === "tool-input-start" || part.type === "tool-input-delta") {
+    const { index, partId } = toolPart(parts, part.id);
     await ctx.db.appendStream(ctx.sessionId, {
       inputId,
       kind: "tool_call_delta",
-      messageId: identity.messageId,
-      partId: identity.partId,
-      value: {
-        ...(event.freeform ? { freeform: true } : {}),
-        idDelta: chunk.toolCallId,
-        index: identity.index,
-        nameDelta: chunk.toolName,
-        ...(chunk.providerExecuted ? { providerExecuted: true } : {}),
-      },
+      messageId,
+      partId,
+      value:
+        part.type === "tool-input-delta"
+          ? { argumentsDelta: part.delta, index }
+          : {
+              ...(event.freeform ? { freeform: true } : {}),
+              idDelta: part.id,
+              index,
+              nameDelta: part.toolName,
+              ...(part.providerExecuted ? { providerExecuted: true } : {}),
+            },
     });
-  } else if (chunk?.type === "tool-input-delta") {
-    const identity = invocationIdentity(state, chunk.toolCallId);
-    await ctx.db.appendStream(ctx.sessionId, {
-      inputId,
-      kind: "tool_call_delta",
-      messageId: identity.messageId,
-      partId: identity.partId,
-      value: { argumentsDelta: chunk.inputTextDelta, index: identity.index },
-    });
-  } else if (chunk?.type === "tool-input-available" && chunk.providerExecuted) {
-    const identity = invocationIdentity(state, chunk.toolCallId);
+    return;
+  }
+  if (!part.providerExecuted) {
+    return;
+  }
+  const { toolCallId: callId } = part;
+  if (part.type === "tool-call") {
+    const { index, partId } = toolPart(parts, callId);
     ctx.db.appendPlainStreams(ctx.sessionId, [
       {
         inputId,
         kind: "tool_call_delta",
-        messageId: identity.messageId,
-        partId: identity.partId,
+        messageId,
+        partId,
         value: {
-          argumentsText: toolValueText(displayToolInput(chunk.input)),
-          index: identity.index,
+          argumentsText: toolValueText(displayToolInput(part.input)),
+          index,
           providerExecuted: true,
         },
       },
-      toolStartedEvent(inputId, chunk.toolCallId, identity),
+      toolStartedEvent(inputId, callId, { messageId, partId }),
     ]);
-  } else if (
-    (chunk?.type === "tool-output-available" || chunk?.type === "tool-output-error") &&
-    chunk.providerExecuted
-  ) {
-    if (chunk.type === "tool-output-available" && chunk.preliminary) {
-      return;
-    }
-    const identity = state.toolIndexes.has(chunk.toolCallId)
-      ? invocationIdentity(state, chunk.toolCallId)
-      : findToolStreamIdentity(ctx.db.db, ctx.sessionId, chunk.toolCallId);
-    if (!identity) {
-      throw new Error(
-        localize("runtime:stream.toolResultCallMissing", { callId: chunk.toolCallId }),
-      );
-    }
-    let content: string;
-    if (chunk.type === "tool-output-error") {
-      if (event.part.type !== "tool-error") {
-        throw new Error(
-          localize("runtime:stream.toolErrorEventInvalid", { callId: chunk.toolCallId }),
-        );
-      }
-      content = toolOutputText(captureError(event.part.error));
-    } else {
-      content = toolOutputText(chunk.output);
-    }
-    await ctx.db.appendStream(ctx.sessionId, {
-      inputId,
-      kind: "tool_finished",
-      messageId: identity.messageId,
-      partId: identity.partId,
-      value: { callId: chunk.toolCallId, output: textOutputSnapshot(content) },
-    });
+    return;
   }
-}
-function invocationIdentity(state: StreamLogState, callId: string) {
-  let index = state.toolIndexes.get(callId);
-  if (index === undefined) {
-    index = state.toolIndexes.size;
-    state.toolIndexes.set(callId, index);
+  if (part.type === "tool-result" && part.preliminary) {
+    return;
   }
-  return { index, messageId: state.parts.messageId, partId: toolPart(state.parts, index) };
+  const identity = parts.tools.has(callId)
+    ? { messageId, partId: toolPart(parts, callId).partId }
+    : findToolStreamIdentity(ctx.db.db, ctx.sessionId, callId);
+  if (!identity) {
+    throw new Error(localize("runtime:stream.toolResultCallMissing", { callId }));
+  }
+  const output: unknown =
+    part.type === "tool-error" ? captureError(part.error) : (part.output ?? null);
+  await ctx.db.appendStream(ctx.sessionId, {
+    inputId,
+    kind: "tool_finished",
+    messageId: identity.messageId,
+    partId: identity.partId,
+    value: { callId, output: textOutputSnapshot(toolOutputText(output)) },
+  });
 }

@@ -9,7 +9,6 @@ import { localize } from "../i18n/server";
 export function appUrl(host: string, port: number) {
   return `http://${urlHost(host)}:${port.toString()}/`;
 }
-
 export function openBrowser(url: string) {
   const child = launch(url, "open", true);
   child.once("error", (error) => {

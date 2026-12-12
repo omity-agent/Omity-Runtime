@@ -1,8 +1,8 @@
 import { isPlainObject as isRecord } from "es-toolkit";
 
-import { localize } from "../i18n/server";
-import type { ModelApi } from "../types";
-import { isTextBlock, parseStructuredString } from "./outputText";
+import { localize } from "../../i18n/server";
+import type { ModelApi } from "../../types";
+import { isTextBlock, unwrapToolContent } from "./blocks";
 interface ToolImage {
   src: string;
   mimeType: string;
@@ -39,16 +39,12 @@ export function extractToolImages(content: unknown) {
   return images;
 }
 function collectToolParts(value: unknown, images: ToolImage[], fragments?: string[]) {
-  const content = parseStructuredString(value);
+  const { value: content } = unwrapToolContent(value);
   if (Array.isArray(content)) {
     for (const part of content) {
       collectToolParts(part, images, fragments);
     }
   } else if (isRecord(content)) {
-    if (Array.isArray(content["content"])) {
-      collectToolParts(content["content"], images, fragments);
-      return;
-    }
     const image = readImage(content);
     if (image) {
       images.push(image);

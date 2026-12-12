@@ -1,3 +1,4 @@
+import { eventStream } from "./modelEndpoint";
 const upstreamFailure = {
     response: {
       error: { code: "upstream_error", message: "Upstream request failed" },
@@ -92,10 +93,5 @@ function partialFailure(failure: Record<string, unknown>) {
     },
     failure,
   ];
-  return new Response(
-    events
-      .map((event) => `event: ${String(event["type"])}\ndata: ${JSON.stringify(event)}\n\n`)
-      .join(""),
-    { headers: { "content-type": "text/event-stream" } },
-  );
+  return eventStream(events);
 }

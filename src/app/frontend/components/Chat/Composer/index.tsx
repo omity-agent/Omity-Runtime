@@ -1,14 +1,13 @@
-import { type SubmitEvent, useCallback, useRef, useState } from "react";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
-import { reportPromiseErrors } from "../../../services/errors";
+import { usePendingAttachments } from "../../../services/drafts/pendingAttachments";
 import { MarkdownEditor } from "../MarkdownEditor";
 import { useMessageCandidates } from "../MarkdownEditor/candidateBrowsing";
 import { composerDock, composerInput, composerLayout } from "./arrangement";
 import { AskUserPrompt } from "./AskUser/Prompt";
 import { useQuestionAnswerState } from "./AskUser/state";
 import { Actions } from "./controls";
-import { usePendingAttachments } from "./hooks/attachments";
 import { useComposerDraft } from "./hooks/editing";
 import { useComposerSubmit } from "./hooks/submission";
 import type { ComposerProps } from "./props";
@@ -40,31 +39,17 @@ export function Composer({
 }: ComposerProps) {
   "use no memo";
   const { t } = useTranslation("conversation"),
-    [submitting, setSubmitting] = useState(false),
     answerState = useQuestionAnswerState(askUser?.callId),
-    askNote = answerState.note,
-    selectedOptions = answerState.options,
-    { attachmentValues, clearAttachments, handlePasteFiles } =
-      usePendingAttachments(attachmentSettings),
-    submittingRef = useRef(false),
+    attachmentsRef = usePendingAttachments(attachmentSettings),
+    editor = useComposerDraft({ draft, draftSaveDelayMs, draftTarget }),
+    { flush, loading, saverRef, target: stableDraftTarget } = editor,
+    candidates = useMessageCandidates(editor.content, editor.change, userMessages, predictions),
     {
-      change,
-      content,
-      contentRef,
-      flush,
-      loading,
-      revisionRef,
-      saverRef,
-      setContent,
-      target: stableDraftTarget,
-    } = useComposerDraft({ draft, draftSaveDelayMs, draftTarget }),
-    {
-      change: handleContentChange,
+      handleChange: handleContentChange,
       content: input,
       contentRef: inputRef,
-      navigate,
-      reset,
-    } = useMessageCandidates(content, change, userMessages, predictions),
+      handleNavigate: navigate,
+    } = candidates,
     handleControl = useCallback(
       async (control: Parameters<NonNullable<ComposerProps["onControl"]>>[0]) => {
         if (control !== "force_pause") {
@@ -72,64 +57,39 @@ export function Composer({
         }
         await onControl?.(control);
       },
-      // eslint-disable-next-line react-hooks/preserve-manual-memoization -- Composer opts out of compilation; keep callback identity stable while draft refs change.
       [flush, onControl],
     ),
     handleDelete = useCallback(async () => {
       saverRef.current?.discardPending();
       await onDelete?.();
-      // eslint-disable-next-line react-hooks/preserve-manual-memoization -- Composer opts out of compilation; keep callback identity stable while draft refs change.
     }, [onDelete, saverRef]),
-    submit = useComposerSubmit({
-      askNote,
+    { submitting, submitDisabled, handleFormSubmit, handleSubmit } = useComposerSubmit({
+      answerState,
       askUser,
-      attachmentValues,
-      clearAttachments,
-      contentRef,
-      draftTarget: stableDraftTarget,
-      inputRef,
+      attachmentsRef,
+      candidates,
+      disabled: disabled || loading,
+      editor,
       onAnswer,
       onSend,
-      reset,
-      revisionRef,
-      saverRef,
-      selectedOptions,
-      setAskNote: answerState.handleNoteChange,
-      setContent,
-      setSelectedOptions: answerState.handleOptionsChange,
-      setSubmitting,
-      submittingRef,
     }),
-    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- Composer opts out of compilation; keep the editor's submit callback memoized.
-    handleSubmit = useCallback(() => reportPromiseErrors(submit()), [submit]),
-    handleFormSubmit = useCallback(
-      (event: SubmitEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        handleSubmit();
-      },
-      [handleSubmit],
-    ),
     pasteFiles = useCallback(
-      (files: File[]) => handlePasteFiles(files, inputRef.current),
-      [handlePasteFiles, inputRef],
+      (files: File[]) => attachmentsRef.current.paste(files, [inputRef.current]),
+      [attachmentsRef, inputRef],
     ),
-    editorDisabled = disabled || loading || submitting,
-    submitDisabled = askUser
-      ? editorDisabled ||
-        (askUser.kind === "choice" && selectedOptions.length === 0 && askNote.trim().length === 0)
-      : editorDisabled || !input.trim();
+    editorDisabled = disabled || loading || submitting;
   return (
     <form className={composerDock} onSubmit={handleFormSubmit}>
       <div className={composerLayout}>
         <div className={composerInput}>
           {askUser ? (
             <AskUserPrompt
-              note={askNote}
+              note={answerState.note}
               onNoteChange={answerState.handleNoteChange}
               onOptionsChange={answerState.handleOptionsChange}
               onSubmit={handleSubmit}
               question={askUser}
-              selectedOptions={selectedOptions}
+              selectedOptions={answerState.options}
             />
           ) : (
             <MarkdownEditor

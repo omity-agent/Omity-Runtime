@@ -6,7 +6,7 @@ import { openaiCredentials } from "@openai-oauth/local";
 import { z } from "zod";
 
 import { fetchWithExplicitHeaders } from "../../../src/infrastructure/network/explicitHeaders";
-import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
+import { installNetworking } from "../../../src/infrastructure/network/installNetworking";
 import { createCodexConnection } from "../../../src/infrastructure/openai/oauthConnection";
 import { scopedEnvironment } from "../../support/scopedEnvironment";
 import { createOAuthFile, createTestJwt } from "./authSessionFixture";
@@ -48,8 +48,6 @@ test.each([
         hostname: "127.0.0.1",
         port: 0,
       }),
-      runtime = createNetworkRuntime(async () => {}),
-      previousFetch = globalThis.fetch,
       connection = createCodexConnection({
         codexVersion: "0.154.4",
         credentials: openaiCredentials({
@@ -58,49 +56,45 @@ test.each([
           tokenUrl: new URL("/token", server.url).href,
         }),
       });
-    globalThis.fetch = runtime.fetch;
-    try {
-      const sessions = await Promise.all(Array.from({ length: 8 }, () => connection.websocket()));
-      expect(requests).toBe(1);
-      for (const session of sessions) {
-        expect(session.apiKey).toBe(freshToken);
-        expect(session.headers["ChatGPT-Account-Id"]).toBe("refreshed-account");
-      }
-      const saved = z
-        .object({
-          auth_mode: z.literal("chatgpt"),
-          last_refresh: z.iso.datetime(),
-          tokens: z.object({
-            access_token: z.string(),
-            account_id: z.string(),
-            refresh_token: z.string(),
-          }),
-        })
-        .parse(await Bun.file(auth.path).json());
-      expect(saved.tokens).toMatchObject({
-        access_token: freshToken,
-        account_id: "refreshed-account",
-        refresh_token: "rotated-refresh",
-      });
-      expect(Date.parse(saved.last_refresh)).toBeGreaterThan(Date.now() - 5000);
-      const reloaded = await connection.websocket();
-      expect(reloaded.apiKey).toBe(freshToken);
-      expect(requests).toBe(1);
-      await Bun.write(
-        auth.path,
-        JSON.stringify({
-          ...saved,
-          tokens: { ...saved.tokens, account_id: "switched-account" },
-        }),
-      );
-      const switched = await connection.websocket();
-      expect(switched.headers["ChatGPT-Account-Id"]).toBe("switched-account");
-      expect(requests).toBe(1);
-    } finally {
-      globalThis.fetch = previousFetch;
-      await runtime.close();
-      await server.stop(true);
+    await using networking = new AsyncDisposableStack();
+    networking.defer(() => server.stop(true));
+    networking.defer(installNetworking(() => undefined));
+    const sessions = await Promise.all(Array.from({ length: 8 }, () => connection.websocket()));
+    expect(requests).toBe(1);
+    for (const session of sessions) {
+      expect(session.apiKey).toBe(freshToken);
+      expect(session.headers["ChatGPT-Account-Id"]).toBe("refreshed-account");
     }
+    const saved = z
+      .object({
+        auth_mode: z.literal("chatgpt"),
+        last_refresh: z.iso.datetime(),
+        tokens: z.object({
+          access_token: z.string(),
+          account_id: z.string(),
+          refresh_token: z.string(),
+        }),
+      })
+      .parse(await Bun.file(auth.path).json());
+    expect(saved.tokens).toMatchObject({
+      access_token: freshToken,
+      account_id: "refreshed-account",
+      refresh_token: "rotated-refresh",
+    });
+    expect(Date.parse(saved.last_refresh)).toBeGreaterThan(Date.now() - 5000);
+    const reloaded = await connection.websocket();
+    expect(reloaded.apiKey).toBe(freshToken);
+    expect(requests).toBe(1);
+    await Bun.write(
+      auth.path,
+      JSON.stringify({
+        ...saved,
+        tokens: { ...saved.tokens, account_id: "switched-account" },
+      }),
+    );
+    const switched = await connection.websocket();
+    expect(switched.headers["ChatGPT-Account-Id"]).toBe("switched-account");
+    expect(requests).toBe(1);
   },
 );
 test("refresh failures propagate without overwriting credentials and permit another attempt", async () => {
@@ -121,8 +115,6 @@ test("refresh failures propagate without overwriting credentials and permit anot
       hostname: "127.0.0.1",
       port: 0,
     }),
-    runtime = createNetworkRuntime(async () => {}),
-    previousFetch = globalThis.fetch,
     connection = createCodexConnection({
       codexVersion: "0.154.4",
       credentials: openaiCredentials({
@@ -131,21 +123,17 @@ test("refresh failures propagate without overwriting credentials and permit anot
         tokenUrl: new URL("/token", server.url).href,
       }),
     });
-  globalThis.fetch = runtime.fetch;
-  try {
-    await rejects(Promise.all(Array.from({ length: 8 }, () => connection.websocket())), {
-      message: /HTTP 403/u,
-    });
-    expect(requests).toBe(1);
-    expect(await Bun.file(auth.path).text()).toBe(original);
-    const retried = await connection.websocket();
-    expect(retried.apiKey).toBe(freshToken);
-    expect(requests).toBe(2);
-  } finally {
-    globalThis.fetch = previousFetch;
-    await runtime.close();
-    await server.stop(true);
-  }
+  await using networking = new AsyncDisposableStack();
+  networking.defer(() => server.stop(true));
+  networking.defer(installNetworking(() => undefined));
+  await rejects(Promise.all(Array.from({ length: 8 }, () => connection.websocket())), {
+    message: /HTTP 403/u,
+  });
+  expect(requests).toBe(1);
+  expect(await Bun.file(auth.path).text()).toBe(original);
+  const retried = await connection.websocket();
+  expect(retried.apiKey).toBe(freshToken);
+  expect(requests).toBe(2);
 });
 test("local credentials honor CODEX_HOME and derive account and FedRamp claims", async () => {
   using resources = new DisposableStack(),

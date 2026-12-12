@@ -2,14 +2,12 @@ import type { MermaidConfig } from "mermaid";
 import { token } from "styled-system/tokens";
 
 import rendering from "#settings/interface/rendering.yaml";
-
 const root = getComputedStyle(document.documentElement),
   canvas = root.getPropertyValue("--colors-bg-default").trim(),
   panel = root.getPropertyValue("--colors-bg-panel").trim(),
   node = root.getPropertyValue("--colors-bg-emphasized").trim(),
   text = root.getPropertyValue("--colors-fg-default").trim(),
   muted = root.getPropertyValue("--colors-fg-muted").trim();
-
 export const appearance = {
   flowchart: rendering.mermaid.flowchart,
   fontFamily: token.var("fonts.body"),

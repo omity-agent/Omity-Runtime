@@ -1,5 +1,4 @@
 import type { BaseMessage } from "@langchain/core/messages";
-import { toUIMessageChunk } from "ai";
 
 import { pendingToolBatch } from "../../agent/graph/toolBatch";
 import type { ModelStreamEvent } from "../../agent/model/request";
@@ -23,8 +22,8 @@ export async function recordModelStreamPart(
     state.modelResponding = true;
     ctx.observer?.activity?.(ctx.sessionId, "streaming");
   }
-  const chunk = toUIMessageChunk(event.part);
-  if (chunk?.type === "reasoning-end") {
+  const { part } = event;
+  if (part.type === "reasoning-end") {
     const value = flushReasoning(state.parts.reasoning);
     if (!value) {
       return;
@@ -39,13 +38,13 @@ export async function recordModelStreamPart(
     });
     return;
   }
-  if (chunk?.type === "text-delta" || chunk?.type === "reasoning-delta") {
-    const kind = chunk.type === "text-delta" ? "assistant_text_delta" : "assistant_reasoning_delta",
+  if (part.type === "text-delta" || part.type === "reasoning-delta") {
+    const kind = part.type === "text-delta" ? "assistant_text_delta" : "assistant_reasoning_delta",
       { messageId } = state.parts,
       value =
-        chunk.type === "reasoning-delta"
-          ? appendReasoningDelta(chunk.id, chunk.delta, state.parts.reasoning)
-          : chunk.delta;
+        part.type === "reasoning-delta"
+          ? appendReasoningDelta(part.id, part.text, state.parts.reasoning)
+          : part.text;
     await writer.add({
       inputId,
       kind,
@@ -53,11 +52,11 @@ export async function recordModelStreamPart(
       partId: sequentialPart(state.parts, kind),
       value,
     });
-    if (chunk.type === "text-delta") {
-      ctx.observer?.token?.(ctx.sessionId, inputId, chunk.delta);
+    if (part.type === "text-delta") {
+      ctx.observer?.token?.(ctx.sessionId, inputId, part.text);
     }
   } else {
-    await recordInvocation(ctx, inputId, event, state, writer, chunk);
+    await recordInvocation(ctx, inputId, event, state.parts, writer);
   }
 }
 export function recordToolStarted(ctx: StreamContext, messages: BaseMessage[], inputId: number) {

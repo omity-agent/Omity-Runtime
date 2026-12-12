@@ -26,7 +26,6 @@ const viewport = css(stableScrollbar, {
     position: "relative",
   }),
   content = css({ minWidth: "0", position: "relative", width: "full" });
-
 export function Transcript({
   allowFork,
   forkDisabled,

@@ -4,8 +4,8 @@ import { AIMessage, type BaseMessage, ToolMessage } from "@langchain/core/messag
 
 import { localize } from "../i18n/server";
 import { contentToText } from "../runtime/content";
-import { rawFreeformInput } from "../runtime/freeform";
 import { messageReasoning } from "../runtime/reasoning";
+import { freeformCallInput } from "../runtime/tools/arguments";
 import { formatToolInput } from "./toolInput";
 import type { FileLinkSurface } from "./types";
 interface FileLinkSource {
@@ -41,18 +41,10 @@ function aiSources(message: AIMessage): FileLinkSource[] {
     reasoning = messageReasoning(message);
   return [
     ...(reasoning ? [{ ownerId, surface: "reasoning", text: reasoning } as const] : []),
-    ...(message.tool_calls ?? []).map((call, index): FileLinkSource => {
-      const callOwnerId = call.id ?? `tool-${index.toString()}`,
-        input = call.args,
-        freeform = Reflect.get(call, "isCustomTool") === true;
-      return {
-        ownerId: callOwnerId,
-        surface: "tool_input",
-        text: formatToolInput({
-          input,
-          ...(freeform ? { rawInput: rawFreeformInput(input) } : {}),
-        }),
-      };
-    }),
+    ...(message.tool_calls ?? []).map((call, index): FileLinkSource => ({
+      ownerId: call.id ?? `tool-${index.toString()}`,
+      surface: "tool_input",
+      text: formatToolInput({ input: call.args, rawInput: freeformCallInput(call) }),
+    })),
   ];
 }

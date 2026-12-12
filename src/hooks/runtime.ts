@@ -17,9 +17,10 @@ interface HookExecutionOptions {
   toolOutputs: readonly HookToolOutput[];
 }
 export class HookRuntime {
+  private readonly rulesByTarget = new Map<string, Record<HookWhen, HookRule[]>>();
   private readonly toolNames: Set<string>;
   constructor(
-    readonly rules: HookRule[],
+    rules: HookRule[],
     tools: StructuredToolInterface[],
     private readonly db: Database,
     private readonly logger: Logger,
@@ -41,13 +42,19 @@ export class HookRuntime {
         if (rule.target !== "agent") {
           this.requireTool(rule.target, localize("hooks:runtime.targetLabel", { hookId: rule.id }));
         }
+        const stages = this.rulesByTarget.getOrInsertComputed(rule.target, () => ({
+          after: [],
+          before: [],
+        }));
+        stages[rule.when].push(rule);
       }
     }
   }
-  matching(target: string, when: HookWhen) {
-    return this.rules.filter(
-      (rule) => rule.enable !== false && rule.target === target && rule.when === when,
-    );
+  get enabled() {
+    return this.rulesByTarget.size > 0;
+  }
+  ruleAt(target: string, when: HookWhen, index: number) {
+    return this.rulesByTarget.get(target)?.[when][index];
   }
   consume(hookId: string, limit: number) {
     return consumeHookUsage(this.db, this.sessionId, hookId, limit);

@@ -8,16 +8,18 @@ import { z } from "zod";
 
 import { structuredRequestOptions } from "../../../src/agent/model/provider";
 import { aiModelTools } from "../../../src/agent/model/tools";
-import { discoverySettings, wireModel } from "./wireFixtures";
+import { wireModel } from "./wireFixtures";
+function localTool(name: string, freeform = false) {
+  return { description: `Local ${name}`, freeform, inputSchema: { type: "object" as const }, name };
+}
 test.each(["completions", "responses", "messages"] as const)(
   "%s explicitly disables tools for empty main and structured requests",
   async (api) => {
     await using wire = wireModel(api);
-    const settings = discoverySettings(api);
     await rejects(wire.requestModel(), { message: /request captured/u });
     await rejects(
       generateText({
-        ...structuredRequestOptions(settings.model),
+        ...structuredRequestOptions(wire.settings.model),
         maxRetries: 0,
         model: wire.model,
         output: Output.object({ schema: z.object({ reply: z.string() }) }),
@@ -26,7 +28,7 @@ test.each(["completions", "responses", "messages"] as const)(
       { message: /request captured/u },
     );
     expect(wire.requests).toHaveLength(2);
-    for (const request of wire.requests) {
+    for (const { body: request } of wire.requests) {
       expect(request).toMatchObject({
         tool_choice: api === "messages" ? { type: "none" } : "none",
         tools: [],
@@ -38,24 +40,11 @@ test.each(["completions", "responses", "messages"] as const)(
   "%s preserves application functions even when named like built-in tools",
   async (api) => {
     await using wire = wireModel(api);
-    await rejects(
-      wire.requestModel(
-        aiModelTools(
-          [
-            {
-              description: "Local search",
-              freeform: false,
-              inputSchema: { type: "object" },
-              name: "web_search",
-            },
-          ],
-          api,
-        ),
-      ),
-      { message: /request captured/u },
-    );
-    expect(wire.requests[0]?.["tools"]).toHaveLength(1);
-    expect(wire.requests[0]?.["tool_choice"]).toEqual(
+    await rejects(wire.requestModel(aiModelTools([localTool("web_search")], api)), {
+      message: /request captured/u,
+    });
+    expect(wire.requests[0]?.body["tools"]).toHaveLength(1);
+    expect(wire.requests[0]?.body["tool_choice"]).toEqual(
       api === "messages" ? { type: "auto" } : "auto",
     );
   },
@@ -76,23 +65,10 @@ test.each(["responses", "messages"] as const)(
 );
 test("Responses preserves application free-form tools", async () => {
   await using wire = wireModel("responses");
-  await rejects(
-    wire.requestModel(
-      aiModelTools(
-        [
-          {
-            description: "Local command",
-            freeform: true,
-            inputSchema: { type: "object" },
-            name: "shell",
-          },
-        ],
-        "responses",
-      ),
-    ),
-    { message: /request captured/u },
-  );
-  expect(wire.requests[0]?.["tools"]).toEqual([
+  await rejects(wire.requestModel(aiModelTools([localTool("shell", true)], "responses")), {
+    message: /request captured/u,
+  });
+  expect(wire.requests[0]?.body["tools"]).toEqual([
     expect.objectContaining({ name: "shell", type: "custom" }),
   ]);
 });

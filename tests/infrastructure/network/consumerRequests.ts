@@ -4,58 +4,55 @@ import { installNetworking } from "../../../src/infrastructure/network/installNe
 import { fixtureDiagnosticLimits } from "../../support/builtins";
 import { testSettings } from "../../support/configuration";
 import { createOAuthFile, createTestJwt } from "../openai/authSessionFixture";
-const closeNetworking = installNetworking();
-try {
-  using auth = await createOAuthFile({
-    accessToken: createTestJwt({ exp: 1 }),
-    refreshToken: "test-refresh-token",
-  });
-  const { buildAiModel } = await import("../../../src/agent/model/provider"),
-    { createCodexConnection } = await import("../../../src/infrastructure/openai/oauthConnection"),
-    { restrictedModelFetch } = await import("../../../src/agent/model/restrictedFetch"),
-    { McpClientPool } = await import("../../../src/infrastructure/mcp/client/pool"),
-    { Logger } = await import("../../../src/infrastructure/logging/logger"),
-    settings = testSettings();
-  settings.model.baseURL = "http://model.invalid";
-  const result = await buildAiModel(settings).doGenerate({
-      prompt: [{ content: [{ text: "test proxy", type: "text" }], role: "user" }],
+await using networking = new AsyncDisposableStack();
+networking.defer(installNetworking());
+using auth = await createOAuthFile({
+  accessToken: createTestJwt({ exp: 1 }),
+  refreshToken: "test-refresh-token",
+});
+const { buildAiModel } = await import("../../../src/agent/model/provider"),
+  { createCodexConnection } = await import("../../../src/infrastructure/openai/oauthConnection"),
+  { restrictedModelFetch } = await import("../../../src/agent/model/restrictedFetch"),
+  { McpClientPool } = await import("../../../src/infrastructure/mcp/client/pool"),
+  { Logger } = await import("../../../src/infrastructure/logging/logger"),
+  settings = testSettings();
+settings.model.baseURL = "http://model.invalid";
+const result = await buildAiModel(settings).doGenerate({
+    prompt: [{ content: [{ text: "test proxy", type: "text" }], role: "user" }],
+  }),
+  connection = createCodexConnection({
+    codexVersion: "0.154.4",
+    credentials: openaiCredentials({
+      authFilePath: auth.path,
+      fetch: globalThis.fetch,
+      tokenUrl: "http://auth.invalid/token",
     }),
-    connection = createCodexConnection({
-      codexVersion: "0.154.4",
-      credentials: openaiCredentials({
-        authFilePath: auth.path,
-        fetch: globalThis.fetch,
-        tokenUrl: "http://auth.invalid/token",
-      }),
-    }),
-    response = await restrictedModelFetch(
-      "responses",
-      {},
-      connection.websocket,
-    )("http://codex.invalid/responses", {
-      body: JSON.stringify({ input: [], model: "test" }),
-      method: "POST",
-    }),
-    pool = new McpClientPool(
-      {
-        fixture: {
-          automaticSSEFallback: false,
-          reconnect: { enabled: false, maxAttempts: 0 },
-          transport: "http",
-          url: "http://tools.invalid/mcp",
-        },
+  }),
+  response = await restrictedModelFetch(
+    "responses",
+    {},
+    connection.websocket,
+  )("http://codex.invalid/responses", {
+    body: JSON.stringify({ input: [], model: "test" }),
+    method: "POST",
+  }),
+  pool = new McpClientPool(
+    {
+      fixture: {
+        automaticSSEFallback: false,
+        reconnect: { enabled: false, maxAttempts: 0 },
+        transport: "http",
+        url: "http://tools.invalid/mcp",
       },
-      { diagnostics: fixtureDiagnosticLimits, stdio: { restart: { delayMs: 1, maxAttempts: 0 } } },
-      new Logger("error", true),
-      process.cwd(),
-    );
-  try {
-    const client = await pool.getClient("fixture"),
-      tools = await client.listTools();
-    console.log(JSON.stringify({ codex: await response.text(), model: result.content, tools }));
-  } finally {
-    await pool.close();
-  }
+    },
+    { diagnostics: fixtureDiagnosticLimits, stdio: { restart: { delayMs: 1, maxAttempts: 0 } } },
+    new Logger("error", true),
+    process.cwd(),
+  );
+try {
+  const client = await pool.getClient("fixture"),
+    tools = await client.listTools();
+  console.log(JSON.stringify({ codex: await response.text(), model: result.content, tools }));
 } finally {
-  await closeNetworking();
+  await pool.close();
 }

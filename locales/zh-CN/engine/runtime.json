@@ -1,7 +1,6 @@
 {
   "stream": {
-    "toolResultCallMissing": "服务端工具结果缺少调用记录：{{callId}}",
-    "toolErrorEventInvalid": "服务端工具错误事件格式无效：{{callId}}"
+    "toolResultCallMissing": "服务端工具结果缺少调用记录：{{callId}}"
   },
   "append": {
     "inputAddedAtBoundary": "已在节点边界追加输入",

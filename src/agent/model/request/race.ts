@@ -4,13 +4,11 @@ import { raceSignal } from "race-signal";
 import { localize } from "../../../i18n/server";
 import { ModelEmptyResponseError } from "../../../runtime/transientErrors";
 import type { Settings } from "../../../types";
-
 type Part = TextStreamPart<ToolSet>;
 interface Attempt<T> {
   stream: AsyncIterable<Part>;
   finish: () => Promise<T>;
 }
-
 export async function raceModelStreams<T>(
   { maxConcurrentRequests, streamIdleTimeoutMs }: Settings["model"],
   signal: AbortSignal | undefined,
@@ -31,7 +29,6 @@ export async function raceModelStreams<T>(
     }
     active.clear();
   }
-
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(launch, streamIdleTimeoutMs);
@@ -52,7 +49,6 @@ export async function raceModelStreams<T>(
     schedule();
     void run(controller);
   }
-
   async function run(controller: AbortController) {
     const abortSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
       buffered: Part[] = [];

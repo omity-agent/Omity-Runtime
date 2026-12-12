@@ -6,7 +6,7 @@ import { css } from "styled-system/css";
 import { composerInput, composerLayout, draftDock } from "../../Chat/Composer/arrangement";
 import { ActionPanel } from "../../Chat/Composer/controls/ActionPanel";
 import { MarkdownEditor } from "../../Chat/MarkdownEditor";
-import type { PreparationInput } from "./historyCandidates";
+import type { PreparationInput } from "../../Chat/MarkdownEditor/candidateBrowsing";
 const roleIcon = css({
   alignItems: "center",
   color: "fg.muted",

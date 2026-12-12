@@ -4,15 +4,14 @@ import { syntheticMessage } from "./build/synthetic";
 import type {
   DisplayEvent,
   DisplayToolCall,
-  DisplayToolOutput,
   ReasoningTranslation,
   TimelineMessage,
 } from "./contracts/projection";
 import type { TranscriptSnapshot } from "./contracts/records";
 import { joinTimeline } from "./grouping";
-import type { toolCallLifecycle } from "./streamEvents";
 import { streamTimelineMessages } from "./streamEvents";
 import { sameToolCall } from "./tool/correlation";
+import type { ToolStates } from "./tool/lifecycle";
 export type {
   DisplayEvent,
   DisplayMessage,
@@ -31,7 +30,7 @@ export function buildTimeline({
   queue,
   reasoningTranslations,
 }: TranscriptSnapshot): TimelineMessage[] {
-  const { calls, history, inputs, lifecycle, outputs, sources } = projectPersistedHistory(
+  const { calls, history, inputs, lifecycle, sources } = projectPersistedHistory(
       messages,
       events,
       fileLinks,
@@ -67,7 +66,6 @@ export function buildTimeline({
     live = timelineTail(
       liveEvents,
       queuedUsers,
-      outputs,
       lifecycle,
       calls,
       fileLinks,
@@ -78,8 +76,7 @@ export function buildTimeline({
 function timelineTail(
   events: DisplayEvent[],
   pending: Map<number, TimelineMessage>,
-  outputs: Map<string, DisplayToolOutput>,
-  lifecycle: ReturnType<typeof toolCallLifecycle>,
+  lifecycle: ToolStates,
   persistedToolCalls: DisplayToolCall[],
   fileLinks: FileLinkSet[],
   reasoningTranslations: ReasoningTranslation[],
@@ -88,20 +85,16 @@ function timelineTail(
   let stream: DisplayEvent[] = [];
   const flushStream = () => {
     result.push(
-      ...streamTimelineMessages(
-        stream,
-        outputs,
-        lifecycle,
-        fileLinks,
-        reasoningTranslations,
-      ).flatMap((message) => {
-        const parts = message.parts.filter(
-          (part) =>
-            part.type !== "tool" ||
-            !persistedToolCalls.some((call) => sameToolCall(call, part.call)),
-        );
-        return parts.length > 0 ? [{ ...message, parts }] : [];
-      }),
+      ...streamTimelineMessages(stream, lifecycle, fileLinks, reasoningTranslations).flatMap(
+        (message) => {
+          const parts = message.parts.filter(
+            (part) =>
+              part.type !== "tool" ||
+              !persistedToolCalls.some((call) => sameToolCall(call, part.call)),
+          );
+          return parts.length > 0 ? [{ ...message, parts }] : [];
+        },
+      ),
     );
     stream = [];
   };

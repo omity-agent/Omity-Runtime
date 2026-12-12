@@ -1,8 +1,7 @@
 import {
   AIMessage,
   type BaseMessage,
-  mapChatMessagesToStoredMessages,
-  mapStoredMessagesToChatMessages,
+  mapStoredMessageToChatMessage,
   type StoredMessage,
   type ToolCall,
   ToolMessage,
@@ -45,7 +44,7 @@ export function toolPlan(message: AIMessage): ToolHookPlan {
   return {
     hookIndex: 0,
     kind: "tools",
-    original: storeMessage(message),
+    original: message.toDict(),
     replaceMessageId: message.id,
     responseEmitted: false,
     stage: "before",
@@ -53,7 +52,7 @@ export function toolPlan(message: AIMessage): ToolHookPlan {
   };
 }
 export function restoreOriginal(stored: StoredMessage) {
-  const [message] = mapStoredMessagesToChatMessages([stored]);
+  const message = mapStoredMessageToChatMessage(stored);
   if (!AIMessage.isInstance(message)) {
     throw new Error(localize("hooks:plan.invalid"));
   }
@@ -102,11 +101,4 @@ export function requireCallId(call: ToolCall) {
     throw new Error(localize("hooks:plan.callIdMissingForTool", { toolName: call.name }));
   }
   return call.id;
-}
-function storeMessage(message: BaseMessage) {
-  const [stored] = mapChatMessagesToStoredMessages([message]);
-  if (!stored) {
-    throw new Error(localize("hooks:plan.originalMessageNotSerializable"));
-  }
-  return stored;
 }

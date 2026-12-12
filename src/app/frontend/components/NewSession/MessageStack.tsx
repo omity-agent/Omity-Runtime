@@ -3,8 +3,8 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SubmitButton } from "../Chat/Composer/controls/SubmitButton";
+import type { PreparationInput } from "../Chat/MarkdownEditor/candidateBrowsing";
 import { IconButton } from "../ui";
-import type { PreparationInput } from "./editor/historyCandidates";
 import { MessageEditor } from "./editor/MessageEditor";
 interface PairInputs {
   assistant: PreparationInput;

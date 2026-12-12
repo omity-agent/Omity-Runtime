@@ -1,14 +1,5 @@
-import { randomUUID } from "node:crypto";
-
-import { HumanMessage } from "@langchain/core/messages";
-import type { ToolSet } from "ai";
-import { isPlainObject } from "es-toolkit";
-
-import { buildConfiguredAiModel } from "../../../src/agent/model/provider";
-import { streamAiModel } from "../../../src/agent/model/request";
 import type { ModelToolDefinition } from "../../../src/infrastructure/mcp/tools/definitions";
-import type { ModelAdapter, Settings } from "../../../src/types";
-import { testSettings } from "../../support/configuration";
+import { eventStream, modelEndpoint } from "../support/modelEndpoint";
 const models = {
   completions: "gpt-4.1",
   messages: "claude-sonnet-5.5",
@@ -22,79 +13,12 @@ export const deferredDefinition: ModelToolDefinition = {
   inputSchema: { properties: { query: { type: "string" } }, required: ["query"], type: "object" },
   name: "find_file",
 };
-function adapterForApi(api: DiscoveryApi): ModelAdapter {
-  return api === "responses" ? "responses-sse" : api;
-}
-export function discoverySettings(api: DiscoveryApi): Settings {
-  const settings = testSettings();
-  settings.model = {
-    ...settings.model,
-    adapter: adapterForApi(api),
-    apiKeyEnv: "TEST_KEY",
-    baseURL: null,
-    model: models[api],
-    reasoning_effort: api === "responses" ? "high" : undefined,
-    temperature: undefined,
-  };
-  return settings;
-}
 export function wireModel(api: DiscoveryApi, events: Record<string, unknown>[] = []) {
-  const requests: Record<string, unknown>[] = [],
-    server = Bun.serve({
-      async fetch(request) {
-        const body: unknown = await request.json();
-        if (!isPlainObject(body)) {
-          throw new Error("Invalid request body");
-        }
-        requests.push(body);
-        return requests.length === 1 && events.length > 0
-          ? new Response(
-              events
-                .map(
-                  (event) => `event: ${String(event["type"])}\ndata: ${JSON.stringify(event)}\n\n`,
-                )
-                .join(""),
-              { headers: { "Content-Type": "text/event-stream" } },
-            )
-          : Response.json(
-              {
-                error: { message: "request captured", type: "invalid_request_error" },
-                type: "error",
-              },
-              { status: 400 },
-            );
-      },
-      hostname: "127.0.0.1",
-      port: 0,
-    }),
-    apiKeyEnv = `WIRE_MODEL_${randomUUID()}`;
-  process.env[apiKeyEnv] = "test";
-  try {
-    const model = buildConfiguredAiModel({
-      ...discoverySettings(api).model,
-      adapter: adapterForApi(api),
-      apiKeyEnv,
-      baseURL: new URL("/v1", server.url).href,
-    });
-    return {
-      model,
-      requestModel: (tools: ToolSet = {}) =>
-        streamAiModel({
-          messages: [new HumanMessage("Check request policy")],
-          model,
-          sessionId: "wire",
-          settings: discoverySettings(api),
-          tools,
-        }),
-      requests,
-      [Symbol.asyncDispose]: () => server.stop(true),
-    };
-  } catch (error) {
-    void server.stop(true);
-    throw error;
-  } finally {
-    delete process.env[apiKeyEnv];
-  }
+  return modelEndpoint(
+    api === "responses" ? "responses-sse" : api,
+    models[api],
+    events.length > 0 ? [eventStream(events)] : [],
+  );
 }
 export function responsesSearchEvents() {
   const search = {

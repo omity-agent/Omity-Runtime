@@ -5,11 +5,12 @@ import { isPlainObject } from "es-toolkit";
 
 import { restrictedModelFetch } from "../../../src/agent/model/restrictedFetch";
 import { captureError } from "../../../src/failures/details";
-import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
+import { installNetworking } from "../../../src/infrastructure/network/installNetworking";
 import { CloudflareCookieStore } from "../../../src/infrastructure/openai/cloudflareStore";
 import { createCodexConnection } from "../../../src/infrastructure/openai/oauthConnection";
 import { createOAuthFile, createTestJwt } from "../openai/authSessionFixture";
 import { startRecordingProxy } from "./localProxyFixture";
+import { responsesRequest, streamError } from "./responsesRequest";
 test("Codex WebSocket uses the selected proxy and the official wire protocol", async () => {
   using auth = await createOAuthFile({
     idToken: createTestJwt({
@@ -44,11 +45,6 @@ test("Codex WebSocket uses the selected proxy and the official wire protocol", a
       },
     }),
     proxy = await startRecordingProxy(target.port!),
-    runtime = createNetworkRuntime((url) => {
-      destinations.push(url);
-      return proxy.url.replace("://", "://user:pass@");
-    }),
-    previousFetch = globalThis.fetch,
     cookieStore = new CloudflareCookieStore(),
     connection = createCodexConnection({
       authFilePath: auth.path,
@@ -58,98 +54,76 @@ test("Codex WebSocket uses the selected proxy and the official wire protocol", a
   cookieStore.store(`${connection.baseURL}/responses`, [
     "__cf_bm=initial; Secure; HttpOnly; Path=/",
   ]);
-  globalThis.fetch = runtime.fetch;
-  try {
-    const response = await restrictedModelFetch(
-      "responses",
-      {},
-      connection.websocket,
-    )("http://socket.invalid/responses", {
-      body: JSON.stringify({ input: [], model: "test-model", store: false, stream: true }),
-      headers: { "content-type": "application/json", "session-id": "test-session" },
-      method: "POST",
-      signal: AbortSignal.timeout(2000),
-    });
-    expect(await response.text()).toContain("event: response.completed");
-    expect(destinations).toEqual(["http://socket.invalid/responses"]);
-    expect(proxy.methods).toEqual(["GET"]);
-    expect(proxy.requests).toEqual([
-      {
-        authority: "socket.invalid:80",
-        authorization: `Basic ${Buffer.from("user:pass").toString("base64")}`,
-      },
-    ]);
-    expect(handshakeHeaders?.get("authorization")).toBe("Bearer codex-test-token");
-    expect(handshakeHeaders?.get("chatgpt-account-id")).toBe("test-account");
-    expect(handshakeHeaders?.get("openai-beta")).toBe("responses_websockets=2026-02-06");
-    expect(handshakeHeaders?.get("version")).toBe("0.154.4");
-    expect(handshakeHeaders?.get("user-agent")).toContain("codex_cli_rs/0.154.4");
-    expect(handshakeHeaders?.get("session-id")).toBe("test-session");
-    expect(handshakeHeaders?.get("x-openai-fedramp")).toBe("true");
-    expect(handshakeHeaders?.get("cookie")).toBe("__cf_bm=initial");
-    expect(cookieStore.cookies(`${connection.baseURL}/responses`)).toBe("__cf_bm=updated");
-    expect(frames).toEqual([
-      {
-        input: [],
-        model: "test-model",
-        store: false,
-        stream: true,
-        tool_choice: "none",
-        tools: [],
-        type: "response.create",
-      },
-    ]);
-  } finally {
-    globalThis.fetch = previousFetch;
-    await runtime.close();
-    await proxy.close();
-    await target.stop(true);
-  }
+  await using networking = new AsyncDisposableStack();
+  networking.defer(() => target.stop(true));
+  networking.defer(() => proxy.close());
+  networking.defer(
+    installNetworking((url) => {
+      destinations.push(url);
+      return proxy.url.replace("://", "://user:pass@");
+    }),
+  );
+  const response = await restrictedModelFetch(
+    "responses",
+    {},
+    connection.websocket,
+  )("http://socket.invalid/responses", {
+    body: JSON.stringify({ input: [], model: "test-model", store: false, stream: true }),
+    headers: { "content-type": "application/json", "session-id": "test-session" },
+    method: "POST",
+    signal: AbortSignal.timeout(2000),
+  });
+  expect(await response.text()).toContain("event: response.completed");
+  expect(destinations).toEqual(["http://socket.invalid/responses"]);
+  expect(proxy.methods).toEqual(["GET"]);
+  expect(proxy.requests).toEqual([
+    {
+      authority: "socket.invalid:80",
+      authorization: `Basic ${Buffer.from("user:pass").toString("base64")}`,
+    },
+  ]);
+  expect(handshakeHeaders?.get("authorization")).toBe("Bearer codex-test-token");
+  expect(handshakeHeaders?.get("chatgpt-account-id")).toBe("test-account");
+  expect(handshakeHeaders?.get("openai-beta")).toBe("responses_websockets=2026-02-06");
+  expect(handshakeHeaders?.get("version")).toBe("0.154.4");
+  expect(handshakeHeaders?.get("user-agent")).toContain("codex_cli_rs/0.154.4");
+  expect(handshakeHeaders?.get("session-id")).toBe("test-session");
+  expect(handshakeHeaders?.get("x-openai-fedramp")).toBe("true");
+  expect(handshakeHeaders?.get("cookie")).toBe("__cf_bm=initial");
+  expect(cookieStore.cookies(`${connection.baseURL}/responses`)).toBe("__cf_bm=updated");
+  expect(frames).toEqual([
+    {
+      input: [],
+      model: "test-model",
+      store: false,
+      stream: true,
+      tool_choice: "none",
+      tools: [],
+      type: "response.create",
+    },
+  ]);
 });
 test("rejected WebSocket handshakes expose HTTP status and request ID", async () => {
   const target = Bun.serve({
-      fetch: () =>
-        new Response("forbidden", {
-          headers: { "x-request-id": "handshake-rejected" },
-          status: 403,
-        }),
-      port: 0,
-    }),
-    runtime = createNetworkRuntime(async () => {}),
-    previousFetch = globalThis.fetch;
-  globalThis.fetch = runtime.fetch;
-  try {
-    const response = await restrictedModelFetch(
-      "responses",
-      {},
-      {
-        apiKey: "test-key",
-      },
-    )(new URL("/responses", target.url), {
-      body: JSON.stringify({ input: [], model: "test-model", stream: true }),
-      method: "POST",
-    });
-    let failure: unknown;
-    try {
-      await response.text();
-    } catch (error) {
-      failure = error;
-    }
-    expect(failure).toBeInstanceOf(Error);
-    if (!(failure instanceof Error)) {
-      throw new TypeError("WebSocket 握手失败没有抛出 Error");
-    }
-    expect(failure.message).toBe("Responses WebSocket 连接失败");
-    expect(captureError(failure).details).toMatchObject({
-      attempts: [{ headers: { "x-request-id": "handshake-rejected" }, status: 403 }],
-      isRetryable: false,
-      phase: "handshake",
-    });
-  } finally {
-    globalThis.fetch = previousFetch;
-    await runtime.close();
-    await target.stop(true);
-  }
+    fetch: () =>
+      new Response("forbidden", {
+        headers: { "x-request-id": "handshake-rejected" },
+        status: 403,
+      }),
+    port: 0,
+  });
+  await using networking = new AsyncDisposableStack();
+  networking.defer(() => target.stop(true));
+  networking.defer(installNetworking(() => undefined));
+  const response = await responsesRequest(new URL("/responses", target.url), { stream: true }),
+    failure = await streamError(response);
+  expect(failure).toBeInstanceOf(Error);
+  expect(failure.message).toBe("Responses WebSocket 连接失败");
+  expect(captureError(failure).details).toMatchObject({
+    attempts: [{ headers: { "x-request-id": "handshake-rejected" }, status: 403 }],
+    isRetryable: false,
+    phase: "handshake",
+  });
 });
 test("WebSocket proxy failures do not open a direct connection", async () => {
   let directRequests = 0;
@@ -160,25 +134,12 @@ test("WebSocket proxy failures do not open a direct connection", async () => {
       },
       port: 0,
     }),
-    proxy = Bun.serve({ fetch: () => new Response(null, { status: 502 }), port: 0 }),
-    runtime = createNetworkRuntime(() => proxy.url.href),
-    previousFetch = globalThis.fetch;
+    proxy = Bun.serve({ fetch: () => new Response(null, { status: 502 }), port: 0 });
   await proxy.stop(true);
-  globalThis.fetch = runtime.fetch;
-  try {
-    const response = await restrictedModelFetch(
-      "responses",
-      {},
-      { apiKey: "test-key" },
-    )(new URL("/responses", target.url), {
-      body: JSON.stringify({ input: [], model: "test-model" }),
-      method: "POST",
-    });
-    await rejects(response.text(), { message: /Responses WebSocket 连接失败/u });
-    expect(directRequests).toBe(0);
-  } finally {
-    globalThis.fetch = previousFetch;
-    await runtime.close();
-    await target.stop(true);
-  }
+  await using networking = new AsyncDisposableStack();
+  networking.defer(() => target.stop(true));
+  networking.defer(installNetworking(() => proxy.url.href));
+  const response = await responsesRequest(new URL("/responses", target.url));
+  await rejects(response.text(), { message: /Responses WebSocket 连接失败/u });
+  expect(directRequests).toBe(0);
 });

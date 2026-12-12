@@ -8,11 +8,9 @@ import {
   type SessionPreparation,
 } from "../../../composition/preparation";
 import type { InitialMessagePair } from "../../../initialState";
-import { PendingAttachments } from "../../components/Chat/Composer/attachments";
-import { localize } from "../../i18n";
-import { flushComposerDraft } from "../composerDrafts";
-import { reportError, reportPromiseErrors } from "../errors";
-import { DraftSaver } from "../scheduling/draftSaver";
+import { usePendingAttachments } from "../drafts/pendingAttachments";
+import { nextDraftRevision, useDraftPersistence } from "../drafts/persistence";
+import { reportPromiseErrors } from "../errors";
 import { restorePreparation, retainFiles, retainPreparation } from "./browserSnapshot";
 const target = { kind: "new" } as const;
 type DraftUpdate =
@@ -39,14 +37,15 @@ export function useNewSessionDraft({
     { draft } = editor,
     [loading, setLoading] = useState(true),
     [revision, setRevision] = useState(0),
-    editorRef = useRef(editor),
-    revisionRef = useRef(0),
-    saverRef = useRef<DraftSaver | undefined>(undefined),
-    attachmentsRef = useRef(new PendingAttachments()),
+    {
+      valueRef: editorRef,
+      revisionRef,
+      saverRef,
+    } = useDraftPersistence(target, saveDelayMs ?? 0, editor, (value) =>
+      JSON.stringify(value.draft),
+    ),
+    attachmentsRef = usePendingAttachments(attachmentSettings),
     filesPendingRef = useRef(Promise.resolve());
-  useEffect(() => {
-    attachmentsRef.current.configure(attachmentSettings);
-  }, [attachmentSettings]);
   useEffect(() => {
     let current = true;
     const load = async () => {
@@ -70,56 +69,21 @@ export function useNewSessionDraft({
     return () => {
       current = false;
     };
-  }, [enabled]);
-  useEffect(() => {
-    const saver = new DraftSaver(target, saveDelayMs ?? 0, reportError);
-    saverRef.current = saver;
-    return () => {
-      if (saverRef.current === saver) {
-        saverRef.current = undefined;
-      }
-      reportPromiseErrors(saver.flush());
-    };
-  }, [saveDelayMs]);
-  useEffect(() => {
-    const flush = () => {
-      if (revisionRef.current === 0) {
-        return;
-      }
-      if (
-        !flushComposerDraft(target, JSON.stringify(editorRef.current.draft), revisionRef.current)
-      ) {
-        reportError(new Error(localize("diagnostics:newSession.draftSaveFailed")));
-      }
-    };
-    window.addEventListener("pagehide", flush);
-    const visibility = () => {
-      if (document.visibilityState === "hidden") {
-        flush();
-      }
-    };
-    document.addEventListener("visibilitychange", visibility);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", visibility);
-    };
-  }, []);
+  }, [enabled, attachmentsRef, editorRef, revisionRef, saverRef]);
   const update = (change: DraftUpdate, append = false) => {
-      if (revisionRef.current >= Number.MAX_SAFE_INTEGER) {
-        throw new Error(localize("diagnostics:newSession.draftRevisionUnsafe"));
-      }
-      const current = editorRef.current.draft,
+      const nextRevision = nextDraftRevision(revisionRef.current),
+        current = editorRef.current.draft,
         next = {
           ...current,
           workspace: current.workspace ?? defaultWorkspace,
           ...(typeof change === "function" ? change(current) : change),
-        };
+        },
+        content = retainPreparation(next, nextRevision);
       editorRef.current = append ? draftEditor(next) : { ...editorRef.current, draft: next };
-      revisionRef.current += 1;
-      retainPreparation(next, revisionRef.current);
+      revisionRef.current = nextRevision;
       setEditor(editorRef.current);
-      setRevision(revisionRef.current);
-      saverRef.current?.schedule(JSON.stringify(next), revisionRef.current);
+      setRevision(nextRevision);
+      saverRef.current?.schedule(content, nextRevision);
     },
     updateMessage = (message: string) => {
       if (message !== editorRef.current.draft.message) {

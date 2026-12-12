@@ -21,7 +21,6 @@
     "messageTypeUnsupported": "不支持显示消息类型：{{messageType}}"
   },
   "timeline": {
-    "toolInputNotString": "自定义工具输入不是字符串",
     "toolInputNotSerializable": "工具输入无法序列化",
     "cacheReadExceedsInput": "模型 cache_read tokens 超过 input tokens"
   },

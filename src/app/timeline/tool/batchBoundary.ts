@@ -1,5 +1,4 @@
 import type { DisplayMessage } from "../contracts/projection";
-
 export function completedBatchLength(
   { toolCalls, toolOutputs }: Pick<DisplayMessage, "toolCalls" | "toolOutputs">,
   resultId: (offset: number) => string | undefined,

@@ -1,6 +1,6 @@
 import type { ModelToolDefinition } from "../../../src/infrastructure/mcp/tools/definitions";
 type ParameterSchema = ModelToolDefinition["inputSchema"];
-function objectParameters(
+export function objectParameters(
   properties: NonNullable<ParameterSchema["properties"]>,
   required = Object.keys(properties),
 ): ParameterSchema {
@@ -9,90 +9,58 @@ function objectParameters(
 const text = { type: "string" } as const,
   closed = objectParameters({ text }),
   recursive = objectParameters({ child: { anyOf: [{ $ref: "#" }, { type: "null" }] } });
-export const parameterCases: {
-  eligible: [boolean, boolean, boolean];
-  name: string;
-  schema: ParameterSchema;
-}[] = [
-  { eligible: [true, true, true], name: "closed", schema: closed },
-  { eligible: [true, true, true], name: "empty", schema: objectParameters({}) },
-  { eligible: [false, true, true], name: "optional", schema: objectParameters({ text }, []) },
-  {
-    eligible: [false, false, true],
-    name: "open",
-    schema: { properties: { text }, type: "object" },
-  },
-  {
-    eligible: [false, true, true],
-    name: "nested_optional",
-    schema: objectParameters({ child: objectParameters({ text }, []) }),
-  },
-  {
-    eligible: [false, false, true],
-    name: "open_array_item",
-    schema: objectParameters({ list: { items: { type: "object" }, type: "array" } }),
-  },
-  {
-    eligible: [true, false, true],
-    name: "number_bounds",
-    schema: objectParameters({ number: { minimum: 1, type: "number" } }),
-  },
-  {
-    eligible: [true, false, false],
-    name: "string_length",
-    schema: objectParameters({ text: { minLength: 1, type: "string" } }),
-  },
-  {
-    eligible: [true, false, true],
-    name: "array_count",
-    schema: objectParameters({ list: { items: text, minItems: 2, type: "array" } }),
-  },
-  {
-    eligible: [true, true, true],
-    name: "nullable",
-    schema: objectParameters({ text: { type: ["string", "null"] } }),
-  },
-  {
-    eligible: [false, false, false],
-    name: "exclusive_union",
-    schema: objectParameters({ text: { oneOf: [text, { type: "null" }] } }),
-  },
-  {
-    eligible: [false, true, false],
-    name: "intersection",
-    schema: objectParameters({ text: { allOf: [text] } }),
-  },
-  {
-    eligible: [true, true, true],
-    name: "reference",
-    schema: { ...objectParameters({ text: { $ref: "#/$defs/a~1~0" } }), $defs: { "a/~": text } },
-  },
-  { eligible: [true, false, false], name: "recursive", schema: recursive },
-  {
-    eligible: [false, false, false],
-    name: "missing_reference",
-    schema: objectParameters({ text: { $ref: "#/$defs/missing" } }),
-  },
-  {
-    eligible: [false, false, false],
-    name: "external_reference",
-    schema: objectParameters({ text: { $ref: "https://example.invalid/schema" } }),
-  },
-  {
-    eligible: [false, false, false],
-    name: "unconstrained",
-    schema: objectParameters({ text: {} }),
-  },
-  {
-    eligible: [false, false, false],
-    name: "negation",
-    schema: objectParameters({ text: { not: text, type: "string" } }),
-  },
-  {
-    eligible: [true, true, false],
-    name: "literal_pattern",
-    schema: objectParameters({ text: { pattern: String.raw`\(?=`, type: "string" } }),
-  },
+type Provider = "openai" | "anthropic" | "gemini";
+const all: Provider[] = ["openai", "anthropic", "gemini"];
+function parameter(name: string, schema: ParameterSchema, eligible: Provider[] = []) {
+  return { eligible, name, schema };
+}
+export const parameterCases = [
+  parameter("closed", closed, all),
+  parameter("empty", objectParameters({}), all),
+  parameter("optional", objectParameters({ text }, []), ["anthropic", "gemini"]),
+  parameter("open", { properties: { text }, type: "object" }, ["gemini"]),
+  parameter("nested_optional", objectParameters({ child: objectParameters({ text }, []) }), [
+    "anthropic",
+    "gemini",
+  ]),
+  parameter(
+    "open_array_item",
+    objectParameters({ list: { items: { type: "object" }, type: "array" } }),
+    ["gemini"],
+  ),
+  parameter("number_bounds", objectParameters({ number: { minimum: 1, type: "number" } }), [
+    "openai",
+    "gemini",
+  ]),
+  parameter("string_length", objectParameters({ text: { minLength: 1, type: "string" } }), [
+    "openai",
+  ]),
+  parameter(
+    "array_count",
+    objectParameters({ list: { items: text, minItems: 2, type: "array" } }),
+    ["openai", "gemini"],
+  ),
+  parameter("nullable", objectParameters({ text: { type: ["string", "null"] } }), all),
+  parameter("exclusive_union", objectParameters({ text: { oneOf: [text, { type: "null" }] } })),
+  parameter("intersection", objectParameters({ text: { allOf: [text] } }), ["anthropic"]),
+  parameter(
+    "reference",
+    { ...objectParameters({ text: { $ref: "#/$defs/a~1~0" } }), $defs: { "a/~": text } },
+    all,
+  ),
+  parameter("recursive", recursive, ["openai"]),
+  parameter("missing_reference", objectParameters({ text: { $ref: "#/$defs/missing" } })),
+  parameter(
+    "external_reference",
+    objectParameters({ text: { $ref: "https://example.invalid/schema" } }),
+  ),
+  parameter("unconstrained", objectParameters({ text: {} })),
+  parameter("negation", objectParameters({ text: { not: text, type: "string" } })),
+  parameter(
+    "literal_pattern",
+    objectParameters({ text: { pattern: String.raw`\(?=`, type: "string" } }),
+    ["openai", "anthropic"],
+  ),
 ];
 function nestedParameters(depth: number) {
   let schema = closed;

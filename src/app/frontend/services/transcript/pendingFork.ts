@@ -17,6 +17,7 @@ import {
   composerDraftKey,
   readComposerDraft,
 } from "../composerDrafts";
+import { nextDraftRevision } from "../drafts/persistence";
 import { addSession, removeSession } from "../queries";
 import type { OptimisticUser } from "./optimistic";
 type SubmitMessage = (
@@ -113,8 +114,9 @@ async function transferDraft(page: ForkPage, sessionId: string) {
     readComposerDraft(page, ""),
     loadComposerDraft(sessionId),
   ]);
-  if (current.revision >= Number.MAX_SAFE_INTEGER) {
-    throw new Error(localize("diagnostics:fork.revisionOverflow", { sessionId }));
-  }
-  await saveComposerDraft(sessionId, draft.content, Math.max(current.revision + 1, draft.revision));
+  await saveComposerDraft(
+    sessionId,
+    draft.content,
+    Math.max(nextDraftRevision(current.revision), draft.revision),
+  );
 }

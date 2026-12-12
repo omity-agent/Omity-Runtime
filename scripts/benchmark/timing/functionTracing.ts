@@ -19,7 +19,7 @@ const [
   import("../../../src/fileLinks/messageSources"),
   import("../../../src/infrastructure/database/records/transcript/messages/sync"),
   import("../../../src/runtime/stream/model"),
-  import("../../../src/runtime/largeOutput"),
+  import("../../../src/runtime/tools/redirect"),
   import("../../../src/runtime/tokenizer"),
 ]);
 export class FunctionTracing {

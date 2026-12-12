@@ -2,7 +2,6 @@ import { writeFile } from "atomically";
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/payload/sqlite";
 
 import * as schema from "../src/infrastructure/database/schema";
-
 const empty = await generateDrizzleJson({}),
   tables = await generateDrizzleJson(schema),
   statements = await generateMigration(empty, tables),

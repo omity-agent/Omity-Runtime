@@ -7,10 +7,10 @@ import { errorMessage } from "../failures/thrownValues";
 import { requireCallId } from "../hooks/plan";
 import { localize } from "../i18n/server";
 import { findMcpStdioUnavailable } from "../infrastructure/mcp/client/availability";
-import { rawFreeformInput } from "../runtime/freeform";
-import { redirectLargeToolOutput } from "../runtime/largeOutput";
-import { isContentBlockArray } from "../runtime/outputText";
-import { cancelledToolMessage } from "../runtime/toolOutput";
+import { rawFreeformInput } from "../runtime/tools/arguments";
+import { isContentBlockArray } from "../runtime/tools/blocks";
+import { redirectLargeToolOutput } from "../runtime/tools/redirect";
+import { cancelledToolMessage } from "../runtime/tools/snapshots";
 import type { Settings } from "../types";
 import type { ToolExecutions } from "./toolExecutions";
 interface ToolInvokerOptions {

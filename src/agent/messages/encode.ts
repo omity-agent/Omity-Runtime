@@ -5,8 +5,8 @@ import { isPlainObject } from "es-toolkit";
 
 import { localize } from "../../i18n/server";
 import { modelText } from "../../runtime/content";
-import { freeformCallInput } from "../../runtime/freeform";
-import { modelToolOutput } from "../../runtime/multimodal";
+import { freeformCallInput } from "../../runtime/tools/arguments";
+import { modelToolOutput } from "../../runtime/tools/multimodal";
 import type { ModelApi } from "../../types";
 import { assistantContent, type ModelAssistantPart } from "./assistantContent";
 import { isProviderOptions } from "./providerOptions";

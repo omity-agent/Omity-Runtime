@@ -1,5 +1,5 @@
 import type { FilePathMatch } from "../../../fileLinks/types";
-import type { ToolOutputSnapshot } from "../../../runtime/toolOutput";
+import type { ToolOutputSnapshot } from "../../../runtime/tools/snapshots";
 import type { StreamEvent } from "../../../types";
 import type { DisplayMessage, DisplayToolCall, ReasoningTranslation, TokenUsage } from "./records";
 export type {

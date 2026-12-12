@@ -26,9 +26,8 @@ import {
   type ModelToolDefinition,
   modelToolDefinitions,
 } from "../../infrastructure/mcp/tools/definitions";
-import { freeformCallInput } from "../../runtime/freeform";
 import type { HookInvocation } from "../../runtime/stream/invocations";
-import { toolValueText } from "../../runtime/toolOutput";
+import { freeformCallInput, toolValueText } from "../../runtime/tools/arguments";
 import type { HookRule, Settings } from "../../types";
 import { buildAiModel, modelApi } from "../model/provider";
 import { streamAiModel } from "../model/request";
@@ -133,10 +132,7 @@ export function createAgentGraph(options: GraphOptions) {
       (call, mode) => Promise.resolve(invokeToolTask(call, mode)),
       { parallelToolCalls: options.settings.toolExecution.parallel },
     ),
-    routeResult = createResultRouter(
-      runHooks,
-      options.hooks.rules.some((rule) => rule.enable !== false),
-    ),
+    routeResult = createResultRouter(runHooks, options.hooks.enabled),
     callModel = async (state: GraphState, config: LangGraphRunnableConfig) => {
       const response = await requestModel(state.messages);
       return routeResult(

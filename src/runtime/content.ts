@@ -1,6 +1,5 @@
 import type { BaseMessage } from "@langchain/core/messages";
 import { isNotNil } from "es-toolkit";
-
 function partText(part: unknown, requireTextType: boolean) {
   if (typeof part === "string") {
     return part;

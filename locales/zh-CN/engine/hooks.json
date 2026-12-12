@@ -3,8 +3,7 @@
     "callIdMissing": "工具调用消息缺少 ID",
     "invalid": "Hook 工具计划无效",
     "originalExecutionCannotBeSkipped": "不能跳过原始工具执行阶段",
-    "callIdMissingForTool": "工具调用缺少 ID：{{toolName}}",
-    "originalMessageNotSerializable": "无法序列化 Hook 原始工具调用消息"
+    "callIdMissingForTool": "工具调用缺少 ID：{{toolName}}"
   },
   "runtime": {
     "duplicateToolName": "MCP 工具名称重复，无法编译 Hook",
@@ -25,7 +24,6 @@
     "pathFieldMissing": "Hook 变量 {{variable}} 的字段不存在：{{fieldName}}"
   },
   "graph": {
-    "callIdMissing": "工具调用缺少 ID：{{toolName}}",
     "emptyBatch": "原始工具批次不能为空",
     "duplicateCallId": "原始工具批次包含重复的调用 ID",
     "finalMessageIdMissing": "Agent after Hook 缺少最终消息 ID",

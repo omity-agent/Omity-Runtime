@@ -11,17 +11,14 @@ if (process.env[workspaceDialogProcessEnv] === "1") {
   await showNativeFolderDialog();
 } else {
   loadUserEnvironment();
-  const closeNetworking = installNetworking();
-  try {
-    const { startAppServer } = await import("./app/server");
-    await startAppServer({
-      onReady: (url) => {
-        console.log(localize("application:launch.webStarted", { url }));
-        openBrowser(url);
-      },
-      root: process.cwd(),
-    });
-  } finally {
-    await closeNetworking();
-  }
+  await using networking = new AsyncDisposableStack();
+  networking.defer(installNetworking());
+  const { startAppServer } = await import("./app/server");
+  await startAppServer({
+    onReady: (url) => {
+      console.log(localize("application:launch.webStarted", { url }));
+      openBrowser(url);
+    },
+    root: process.cwd(),
+  });
 }

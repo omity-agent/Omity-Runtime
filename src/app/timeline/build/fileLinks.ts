@@ -1,28 +1,35 @@
-import type { FileLinkSet, FileLinkSurface, FilePathMatch } from "../../../fileLinks/types";
-import type { DisplayToolCall, DisplayToolOutput } from "../contracts/projection";
-export function linkedCall(call: DisplayToolCall, fileLinks: FileLinkSet[]) {
-  return {
-    ...call,
-    ...optionalLinks(matchesFor(fileLinks, call.id, "tool_input")),
-  };
+import {
+  type FileLinkSet,
+  type FileLinkSurface,
+  type FilePathMatch,
+  relativeMatch,
+} from "../../../fileLinks/types";
+const indexes = new WeakMap<FileLinkSet[], Map<string, FilePathMatch[]>>();
+export function linkKey({ ownerId, surface }: Pick<FileLinkSet, "ownerId" | "surface">) {
+  return `${ownerId}\0${surface}`;
 }
-export function linkedOutput(output: DisplayToolOutput, callId: string, fileLinks: FileLinkSet[]) {
-  return {
-    ...output,
-    ...optionalLinks(matchesFor(fileLinks, callId, "tool_output")),
-  };
+function indexLinks(links: FileLinkSet[]) {
+  return new Map(links.map((link) => [linkKey(link), link.matches]));
 }
-export function matchesFor(
-  fileLinks: FileLinkSet[],
+export function linksFor(
+  links: FileLinkSet[],
   ownerId: string | undefined,
   surface: FileLinkSurface,
+  range?: { content: string; offset: number },
 ) {
-  return ownerId
-    ? fileLinks
-        .filter((unit) => unit.ownerId === ownerId && unit.surface === surface)
-        .flatMap((unit) => unit.matches)
-    : [];
-}
-export function optionalLinks(matches: FilePathMatch[]) {
-  return matches.length > 0 ? { fileLinks: matches } : {};
+  if (!ownerId || links.length === 0) {
+    return {};
+  }
+  const matches = indexes.getOrInsertComputed(links, indexLinks).get(linkKey({ ownerId, surface }));
+  if (!matches?.length) {
+    return {};
+  }
+  if (!range) {
+    return { fileLinks: matches };
+  }
+  const { offset, content } = range,
+    fileLinks = matches
+      .filter(({ position }) => position.start >= offset && position.end <= offset + content.length)
+      .map((match) => relativeMatch(match, offset));
+  return fileLinks.length > 0 ? { fileLinks } : {};
 }
