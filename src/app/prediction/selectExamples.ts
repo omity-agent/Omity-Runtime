@@ -2,7 +2,6 @@ import { uniqBy } from "es-toolkit";
 
 import type { Settings } from "../../types";
 import type { loadPredictionSnapshot } from "./samples";
-
 export type PredictionSettings = Extract<NonNullable<Settings["prediction"]>, { enabled: true }>;
 export class PredictionExamples {
   private selectedIds: string[] = [];

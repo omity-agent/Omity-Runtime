@@ -1,7 +1,6 @@
 import { css, sva } from "styled-system/css";
 
 import { conversationLane } from "../layout";
-
 const marker = css.raw({
   content: '""',
   insetBlock: "0",
@@ -9,7 +8,6 @@ const marker = css.raw({
   position: "absolute",
   width: "0.5",
 });
-
 export const messageRow = sva({
   base: {
     actions: { alignItems: "center", display: "flex", gap: "1", justifyContent: "flex-end" },

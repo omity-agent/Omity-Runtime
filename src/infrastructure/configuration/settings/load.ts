@@ -20,7 +20,6 @@ import {
   parseMainSettings,
   parseModelSettings,
 } from "./schema";
-
 interface LoadSettingsOptions {
   cwd?: string;
   prompt?: PromptComposition | { content: string; kind: "snapshot" };

@@ -8,7 +8,6 @@ import type { AgentDatabase } from "../infrastructure/database/agentDatabase";
 import type { Logger } from "../infrastructure/logging/logger";
 import type { BrowserWarning, HostActivity, Settings } from "../types";
 import type { HostNotifications } from "./execution/notifications";
-
 type AgentGraph = ReturnType<typeof buildGraph>;
 type AgentGraphStream = AgentGraph["stream"];
 type GraphStreamOptions = Omit<

@@ -7,9 +7,7 @@ import { bootstrapResponseSchema, type SessionOptions } from "../../../src/app/c
 import type { SessionInfo } from "../../../src/app/events/contracts";
 import { localize } from "../../../src/i18n/server";
 import { observedAt, transcript } from "./alertScenario";
-
 export const sampleSessionId = "exposure-alert";
-
 const workspace = "/projects/observatory",
   session: SessionInfo = {
     createdAt: observedAt,
@@ -73,12 +71,13 @@ const workspace = "/projects/observatory",
       { enable: true, id: "base.md" },
       { enable: true, id: "skills.md" },
     ],
+    reasoningEffort: "high",
     skills: [
       { description: "整理测站的观测记录。", enable: false, id: "observation-log" },
       { description: "检查图像的曝光与饱和度。", enable: false, id: "exposure-review" },
     ],
+    verbosity: "low",
   };
-
 export function serveSamples(
   page: Page,
   origin: string,

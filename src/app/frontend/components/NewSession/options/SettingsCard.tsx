@@ -6,7 +6,6 @@ import { Badge } from "../../ui";
 import { contentSized, setupSurface, wrappingRow } from "../setupLayout";
 import type { CapabilityOption } from "./preferences";
 import { ToggleRow } from "./ToggleRow";
-
 const panel = css(setupSurface, contentSized, {
     alignContent: "start",
     display: "grid",
@@ -104,7 +103,6 @@ export function SettingsCard({
     </section>
   );
 }
-
 function OptionGroup({
   disabled,
   section: { hideDescriptions, label, onChange, options },
@@ -130,7 +128,6 @@ function OptionGroup({
     </div>
   );
 }
-
 function useOptionWeight(total: number) {
   return useMemo(() => ({ flexGrow: Math.max(1, total) }), [total]);
 }

@@ -1,6 +1,5 @@
 import type { AIMessage } from "@langchain/core/messages";
 import { isPlainObject as isRecord } from "es-toolkit";
-
 export function partitionToolResponse(
   original: AIMessage,
   callIds: readonly string[],

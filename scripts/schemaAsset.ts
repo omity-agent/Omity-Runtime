@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { localize } from "../src/i18n/server";
 import { isProcessRunning } from "../src/infrastructure/processLiveness";
 import { databaseOutput, schemaGenerationCache } from "./distribution";
-
 const database = {
   name: "database",
   schema: "./src/infrastructure/database/schema/index.ts",

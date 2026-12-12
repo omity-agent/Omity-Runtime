@@ -14,7 +14,6 @@ import { css, cva, cx } from "styled-system/css";
 
 import type { ErrorDetails } from "../../../../../failures/details";
 import type { SessionStatus } from "../../../../../types";
-
 const indicator = cva({
     base: {
       alignItems: "center",

@@ -7,7 +7,6 @@ import { stack } from "styled-system/patterns";
 
 import type { AskUserQuestion } from "../../toolActions";
 import { choiceOption } from "./choiceOption";
-
 const checkboxClasses = choiceOption({ kind: "checkbox" }),
   radioClasses = choiceOption({ kind: "radio" }),
   optionList = stack({ gap: "2" }),

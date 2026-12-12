@@ -1,7 +1,6 @@
 import { expect } from "bun:test";
 
 import { type BrowserSession, readScrollPositions, settleLayout } from "./browserSession";
-
 export async function collapseLatestTool(session: BrowserSession) {
   await using page = await session.open("append");
   const disclosure = page.locator('[data-part="trigger"][aria-expanded]').last();

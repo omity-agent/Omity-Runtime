@@ -12,7 +12,6 @@ import { isHookCallId } from "../../src/hooks/storage/calls";
 import { processInput } from "../../src/runtime/consumeInputs";
 import { cleanupDatabaseDirs, required, workspace } from "../support/database";
 import { agentFixture, textResponse, toolResponse } from "./support/agentFixture";
-
 afterEach(cleanupDatabaseDirs);
 test("Freeform hooks bracket a structured tool call without recursive hooks", async () => {
   const calls: string[] = [],

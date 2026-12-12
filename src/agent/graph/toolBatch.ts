@@ -2,7 +2,6 @@ import { AIMessage, type BaseMessage, type ToolCall, ToolMessage } from "@langch
 
 import { requireCallId } from "../../hooks/plan";
 import { localize } from "../../i18n/server";
-
 type IdentifiedToolCall = ToolCall & { id: string };
 export function pendingToolBatch(messages: BaseMessage[], parallel: boolean): IdentifiedToolCall[] {
   const completed = new Set(

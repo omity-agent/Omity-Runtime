@@ -14,7 +14,6 @@ import {
 } from "../../contracts/authentication";
 import { localize } from "../i18n";
 import { api, request } from "./httpTransport";
-
 export type { AccessStatus } from "../../contracts/authentication";
 export async function accessStatus() {
   return request(api.access.$get(), accessStatusSchema);

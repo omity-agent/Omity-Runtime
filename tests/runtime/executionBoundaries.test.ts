@@ -14,7 +14,6 @@ import { processInput } from "../../src/runtime/consumeInputs";
 import { hostLoop } from "../../src/runtime/loop";
 import { cleanupDatabaseDirs, required, workspace } from "../support/database";
 import { agentFixture, textResponse, toolResponse } from "./support/agentFixture";
-
 afterEach(cleanupDatabaseDirs);
 test.each(["model", "tool"] as const)(
   "forced pause interrupts a running %s and resumes the same run",
@@ -56,10 +55,14 @@ test.each(["model", "tool"] as const)(
     const { runId } = required(db.nextInput("target"));
     context.observer = {
       activity: (_, status) => {
-        if (status === "idle") idle.resolve(db.runStatus(runId));
+        if (status === "idle") {
+          idle.resolve(db.runStatus(runId));
+        }
       },
       changed: () => {
-        if (db.runStatus(runId) === "paused") paused.resolve();
+        if (db.runStatus(runId) === "paused") {
+          paused.resolve();
+        }
       },
       token: () => started.resolve(model.doStreamCalls[0]?.abortSignal),
     };

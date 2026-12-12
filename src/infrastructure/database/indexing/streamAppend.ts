@@ -11,7 +11,6 @@ import type {
 } from "../schema/streamEvent";
 import { runTransaction } from "../sqlite/connection";
 import type { FileLinkIndexer } from "./surfaceIndexer";
-
 interface StreamTarget {
   db: Database;
   notify?: (sessionId: string, event: StreamEvent) => void;

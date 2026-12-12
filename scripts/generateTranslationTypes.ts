@@ -1,7 +1,6 @@
 import { runTypesGenerator } from "i18next-cli";
 
 import { defaultNamespace, sourceLanguage } from "../src/i18n/locale";
-
 const checkOnly = process.argv.includes("--ci"),
   { changedFiles } = await runTypesGenerator(
     {

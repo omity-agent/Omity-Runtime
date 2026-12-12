@@ -6,7 +6,6 @@ import {
 } from "../../infrastructure/configuration/settings/fieldSchemas";
 import { controlCommandSchema } from "../../types";
 import { sessionInfoSchema } from "../events/contracts";
-
 export {
   reasoningTranslationSchema as reasoningTranslationResponseSchema,
   transcriptResponseSchema,
@@ -33,7 +32,9 @@ export const sessionOptionsSchema = z.object({
   mcpServers: z.array(capabilitySchema.pick({ enable: true, id: true })),
   model: z.string().min(1),
   prompts: z.array(capabilitySchema.pick({ enable: true, id: true })),
+  reasoningEffort: z.string().optional(),
   skills: z.array(capabilitySchema.omit({ name: true }).required({ description: true })),
+  verbosity: z.string().optional(),
 });
 export const userMessagesResponseSchema = z.object({
   messages: z.array(z.object({ content: z.string(), createdAt: integer.nonnegative() })),

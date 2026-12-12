@@ -7,7 +7,6 @@ import { runs, sessions } from "../../schema";
 import type { SessionDefinition } from "../../session/sessionDefinition";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { requireSessionRecord, touchSessionRecord } from "./metadata";
-
 export function writeSessionConfigurationRecord(
   db: Database,
   sessionId: string,

@@ -15,7 +15,6 @@ import {
 import { pruneUnreferencedMessages } from "../transcript/messages/writing";
 import { activeInputRows } from "./queue/workItems";
 import { pauseRunRecord } from "./runs/mutations";
-
 function recoverInterruptedSessionRecord(db: Database, sessionId: string) {
   const active = activeInputRows(db, sessionId),
     control = readControlRecord(db, sessionId);

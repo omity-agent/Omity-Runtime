@@ -1,10 +1,10 @@
+import { set } from "es-toolkit/compat";
 import { z } from "zod";
 
 import { localize } from "../../i18n/server";
 import type { OutboundFetch } from "../../infrastructure/network/explicitHeaders";
-import type { ModelApi } from "../../types";
+import type { ModelApi, ModelSettings } from "../../types";
 import { isStrictSchema } from "./tools/eligibility";
-
 const modelToolPolicy = {
     allowedTypes: {
       completions: ["function"],
@@ -29,45 +29,74 @@ const modelToolPolicy = {
     functionDeclarations: z.array(z.looseObject({ name: z.string().min(1) })).min(1),
   }),
   objectSchema = z.record(z.string(), z.unknown());
-export function restrictedModelFetch(api: ModelApi, fetch?: OutboundFetch) {
-  const restricted: OutboundFetch = async (input, init) => {
-    const request = new Request(input, init),
-      body = modelRequestSchema.parse(await request.json());
-    for (const tool of body.tools) {
-      const types =
-        api === "generate-content"
-          ? Object.keys(tool)
-          : [tool.type ?? (api === "messages" ? "custom" : undefined)];
-      for (const type of types) {
-        if (!modelToolPolicy.allowedTypes[api].some((allowed) => allowed === type)) {
-          throw new Error(localize("agent:model.toolTypeDisabled", { toolType: String(type) }));
+type GenerationSettings = Pick<ModelSettings, "reasoning_effort" | "verbosity">;
+const sdkEffort = z.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
+  sdkVerbosity = z.enum(["low", "medium", "high"]).optional(),
+  effortPaths: Record<ModelApi, string> = {
+    completions: "reasoning_effort",
+    "generate-content": "generationConfig.thinkingConfig.thinkingLevel",
+    interactions: "generation_config.thinking_level",
+    messages: "output_config.effort",
+    responses: "reasoning.effort",
+  };
+export function sdkGenerationOptions(model: GenerationSettings) {
+  return {
+    reasoningEffort: sdkEffort.safeParse(model.reasoning_effort).data,
+    textVerbosity: sdkVerbosity.safeParse(model.verbosity).data,
+  };
+}
+export function restrictedModelFetch(
+  api: ModelApi,
+  model: GenerationSettings,
+  fetch?: OutboundFetch,
+) {
+  const { reasoningEffort, textVerbosity } = sdkGenerationOptions(model),
+    restricted: OutboundFetch = async (input, init) => {
+      const request = new Request(input, init),
+        body = modelRequestSchema.parse(await request.json());
+      for (const tool of body.tools) {
+        const types =
+          api === "generate-content"
+            ? Object.keys(tool)
+            : [tool.type ?? (api === "messages" ? "custom" : undefined)];
+        for (const type of types) {
+          if (!modelToolPolicy.allowedTypes[api].some((allowed) => allowed === type)) {
+            throw new Error(localize("agent:model.toolTypeDisabled", { toolType: String(type) }));
+          }
+        }
+        if (api === "generate-content") {
+          generateContentToolSchema.parse(tool);
         }
       }
-      if (api === "generate-content") {
-        generateContentToolSchema.parse(tool);
+      for (const name of modelToolPolicy.blockedOptions) {
+        const value = body[name];
+        if (value != null && !(Array.isArray(value) && value.length === 0)) {
+          throw new Error(localize("agent:model.optionDisabled", { optionName: name }));
+        }
       }
-    }
-    for (const name of modelToolPolicy.blockedOptions) {
-      const value = body[name];
-      if (value != null && !(Array.isArray(value) && value.length === 0)) {
-        throw new Error(localize("agent:model.optionDisabled", { optionName: name }));
+      if (api === "interactions" || api === "generate-content") {
+        configureGeminiTools(body, api);
+      } else if (body.tools.length === 0) {
+        body["tool_choice"] = api === "messages" ? { type: "none" } : "none";
+      } else {
+        body["tool_choice"] ??= api === "messages" ? { type: "auto" } : "auto";
       }
-    }
-    if (api === "interactions" || api === "generate-content") {
-      configureGeminiTools(body, api);
-    } else if (body.tools.length === 0) {
-      body["tool_choice"] = api === "messages" ? { type: "none" } : "none";
-    } else {
-      body["tool_choice"] ??= api === "messages" ? { type: "auto" } : "auto";
-    }
-    const headers = new Headers(request.headers),
-      serializedBody = JSON.stringify(body);
-    headers.delete("content-length");
-    return (fetch ?? globalThis.fetch)(
-      new Request(request, { body: serializedBody, headers, method: request.method }),
-      { body: serializedBody, method: request.method },
-    );
-  };
+      if (model.reasoning_effort !== reasoningEffort) {
+        set(body, effortPaths[api], model.reasoning_effort);
+      } else if (api === "completions" && reasoningEffort === undefined) {
+        Reflect.deleteProperty(body, "reasoning_effort");
+      }
+      if (model.verbosity !== textVerbosity && (api === "responses" || api === "completions")) {
+        set(body, api === "responses" ? "text.verbosity" : "verbosity", model.verbosity);
+      }
+      const headers = new Headers(request.headers),
+        serializedBody = JSON.stringify(body);
+      headers.delete("content-length");
+      return (fetch ?? globalThis.fetch)(
+        new Request(request, { body: serializedBody, headers, method: request.method }),
+        { body: serializedBody, method: request.method },
+      );
+    };
   return Object.assign(restricted, {
     preconnect() {
       throw new Error(localize("agent:model.preconnectUnsupported"));

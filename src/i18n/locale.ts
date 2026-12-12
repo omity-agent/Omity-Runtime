@@ -1,8 +1,6 @@
 import type { InitOptions, ResourceLanguage } from "i18next";
-
-export const sourceLanguage = "zh-CN",
-  defaultNamespace = "shell";
-
+export const defaultNamespace = "shell",
+  sourceLanguage = "zh-CN";
 export function bundledTranslations<Catalog extends Record<string, ResourceLanguage>>(
   catalog: Catalog,
   defaultNS: (keyof Catalog & string) | false,

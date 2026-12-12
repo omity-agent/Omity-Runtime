@@ -4,7 +4,6 @@ import { basename } from "node:path";
 import { isPlainObject } from "es-toolkit";
 import type { Plugin } from "vite";
 import { parse } from "yaml";
-
 export type YamlAssetOverrides = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 export function createYamlAssets(overrides: YamlAssetOverrides = {}): Plugin {
   return {

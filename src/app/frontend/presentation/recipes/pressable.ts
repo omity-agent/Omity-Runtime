@@ -1,5 +1,4 @@
 import { defineRecipe } from "@pandacss/dev";
-
 export const button = defineRecipe({
   base: {
     _disabled: { cursor: "not-allowed", opacity: 0.55 },

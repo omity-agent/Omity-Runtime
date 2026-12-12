@@ -4,7 +4,6 @@ import { z } from "zod";
 import { localize } from "../../../i18n/server";
 import { resolvePlaceholders, type SessionPlaceholders } from "../../configuration/placeholders";
 import { hasSessionDescription, sessionDescription } from "./descriptions";
-
 interface FreeformMcpTools {
   parameters: ReadonlyMap<string, string>;
 }
@@ -50,8 +49,8 @@ function singleStringParameter(tool: StructuredToolInterface) {
   if (entries.length !== 1) {
     throw new Error(
       localize("mcp:freeform.inputParameterCountInvalid", {
-        toolName: tool.name,
         parameterCount: entries.length.toString(),
+        toolName: tool.name,
       }),
     );
   }
@@ -66,8 +65,8 @@ function singleStringParameter(tool: StructuredToolInterface) {
   if (!stringParameterSchema.safeParse(definition).success) {
     throw new Error(
       localize("mcp:freeform.inputParameterTypeInvalid", {
-        toolName: tool.name,
         parameterName: parameter,
+        toolName: tool.name,
       }),
     );
   }

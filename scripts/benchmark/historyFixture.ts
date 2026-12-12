@@ -7,7 +7,6 @@ import type { StoredAssistantPart } from "../../src/agent/messages/assistantCont
 import type { ModelToolDefinition } from "../../src/infrastructure/mcp/tools/definitions";
 import { countTokens } from "../../src/runtime/tokenizer";
 import type { TypicalContext } from "./typicalProfile";
-
 function syntheticText(tokens: number) {
   assert.ok(Number.isSafeInteger(tokens) && tokens >= 0, "合成文本的 token 数无效");
   const text = " log".repeat(tokens);

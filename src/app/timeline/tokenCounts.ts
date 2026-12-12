@@ -5,7 +5,6 @@ import { readReportedUsage } from "../../agent/model/usage/reportedTokens";
 import { localize } from "../../i18n/server";
 import { countTokens } from "../../runtime/tokenizer";
 import type { TokenUsage } from "./contracts/projection";
-
 export function toolInputTokens(call: Record<string, unknown>, input: unknown) {
   if (call["isCustomTool"] === true) {
     if (!isRecord(input) || typeof input["input"] !== "string") {

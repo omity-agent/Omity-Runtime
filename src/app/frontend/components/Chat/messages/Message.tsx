@@ -8,7 +8,6 @@ import { Body } from "../../Transcript/Body";
 import { IconButton } from "../../ui";
 import { CopyButton } from "./CopyButton";
 import { messageRow } from "./messageRow";
-
 export function Message({
   canFork,
   emphasized,

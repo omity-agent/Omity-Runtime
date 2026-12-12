@@ -11,7 +11,6 @@ import { ProcessOutputCapture } from "./diagnostics";
 import { HandshakeEvidence } from "./handshakeEvidence";
 import { observeStdioProcess } from "./processObservation";
 import { connectProtocolClient } from "./protocol";
-
 export interface ConnectedStdioClient {
   client: Client;
   close: () => Promise<void>;

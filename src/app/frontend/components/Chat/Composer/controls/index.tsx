@@ -11,7 +11,6 @@ import { ConfirmAction } from "./ConfirmAction";
 import { ProfileAction } from "./ProfileAction";
 import { RuntimeControl } from "./RuntimeControl";
 import { SubmitButton } from "./SubmitButton";
-
 export function Actions({
   availableProfiles,
   cacheHitWarningRatio,

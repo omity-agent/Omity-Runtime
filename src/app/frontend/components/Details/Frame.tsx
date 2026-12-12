@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { sva } from "styled-system/css";
 
 import { useDisclosure } from "../Transcript/disclosures";
-
 const frame = sva({
   base: {
     accessory: { alignItems: "center", display: "flex", flexShrink: 0 },

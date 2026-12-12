@@ -4,7 +4,6 @@ import type { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 import { localize } from "../../../i18n/server";
 import type { McpFailure } from "../failures/wireFormat";
-
 export function observeStdioProcess(
   transport: StdioClientTransport,
   recordStdout: (chunk: unknown) => void,

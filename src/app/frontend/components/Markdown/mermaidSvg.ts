@@ -3,7 +3,6 @@ import { nanoid } from "nanoid";
 import { css } from "styled-system/css";
 
 import rendering from "#settings/interface/rendering.yaml";
-
 const staging = css({
   height: "0",
   overflow: "hidden",
@@ -29,7 +28,6 @@ mermaid.initialize({
   suppressErrorRendering: true,
   theme: rendering.mermaid.theme,
 });
-
 export async function buildMermaidSvg(code: string) {
   const container = document.createElement("div");
   container.className = staging;

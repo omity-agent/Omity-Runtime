@@ -1,15 +1,19 @@
-import { Cpu, Layers } from "lucide-react";
+import { Brain, Cpu, Layers, type LucideIcon, TextAlignStart } from "lucide-react";
 import { type ChangeEvent, useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
 import { Field, Input, Select } from "../ui";
+import type { useSessionPreferences } from "./options/preferences";
 import { fieldLabel, setupControl } from "./setupLayout";
-
 const columns = css({
+    alignItems: "start",
     display: "grid",
     gap: "3",
-    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, {sizes.setupColumn}), 1fr))",
+    gridTemplateColumns: {
+      base: "repeat(auto-fit, minmax(clamp(40%, {sizes.setupColumn}, 100%), 1fr))",
+      md: "minmax(0, 1fr) minmax(0, 1.4fr) minmax({sizes.setupColumn}, 1fr) minmax(0, 0.8fr)",
+    },
   }),
   profileControl = css(setupControl),
   modelControl = css(setupControl, {
@@ -17,24 +21,24 @@ const columns = css({
     fontFamily: "mono",
     textOverflow: "ellipsis",
   }),
-  error = css({ color: "status.error", fontSize: "metadata" });
-
+  error = css({ color: "status.error", fontSize: "metadata" }),
+  inputs = [
+    { icon: Cpu, name: "model" },
+    { icon: Brain, name: "reasoningEffort" },
+    { icon: TextAlignStart, name: "verbosity" },
+  ] as const;
 export function ModelFields({
   availableProfiles,
   disabled,
-  model,
-  modelDisabled,
-  onModelChange,
   onProfileChange,
   profile,
+  selection,
 }: {
   availableProfiles: string[];
   disabled: boolean;
-  model: string;
-  modelDisabled: boolean;
-  onModelChange: (model: string) => void;
   onProfileChange: (profile?: string) => void;
   profile?: string;
+  selection: ReturnType<typeof useSessionPreferences>;
 }) {
   const { t } = useTranslation("preparation"),
     changeProfile = useCallback(
@@ -64,22 +68,35 @@ export function ModelFields({
           ))}
         </Select>
       </Field.Root>
-      <ModelInput disabled={disabled || modelDisabled} model={model} onChange={onModelChange} />
+      {inputs.map(({ icon, name }) => (
+        <ModelInput
+          disabled={disabled || !selection.ready}
+          icon={icon}
+          key={name}
+          name={name}
+          {...selection[name]}
+        />
+      ))}
     </div>
   );
 }
 function ModelInput({
   disabled,
-  model,
+  icon: Icon,
+  name,
   onChange,
+  value,
 }: {
   disabled: boolean;
-  model: string;
-  onChange: (model: string) => void;
+  icon: LucideIcon;
+  name: (typeof inputs)[number]["name"];
+  onChange: (value: string) => void;
+  value: string;
 }) {
   const { t } = useTranslation("preparation"),
     errorId = useId(),
-    invalid = !disabled && model.trim().length === 0,
+    required = name === "model",
+    invalid = !disabled && required && value.trim().length === 0,
     change = useCallback(
       (event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value),
       [onChange],
@@ -87,19 +104,20 @@ function ModelInput({
   return (
     <Field.Root disabled={disabled} invalid={invalid}>
       <Field.Label className={fieldLabel}>
-        <Cpu aria-hidden />
-        {t("model")}
+        <Icon aria-hidden />
+        {t(name)}
       </Field.Label>
       <Input
         aria-describedby={invalid ? errorId : undefined}
         autoCapitalize="none"
         autoComplete="off"
+        autoCorrect="off"
         className={modelControl}
-        name="model"
+        name={name}
         onChange={change}
-        required
+        required={required}
         spellCheck={false}
-        value={model}
+        value={value}
       />
       {invalid && (
         <span className={error} id={errorId}>

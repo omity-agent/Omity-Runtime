@@ -7,7 +7,6 @@ import { createSettingsContext } from "../../src/infrastructure/configuration/se
 import { loadSettings } from "../../src/infrastructure/configuration/settings/load";
 import type { Settings } from "../../src/types";
 import { createTestDirectory } from "./artifacts";
-
 interface TestConfigurationOptions {
   access?: Partial<Settings["access"]>;
   hooks?: unknown[];
@@ -44,11 +43,12 @@ export function writeTestConfiguration(root: string, options: TestConfigurationO
     baseURL: null,
     maxConcurrentRequests: 1,
     model: "test",
-    raceIntervalMs: 250,
+    streamIdleTimeoutMs: 250,
     retryDelayMs: 20,
     ...options.model,
     reasoning_effort: options.model?.reasoning_effort ?? null,
     temperature: options.model ? (options.model.temperature ?? null) : 0,
+    verbosity: options.model?.verbosity ?? null,
   });
   writeFixtureYaml(profileDirectory, "agent", {
     prompts: options.systemPrompt === undefined ? [] : ["fixture.md"],

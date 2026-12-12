@@ -21,7 +21,6 @@ import {
   reconcileTranscript,
   type TranscriptData,
 } from "./reconciliation";
-
 export const transcriptKey = (sessionId: string) => ["transcript", sessionId] as const;
 export function useSessionTranscript(
   sessionId: string | undefined,

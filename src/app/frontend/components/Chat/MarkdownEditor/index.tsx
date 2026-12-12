@@ -11,7 +11,6 @@ import { markdownSyntax } from "../../Markdown/syntax";
 import type { InputDirection } from "./candidateBrowsing";
 import { EditorHandlerStore, editorInteractions } from "./interactions";
 import { editorFrame, editorTheme } from "./presentation";
-
 const basicSetup = {
   autocompletion: false,
   foldGutter: false,

@@ -6,7 +6,6 @@ import { messages } from "../../../schema/conversation";
 import { activeRuns, inputs, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
 import { requireSessionRecord } from "../../session/metadata";
-
 const statements = new WeakMap<Database, ReturnType<typeof prepareWorkQueries>>();
 export function pendingInputRows(db: Database, sessionId: string) {
   return queries(db).pending.all({ sessionId });

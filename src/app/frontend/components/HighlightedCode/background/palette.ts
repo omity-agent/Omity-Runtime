@@ -1,6 +1,5 @@
 import { createCssVariablesTheme } from "shiki/core";
 import { token } from "styled-system/tokens";
-
 export const syntaxThemeName = "omity";
 export const syntaxTheme = createCssVariablesTheme({
   name: syntaxThemeName,

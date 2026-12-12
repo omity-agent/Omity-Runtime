@@ -5,7 +5,6 @@ import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { FileLinkSet, FileLinkSurface } from "../../../../fileLinks/types";
 import { fileLinkSets } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
-
 export interface StoredFileLinkSet extends FileLinkSet {
   inputId: number | null;
 }

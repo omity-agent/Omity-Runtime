@@ -20,7 +20,6 @@ import { createSessionWithAttachments } from "../../attachments/session";
 import { clearPreparationDraft } from "../../composition/draftStorage";
 import type { AppMcp } from "../resources/toolPool";
 import { deleteStoredSession, forkSessionStorage } from "./persistence";
-
 export function provisionAppSession({
   baseContext,
   database,
@@ -47,7 +46,13 @@ export function provisionAppSession({
       }),
       settings = {
         ...configured,
-        model: { ...configured.model, model: model ?? configured.model.model },
+        model: {
+          ...configured.model,
+          model: model ?? configured.model.model,
+          reasoning_effort:
+            (submission.reasoningEffort ?? configured.model.reasoning_effort) || undefined,
+          verbosity: (submission.verbosity ?? configured.model.verbosity) || undefined,
+        },
       },
       tools = await mcp.createSession(sessionId, profiles, workspace, {
         builtInOverrides,

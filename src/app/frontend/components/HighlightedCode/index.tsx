@@ -11,7 +11,6 @@ import { useFollowBottom } from "../Transcript/useFollowBottom";
 import { block, codeElement, container, copyButton, sourceLine, widthSizer } from "./codeSurface";
 import { codeLines, HighlightedLine } from "./lines";
 import { useHighlight } from "./useHighlight";
-
 const noFileLinks: FilePathMatch[] = [];
 function CodeSurface({ children, ref, style }: CustomContainerComponentProps) {
   return (

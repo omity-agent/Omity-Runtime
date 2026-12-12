@@ -8,9 +8,7 @@ import {
 } from "../../../../attachments/contract";
 import { browserI18n } from "../../../i18n";
 import { reportError } from "../../../services/errors";
-
 const t = browserI18n.getFixedT(null, "attachments");
-
 export class PendingAttachments {
   private readonly entries = new Map<string, PendingAttachment>();
   constructor(private settings?: AttachmentSettings) {}

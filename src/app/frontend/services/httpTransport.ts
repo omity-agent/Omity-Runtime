@@ -7,7 +7,6 @@ import {
 import type { createApi } from "../../http/handler";
 import { localize } from "../i18n";
 import { z } from "./validation";
-
 export const { api } = hc<ReturnType<typeof createApi>>(".", { fetch: fetchApi });
 const errorResponse = z.object({
   error: z.object({

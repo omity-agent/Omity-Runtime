@@ -11,7 +11,6 @@ import type { StdioConnection } from "../configuration/connections";
 import { McpStdioProcessExitedError, McpStdioUnavailableError } from "./availability";
 import type { McpOperations } from "./protocol";
 import { type ConnectedStdioClient, connectStdioClient } from "./stdio";
-
 type StdioClientPolicy = Pick<McpConfiguration, "diagnostics" | "stdio">;
 export class RestartingStdioClient implements McpOperations {
   private readonly controller = new AbortController();

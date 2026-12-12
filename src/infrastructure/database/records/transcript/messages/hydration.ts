@@ -2,7 +2,6 @@ import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 
 import { structuredOutputArtifact } from "../../../../mcp/tools/structured";
 import { storedConversationSchema } from "./replayShape";
-
 export function decodeMessage(value: string, id?: string) {
   const stored = storedConversationSchema.parse(JSON.parse(value) as unknown);
   if (stored.type === "human") {

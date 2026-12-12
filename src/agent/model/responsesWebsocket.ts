@@ -6,7 +6,6 @@ import type { OutboundFetch } from "../../infrastructure/network/explicitHeaders
 import { openOutboundSocket } from "../../infrastructure/network/socketTransport";
 import { StreamEvidence } from "./streamEvidence";
 import { type FailureEvent, responseEventError, ResponsesWebsocketError } from "./websocketFailure";
-
 interface ResponsesWebsocketSettings {
   apiKey: string;
   headers?: Record<string, string>;

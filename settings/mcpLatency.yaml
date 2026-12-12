@@ -87,7 +87,7 @@ model:
   baseURL: https://benchmark.invalid/v1
   reasoning_effort: high
   maxConcurrentRequests: 2
-  raceIntervalMs: 30000
+  streamIdleTimeoutMs: 30000
   retryDelayMs: 1000
 
 agent:

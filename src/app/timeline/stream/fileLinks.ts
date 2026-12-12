@@ -1,5 +1,4 @@
 import type { FileLinkSet, FilePathMatch } from "../../../fileLinks/types";
-
 export function localStreamLinks(
   fileLinks: FileLinkSet[],
   ownerId: string,

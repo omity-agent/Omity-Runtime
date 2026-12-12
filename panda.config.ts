@@ -10,7 +10,6 @@ import { interfaceConditions, keyframes } from "./src/app/frontend/presentation/
 import { button } from "./src/app/frontend/presentation/recipes/pressable";
 import { badge, code, field, input } from "./src/app/frontend/presentation/recipes/primitives";
 import { readThemeData } from "./src/app/frontend/presentation/themeData";
-
 const directory = new URL("settings/interface/", import.meta.url);
 export default defineConfig({
   conditions: interfaceConditions(directory),

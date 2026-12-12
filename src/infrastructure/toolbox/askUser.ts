@@ -4,7 +4,6 @@ import { z } from "zod";
 import { localize } from "../../i18n/server";
 import type { BuiltInPreferences } from "./metadata";
 import type { AskUserRequest } from "./questionnaire";
-
 export type { AskUserRequest } from "./questionnaire";
 type AskUserHandler = (request: AskUserRequest, config: ToolRunnableConfig) => Promise<unknown>;
 export function createAskUserTools(settings: BuiltInPreferences, handler: AskUserHandler) {

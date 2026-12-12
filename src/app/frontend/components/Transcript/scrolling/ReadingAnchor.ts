@@ -2,7 +2,6 @@ import type { VirtualizerHandle } from "virtua";
 
 import { localize } from "../../../i18n";
 import { BottomFollower } from "./BottomFollower";
-
 interface FooterSnapshot {
   bottom: number;
   element: HTMLElement;

@@ -3,7 +3,6 @@ import type { AccessService } from "../access/service";
 import type { AppController } from "../controller";
 import { createApi } from "./handler";
 import { createStaticApp } from "./static";
-
 export function createHttpServer({
   access,
   controller,

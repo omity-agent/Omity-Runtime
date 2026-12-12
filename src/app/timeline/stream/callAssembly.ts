@@ -1,7 +1,6 @@
 import { parseToolInput } from "../../../fileLinks/toolInput";
 import { localize } from "../../frontend/i18n";
 import type { DisplayEvent } from "../contracts/projection";
-
 type ToolDelta = Extract<DisplayEvent, { kind: "tool_call_delta" }>["value"];
 export interface ToolPart {
   args: string;

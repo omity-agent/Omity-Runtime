@@ -1,7 +1,6 @@
 import { lastContentGroup } from "./contentSelection";
 import type { TimelineMessage, TimelinePart } from "./contracts/projection";
 import { sameToolCall } from "./tool/correlation";
-
 export function joinTimeline(history: TimelineMessage[], tail: TimelineMessage[]) {
   const last = history.at(-1);
   if (last?.role === "assistant" && tail[0]?.role === "assistant") {

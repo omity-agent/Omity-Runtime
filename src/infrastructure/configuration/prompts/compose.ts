@@ -9,7 +9,6 @@ import type { AgentSettings } from "../settings/definition";
 import { resolveLayeredSettingsText } from "../settings/files";
 import type { PromptSelection } from "./selection";
 import { readSkillCatalog, renderSkillBlock, renderSkillIndex } from "./skillCatalog";
-
 export interface PromptComposition {
   kind: "submission" | "profile";
   selection?: PromptSelection;
@@ -39,15 +38,18 @@ export function composeSystemPrompt(
       ...placeholders,
       dynamic: (name: string) => {
         switch (name) {
-          case "skills":
+          case "skills": {
             return {
               matched: true,
               value: (index ??= renderSkillIndex(agent.skills, skills(), included)),
             };
-          case "toolOutputMaxTokens":
+          }
+          case "toolOutputMaxTokens": {
             return { matched: true, value: agent.toolOutput.maxTokens };
-          default:
+          }
+          default: {
             return { matched: false };
+          }
         }
       },
       formatPath: abbreviateHomePath,

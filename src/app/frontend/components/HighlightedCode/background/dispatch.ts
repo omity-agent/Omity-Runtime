@@ -3,7 +3,6 @@ import { AsyncQueuer } from "@tanstack/pacer/async-queuer";
 import { localize } from "../../../i18n";
 import { highlightChannel } from "./channel";
 import type { HighlightInput, HighlightResult } from "./tokenization";
-
 export interface HighlightedCodeResult extends HighlightResult {
   code: string;
   sourceLines: string[];

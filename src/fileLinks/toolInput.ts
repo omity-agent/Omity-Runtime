@@ -1,5 +1,4 @@
 import { parseDocument, stringify } from "yaml";
-
 interface ToolInputSource {
   input: unknown;
   rawInput?: string;

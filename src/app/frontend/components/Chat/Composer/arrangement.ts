@@ -2,7 +2,6 @@ import { css } from "styled-system/css";
 import { hstack } from "styled-system/patterns";
 
 import { conversationLane, stableScrollbar } from "../layout";
-
 const surface = css.raw({
   background: "bg.default",
   display: "grid",

@@ -9,7 +9,6 @@ import { events, inputs, runs, toolCancellations } from "../../schema";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { touchSessionRecord } from "../session/metadata";
 import { insertStreamEvent } from "../transcript/streamEvents";
-
 export function requestToolCancellation(db: Database, sessionId: string, callId: string) {
   return runTransaction(
     db,

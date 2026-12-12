@@ -14,7 +14,6 @@ import {
   resolvePlaceholders,
 } from "../placeholders";
 import type { SettingsContext } from "./context";
-
 const mergeSettings = deepmergeCustom({
   filterValues: false,
   mergeArrays: false,

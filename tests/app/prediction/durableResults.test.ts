@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 
 import { PredictionService } from "../../../src/app/prediction/service";
 import { createPredictionFixture } from "./modelFixture";
-
 test.each([1, 4])(
   "exactly %i predictions survive a new service and a separate process",
   async (count) => {

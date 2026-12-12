@@ -4,7 +4,6 @@ import type { TokenUsage } from "../../../../timeline";
 import type { ComposerDraftTarget } from "../../../services/composerDrafts";
 import type { OptimisticUser } from "../../../services/transcript/optimistic";
 import type { AskUserAnswer, AskUserQuestion } from "../toolActions";
-
 export interface ComposerProps {
   disabled: boolean;
   attachmentSettings?: AttachmentSettings;

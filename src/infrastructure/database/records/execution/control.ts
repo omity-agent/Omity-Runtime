@@ -13,7 +13,6 @@ import {
   reviseSessionRecord,
   writeControlRecord,
 } from "../session/metadata";
-
 export function requestControlRecord(db: Database, sessionId: string, command: ControlCommand) {
   runTransaction(
     db,

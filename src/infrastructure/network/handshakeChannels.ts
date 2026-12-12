@@ -4,7 +4,6 @@ import type { DiagnosticsChannel, Dispatcher } from "undici/index.js";
 
 import { connectionContext, ConnectionEvidence } from "./connectionEvidence";
 import { forwardDispatchHandler } from "./dispatchProxied";
-
 interface ChannelMessages {
   "undici:client:sendHeaders": DiagnosticsChannel.ClientSendHeadersMessage;
   "undici:request:create": DiagnosticsChannel.RequestCreateMessage;

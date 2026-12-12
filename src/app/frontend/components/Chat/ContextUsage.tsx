@@ -5,7 +5,6 @@ import { hstack } from "styled-system/patterns";
 
 import type { TokenUsage } from "../../../timeline";
 import { formatTokens } from "../../presentation/tokenUnits";
-
 const panel = hstack({
     color: "fg.muted",
     columnGap: "3",

@@ -5,7 +5,6 @@ import type { SessionInfo } from "../../sessionState";
 import { setControl, setSessionProfile } from "./client";
 import { reportError } from "./errors";
 import { updateSession } from "./queries";
-
 export function createProfileChangeHandler(options: {
   activeSession?: SessionInfo;
   pendingFork: boolean;

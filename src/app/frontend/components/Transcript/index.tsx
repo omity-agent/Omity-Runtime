@@ -14,7 +14,6 @@ import { endShade, startShade } from "./scrolling/cues";
 import { FlowItem, FlowWindow } from "./scrolling/FlowWindow";
 import { useTranscriptScroll } from "./scrolling/viewportTracking";
 import { segmentTranscript } from "./segments";
-
 const viewport = css(stableScrollbar, {
     "&[data-overflow-end]": { "--transcript-end": 1 },
     "&[data-overflow-start]": { "--transcript-start": 1 },

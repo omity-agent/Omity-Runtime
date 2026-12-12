@@ -1,7 +1,6 @@
 import { summarizeError } from "../../../../failures/details";
 import type { BrowserWarning, SessionFailure, SessionInfo } from "../../../events/contracts";
 import { localize } from "../../i18n";
-
 export function restoreSessionConsole(sessions: SessionInfo[]) {
   for (const session of sessions) {
     if (session.error) {

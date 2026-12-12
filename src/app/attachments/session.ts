@@ -5,7 +5,6 @@ import type { InitialMessagePair } from "../initialState";
 import { createSessionStorage } from "../runtime/sessions/persistence";
 import { initialAttachmentTexts, type PendingAttachment } from "./contract";
 import { withSavedAttachments } from "./uploads";
-
 export function createSessionWithAttachments(options: {
   settings: Settings;
   database: AgentDatabase;

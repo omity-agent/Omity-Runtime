@@ -3,7 +3,6 @@ import { join, normalize, relative, resolve } from "node:path";
 import { Hono } from "hono";
 
 import { localize } from "../../i18n/server";
-
 export function createStaticApp(root: string) {
   const app = new Hono(),
     staticRoot = resolve(root);

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { promptSelectionSchema } from "../../infrastructure/configuration/prompts/selection";
 import { settingsProfileNameSchema } from "../../infrastructure/configuration/settings/profileNames";
 import type { PendingAttachment } from "./contract";
-
 const nonEmptyMessage = z.string().refine((value) => value.trim().length > 0),
   initialPair = z.strictObject({ assistant: nonEmptyMessage, user: nonEmptyMessage });
 export const messageSubmissionSchema = z.strictObject({
@@ -21,6 +20,8 @@ export const sessionSubmissionSchema = z.strictObject({
   model: z.string().trim().min(1).optional(),
   profile: settingsProfileNameSchema.optional(),
   promptSelection: promptSelectionSchema.optional(),
+  reasoningEffort: z.string().trim().optional(),
+  verbosity: z.string().trim().optional(),
   workspace: z.string().trim().min(1).max(32_767),
 });
 export type MessageSubmission = z.infer<typeof messageSubmissionSchema> & {

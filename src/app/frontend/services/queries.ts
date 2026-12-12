@@ -12,7 +12,6 @@ import {
 import { sessionAttentionStore } from "./events/attention";
 import { subscribeStateEvents } from "./events/reception";
 import { transcriptKey } from "./transcript/query";
-
 const bootstrapKey = ["bootstrap"] as const,
   userMessagesKey = ["user-messages"] as const,
   predictionKey = (sessionId: string) => ["predictions", sessionId] as const;

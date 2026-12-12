@@ -1,7 +1,6 @@
 import { createBirpc } from "birpc";
 
 import type { createCodeHighlighter } from "./tokenization";
-
 type Highlighter = ReturnType<typeof createCodeHighlighter>;
 interface Endpoint extends EventTarget {
   postMessage: (message: unknown, transfer: Transferable[]) => void;

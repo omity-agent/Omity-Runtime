@@ -10,7 +10,6 @@ import { McpClientPool } from "../../../../src/infrastructure/mcp/client/pool";
 import { loadServerTools } from "../../../../src/infrastructure/mcp/loadServers";
 import { structuredToolOutput } from "../../../../src/infrastructure/mcp/tools/structured";
 import { fixtureDiagnosticLimits } from "../../../support/builtins";
-
 test.each(["modern", "legacy"] as const)(
   "%s HTTP catalog owns one connection and preserves multimodal results and tool errors",
   async (era) => {

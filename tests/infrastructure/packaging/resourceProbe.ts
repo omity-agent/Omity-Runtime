@@ -5,7 +5,6 @@ import { applicationAssetPath } from "../../../src/infrastructure/applicationAss
 import { createSettingsContext } from "../../../src/infrastructure/configuration/settings/context";
 import { bundledYamlPath } from "../../../src/infrastructure/configuration/settings/files";
 import { initializeDatabase } from "../../../src/infrastructure/database/sqlite/initialization";
-
 using database = new Database(":memory:");
 initializeDatabase(database);
 const context = createSettingsContext(),

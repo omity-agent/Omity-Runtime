@@ -1,5 +1,4 @@
 import { z } from "zod";
-
 export type { BrowserWarning } from "./app/events/contracts";
 export { streamEventSchema } from "./infrastructure/database/schema/streamEvent";
 export type {
@@ -31,7 +30,6 @@ export const controlSchema = z.enum(["running", "step", "pause", "cancel", "paus
   ]),
   runStatusSchema = z.enum(["pending", "running", "paused", "done", "canceled"]),
   logLevelSchema = z.enum(["debug", "info", "warn", "error"]),
-  reasoningEffortSchema = z.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]),
   modelAdapterSchema = z.enum([
     "responses-sse",
     "responses-websocket",

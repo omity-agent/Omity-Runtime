@@ -17,7 +17,6 @@ import type { HostContext } from "../../runtime/context";
 import { hostLoop } from "../../runtime/loop";
 import type { AppMcp } from "../runtime/resources/toolPool";
 import type { RunningHost } from "./observation";
-
 export async function runSessionHost({
   db,
   mcp,

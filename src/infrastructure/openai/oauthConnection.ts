@@ -11,7 +11,6 @@ import { codexDefaultHeaders } from "./clientIdentity";
 import { type CloudflareCookieStore, sharedCloudflareStore } from "./cloudflareStore";
 import { createCodexVersionResolver } from "./codexVersion";
 import { codexProtocol } from "./protocol";
-
 interface CodexConnectionOptions extends Pick<LocalOpenAIOAuthOptions, "authFilePath" | "fetch"> {
   cookieStore?: CloudflareCookieStore;
   codexVersion?: string;

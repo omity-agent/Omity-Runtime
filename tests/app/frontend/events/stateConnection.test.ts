@@ -12,7 +12,6 @@ import { setRunStatus } from "../../../../src/runtime/run";
 import { agentFixture } from "../../../runtime/support/agentFixture";
 import { cleanupDatabaseDirs, required, workspace } from "../../../support/database";
 import { nextStateEvent, readStateWire } from "./wireReader";
-
 const storedFailure: SessionInfo = {
   createdAt: 1,
   error: {

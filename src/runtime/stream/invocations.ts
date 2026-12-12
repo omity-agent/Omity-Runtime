@@ -1,4 +1,4 @@
-import { toUIMessageChunk } from "ai";
+import type { toUIMessageChunk } from "ai";
 import { z } from "zod";
 
 import type { ModelStreamEvent } from "../../agent/model/request";
@@ -11,7 +11,6 @@ import type { StreamLogState } from "../stream";
 import { displayToolInput, textOutputSnapshot, toolOutputText, toolValueText } from "../toolOutput";
 import { toolPart } from "./parts";
 import type { TextStreamWriter } from "./textWriter";
-
 type InvocationContext = Pick<HostContext, "db" | "sessionId">;
 interface ToolIdentity {
   messageId: string;
@@ -25,7 +24,6 @@ export const hookInvocationSchema = z.object({
   name: z.string().min(1),
 });
 export type HookInvocation = z.infer<typeof hookInvocationSchema>;
-
 export function recordHookToolStarted(
   ctx: InvocationContext,
   inputId: number,

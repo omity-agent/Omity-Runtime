@@ -1,5 +1,4 @@
 import { EventSourceParserStream } from "eventsource-parser/stream";
-
 export async function* readStateWire(response: Response) {
   if (!response.body) {
     throw new Error("State stream has no response body");

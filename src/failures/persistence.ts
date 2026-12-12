@@ -1,6 +1,5 @@
 import { localize } from "../i18n/server";
 import { type ErrorDetails, errorDetailsSchema } from "./details";
-
 export function parseError(value: string): ErrorDetails {
   const parsed: unknown = JSON.parse(value),
     result = errorDetailsSchema.safeParse(parsed);

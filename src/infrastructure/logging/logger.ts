@@ -3,7 +3,6 @@ import { once } from "es-toolkit";
 import { serializeError } from "serialize-error";
 
 import type { LogLevel } from "../../types";
-
 export class Logger {
   private indent = 0;
   private readonly output: ConsolaInstance;

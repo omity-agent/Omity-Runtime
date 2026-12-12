@@ -6,7 +6,6 @@ import { localize } from "../../../i18n/server";
 import type { McpConfiguration } from "../configuration";
 import type { LoadedMcp } from "./catalog";
 import { configureFreeformMcpTools } from "./freeform";
-
 export interface ModelToolDefinition {
   deferLoading?: boolean;
   description: string;

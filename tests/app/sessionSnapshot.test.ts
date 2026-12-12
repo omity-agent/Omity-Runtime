@@ -16,7 +16,6 @@ import { containingItems } from "../support/asymmetric";
 import { fixtureTools } from "../support/builtins";
 import { writeFixtureYaml, writeTestConfiguration } from "../support/configuration";
 import { scopedEnvironment } from "../support/scopedEnvironment";
-
 test("session snapshots lock only the model prefix while runtime configuration changes", async () => {
   await using resources = new AsyncDisposableStack();
   const root = createTestDirectory("session-snapshot"),
@@ -36,6 +35,7 @@ test("session snapshots lock only the model prefix while runtime configuration c
       model: "locked-model",
       reasoning_effort: "medium",
       temperature: 0,
+      verbosity: "high",
     },
     systemPrompt: "locked prompt",
   });
@@ -67,10 +67,11 @@ test("session snapshots lock only the model prefix while runtime configuration c
     baseURL: "https://changed.example.test",
     maxConcurrentRequests: 4,
     model: "changed-model",
-    raceIntervalMs: 3500,
     reasoning_effort: "high",
     retryDelayMs: 2500,
+    streamIdleTimeoutMs: 3500,
     temperature: 0.75,
+    verbosity: "low",
   });
   writeFixtureYaml(profileDirectory, "toolbox", {
     stdio: { restart: { delayMs: 4321, maxAttempts: 7 } },
@@ -83,6 +84,7 @@ test("session snapshots lock only the model prefix while runtime configuration c
     baseURL: "https://locked.example.test",
     model: "locked-model",
     reasoning_effort: "medium",
+    verbosity: "high",
   });
   expect(definition.prefix.tools).not.toHaveProperty("configuration");
   expect(definition.prefix.tools.tools.map(({ name }) => name)).toContain(
@@ -100,10 +102,11 @@ test("session snapshots lock only the model prefix while runtime configuration c
     baseURL: "https://locked.example.test",
     maxConcurrentRequests: 4,
     model: "locked-model",
-    raceIntervalMs: 3500,
     reasoning_effort: "medium",
     retryDelayMs: 2500,
+    streamIdleTimeoutMs: 3500,
     temperature: 0.75,
+    verbosity: "high",
   });
   const restoredMcp = createAppMcp(root, "debug", context, new AskUserRuntime(() => {}));
   resources.defer(() => restoredMcp.close());

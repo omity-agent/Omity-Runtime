@@ -4,7 +4,6 @@ import type { BunPlugin } from "bun";
 import { familySync, GLIBC, MUSL } from "detect-libc";
 
 import { localize } from "../src/i18n/server.ts";
-
 export const proxyAddon: BunPlugin = {
   name: "system-proxy-native-addon",
   setup(build) {

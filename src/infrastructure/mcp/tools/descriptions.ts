@@ -5,7 +5,6 @@ import type { StructuredToolInterface } from "@langchain/core/tools";
 import { localize } from "../../../i18n/server";
 import { resolveConfiguredPath } from "../../configuration/configuredPath";
 import { readSettingsText } from "../../configuration/placeholders";
-
 type McpToolNameOverrides = Record<string, string>;
 type McpToolDescriptionOverrides = Record<string, string>;
 const sessionDescriptions = new WeakMap<StructuredToolInterface, string>();
@@ -48,8 +47,8 @@ export function overrideMcpToolDescriptions(
     } catch (error) {
       throw new Error(
         localize("mcp:descriptions.overrideReadFailed", {
-          toolName: name,
           path,
+          toolName: name,
         }),
         { cause: error },
       );
@@ -57,8 +56,8 @@ export function overrideMcpToolDescriptions(
     if (description.length === 0) {
       throw new Error(
         localize("mcp:descriptions.overrideEmpty", {
-          toolName: name,
           path,
+          toolName: name,
         }),
       );
     }

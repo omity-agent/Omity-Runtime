@@ -23,7 +23,6 @@ import type { InitialSessionState } from "../../initialState";
 import type { ReasoningTranslation } from "../../timeline";
 import { transcriptHistoryHeader } from "../../timeline/contracts/records";
 import { api, request } from "./httpTransport";
-
 export type { SessionInfo } from "../../sessionState";
 const sessions = api.sessions[":sessionId"];
 export type FrontendSettings = Settings["frontend"];

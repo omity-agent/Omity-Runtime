@@ -2,7 +2,6 @@ import { afterEach, expect, test } from "bun:test";
 
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
 import { cleanupDatabaseDirs, makeDatabases, required, workspace } from "../support/database";
-
 afterEach(cleanupDatabaseDirs);
 test("SQLite enforces input claims and nested rollback boundaries", () => {
   const databases = makeDatabases(2);

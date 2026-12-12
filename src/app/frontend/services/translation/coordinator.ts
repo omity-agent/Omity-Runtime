@@ -3,7 +3,6 @@ import { AsyncQueuer } from "@tanstack/pacer/async-queuer";
 import type { ReasoningTranslation } from "../../../timeline";
 import { localize } from "../../i18n";
 import { createBrowserTranslator, UnsupportedLanguagePairError } from "./browser";
-
 interface TranslationCandidate {
   content: string;
   messageId: string;

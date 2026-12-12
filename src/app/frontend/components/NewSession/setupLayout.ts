@@ -1,7 +1,6 @@
 import { css } from "styled-system/css";
 
 import { conversationLane, stableScrollbar } from "../Chat/layout";
-
 export const scroll = css(stableScrollbar, {
   minHeight: "0",
   overflowY: "auto",
@@ -27,14 +26,13 @@ export const setupSurface = css.raw({
 });
 export const primaryFields = css(setupSurface, {
   alignItems: "start",
-  columnGap: { base: "3", md: "5", lg: "8" },
   display: "grid",
+  gap: "3",
   gridTemplateColumns: {
     base: "minmax(0, 1fr)",
-    lg: "minmax(0, 3fr) minmax(0, 2fr)",
+    xl: "minmax(0, 1fr) minmax(0, 2fr)",
   },
   padding: { base: "3", md: "5" },
-  rowGap: "3",
 });
 export const fieldLabel = css({
   alignItems: "center",

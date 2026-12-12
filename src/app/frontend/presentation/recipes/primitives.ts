@@ -1,5 +1,4 @@
 import { defineRecipe, defineSlotRecipe } from "@pandacss/dev";
-
 export const field = defineSlotRecipe({
   base: {
     label: {
@@ -13,7 +12,6 @@ export const field = defineSlotRecipe({
   className: "field",
   slots: ["root", "label"],
 });
-
 export const input = defineRecipe({
   base: {
     _disabled: {

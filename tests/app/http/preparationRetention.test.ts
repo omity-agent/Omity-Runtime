@@ -4,7 +4,6 @@ import { AppController } from "../../../src/app/controller";
 import { createApi } from "../../../src/app/http/handler";
 import { createSettingsContext } from "../../../src/infrastructure/configuration/settings/context";
 import { liveApplication } from "./liveApplication";
-
 const preparation = {
   hookOverrides: { "example-hook": false },
   mcpOverrides: { "example-server": true },
@@ -15,7 +14,9 @@ const preparation = {
     { assistant: "", id: "e5f6g7h8", user: "unfinished question" },
   ],
   profile: "alternate",
-  promptSelection: { disabledPrompts: [], enabledSkills: ["review-draft"] },
+  promptSelection: { disabledPrompts: ["notes.md"], enabledSkills: ["review-draft"] },
+  reasoningEfforts: { "": "high", alternate: "" },
+  verbosities: { alternate: "brief" },
   workspace: "/projects/unsent",
 };
 test("new session drafts restore without a model profile and reject stale saves", async () => {
@@ -66,7 +67,16 @@ test("session creation clears only its submitted preparation and keeps drafts on
   await checkDraft(endpoint, ready, 1);
   await app.createSession({ draftRevision: 1, message: ready.message });
   await saveDraft(endpoint, ready, 1);
-  await checkDraft(endpoint, { ...ready, message: "", pairs: [], promptSelection: undefined }, 1);
+  await checkDraft(
+    endpoint,
+    {
+      ...ready,
+      message: "",
+      pairs: [],
+      promptSelection: { disabledPrompts: ["notes.md"], enabledSkills: [] },
+    },
+    1,
+  );
   const newer = { message: "another tab's draft", pairs: [] };
   await saveDraft(endpoint, newer, 2);
   await app.createSession({ draftRevision: 1, message: ready.message });

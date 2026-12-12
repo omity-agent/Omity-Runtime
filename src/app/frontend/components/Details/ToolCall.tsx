@@ -13,7 +13,6 @@ import { formatTokens } from "../../presentation/tokenUnits";
 import { HighlightedCode } from "../HighlightedCode";
 import { Frame } from "./Frame";
 import { useToolAccessory } from "./ToolAccessory";
-
 const ioGrid = css({
     display: "grid",
     gap: "3",

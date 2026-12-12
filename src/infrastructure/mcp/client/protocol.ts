@@ -2,7 +2,6 @@ import { Client, type Transport } from "@modelcontextprotocol/client";
 
 import { localize } from "../../../i18n/server";
 import { cleanupFailedInitialization } from "../lifecycle";
-
 export type McpOperations = Pick<
   Client,
   "callTool" | "getProtocolEra" | "listTools" | "readResource"

@@ -10,7 +10,6 @@ import {
 import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
 import { type RetryOriginMode, startRetryOrigin } from "./retryOrigin";
-
 async function runRetriedRequest(mode: RetryOriginMode) {
   const origin = await startRetryOrigin(mode),
     runtime = createNetworkRuntime(async () => {}),

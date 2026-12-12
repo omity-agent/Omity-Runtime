@@ -7,7 +7,6 @@ import { contentToText, messageReasoning } from "../runtime/content";
 import { rawFreeformInput } from "../runtime/freeform";
 import { formatToolInput } from "./toolInput";
 import type { FileLinkSurface } from "./types";
-
 interface FileLinkSource {
   ownerId: string;
   surface: FileLinkSurface;

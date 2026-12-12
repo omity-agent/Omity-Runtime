@@ -5,7 +5,6 @@ import { z } from "zod";
 import { localize } from "../../../../../i18n/server";
 import { cachedQuery } from "../../../sqlite/connection";
 import { storedConversationSchema } from "./replayShape";
-
 export function deriveSessionTitle(db: Database, sessionId: string) {
   const row = cachedQuery<{ message_json: string; call_index: number }>(
     db,

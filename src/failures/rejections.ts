@@ -1,6 +1,5 @@
 import { localize } from "../i18n/server";
 import { DomainError } from "./domain";
-
 export function sessionNotFound(sessionId: string) {
   return new DomainError("SESSION_NOT_FOUND", localize("errors:session.notFound", { sessionId }));
 }

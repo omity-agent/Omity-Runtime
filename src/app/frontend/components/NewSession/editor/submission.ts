@@ -4,7 +4,6 @@ import { initialAttachmentTexts, type PendingAttachment } from "../../../../atta
 import type { InitialSessionState } from "../../../../initialState";
 import { reportPromiseErrors } from "../../../services/errors";
 import type { PendingAttachments } from "../../Chat/Composer/attachments";
-
 export function useSessionCreation({
   attachmentsRef,
   onCreate,

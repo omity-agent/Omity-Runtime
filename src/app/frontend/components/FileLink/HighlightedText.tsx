@@ -4,9 +4,7 @@ import { css, cx } from "styled-system/css";
 
 import type { FilePathMatch } from "../../../../fileLinks/types";
 import { FileLinkMenu } from "./Menu";
-
 const pathText = css({ textStyle: "pathUnderline" });
-
 interface HighlightToken {
   className?: string;
   style?: CSSProperties;

@@ -6,7 +6,6 @@ import { compactViewport } from "../../../../src/app/frontend/presentation/prefe
 import type { TranscriptSnapshot } from "../../../../src/app/timeline/contracts/records";
 import { testSettings } from "../../../support/configuration";
 import type { BrowserSession } from "../scrolling/browserSession";
-
 export const projectPaths = ["/projects/atlas", "/projects/beacon"];
 const working: SessionInfo = {
   createdAt: 1,
@@ -123,7 +122,9 @@ export async function openPreparation(
                 mcpServers: [{ enable: !alternate, id: "shared-server" }],
                 model: alternate ? "alternate-model" : "default-model",
                 prompts: [{ enable: true, id: "policy.md" }],
+                reasoningEffort: alternate ? "medium" : "high",
                 skills: [{ description: "Review a draft", enable: false, id: "review-draft" }],
+                verbosity: alternate ? "low" : "medium",
               },
               "/api/session-preparation": draft,
               "/api/sessions/:id/composer-draft": composer,

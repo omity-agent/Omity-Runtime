@@ -1,7 +1,6 @@
 import { afterAll } from "bun:test";
 
 import { clearTestArtifacts, prepareTestArtifacts, testArtifactsRoot } from "./support/artifacts";
-
 const proxyBypass = [
   process.env["NO_PROXY"],
   process.env["no_proxy"],

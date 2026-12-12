@@ -10,9 +10,9 @@ import type {
 } from "./contracts/projection";
 import type { TranscriptSnapshot } from "./contracts/records";
 import { joinTimeline } from "./grouping";
-import { streamTimelineMessages, toolCallLifecycle } from "./streamEvents";
+import type { toolCallLifecycle } from "./streamEvents";
+import { streamTimelineMessages } from "./streamEvents";
 import { sameToolCall } from "./tool/correlation";
-
 export type {
   DisplayEvent,
   DisplayMessage,

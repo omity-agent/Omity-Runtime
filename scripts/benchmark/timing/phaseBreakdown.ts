@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 
 import type { Boundaries, TimingSpan } from "./spanRecorder";
-
 interface Interval {
   start: number;
   end: number;

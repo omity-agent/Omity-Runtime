@@ -10,7 +10,6 @@ import { HttpError } from "../http/errors";
 import { WebAuthnCeremony } from "./ceremony";
 import { type ClientIdentity, ClientNetwork } from "./network";
 import { AccessStore } from "./store";
-
 export const accessSessionCookie = "__Host-omity_access";
 export const accessChallengeCookie = "__Host-omity_challenge";
 export class AccessService {

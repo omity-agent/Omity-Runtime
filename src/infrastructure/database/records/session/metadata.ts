@@ -9,7 +9,6 @@ import type { Control } from "../../../../types";
 import { inputs, sessions } from "../../schema";
 import { emptySessionDefinition, type SessionDefinition } from "../../session/sessionDefinition";
 import { sessionDatabase } from "../../sqlite/connection";
-
 const statements = new WeakMap<Database, ReturnType<typeof prepareSessionStatements>>();
 export function createSessionRecord(
   db: Database,

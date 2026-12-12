@@ -8,7 +8,6 @@ import {
 } from "../../../../services/composerDrafts";
 import { reportError, reportPromiseErrors } from "../../../../services/errors";
 import { DraftSaver } from "../../../../services/scheduling/draftSaver";
-
 export function useComposerDraft({
   draft,
   draftSaveDelayMs,

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef } from "react";
 
 import type { AttachmentSettings } from "../../../../../attachments/contract";
 import { PendingAttachments } from "../attachments";
-
 export function usePendingAttachments(settings?: AttachmentSettings) {
   const attachmentsRef = useRef(new PendingAttachments(settings));
   useEffect(() => {

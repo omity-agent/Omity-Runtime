@@ -1,5 +1,4 @@
 import { hasErrorCode } from "../failures/thrownValues";
-
 export function isProcessRunning(pid: number) {
   try {
     process.kill(pid, 0);

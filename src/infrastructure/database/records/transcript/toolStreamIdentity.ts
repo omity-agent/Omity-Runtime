@@ -2,7 +2,6 @@ import type { Database } from "bun:sqlite";
 
 import { localize } from "../../../../i18n/server";
 import { cachedQuery } from "../../sqlite/connection";
-
 interface ToolStreamIdentity {
   messageId: string;
   partId: string;

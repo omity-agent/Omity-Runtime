@@ -9,7 +9,6 @@ import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
 import { startRecordingProxy } from "../localProxyFixture";
 import { type FramedOriginMode, startFramedOrigin } from "./framedOrigin";
-
 async function streamFailure(mode: FramedOriginMode, proxied = false) {
   const origin = await startFramedOrigin(mode),
     proxy = proxied ? await startRecordingProxy(origin.port) : undefined,

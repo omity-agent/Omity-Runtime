@@ -9,7 +9,6 @@ import {
 } from "../../../infrastructure/mcp/initialization/isolatedCatalog";
 import { containingText, partialObject } from "../../../support/asymmetric";
 import { liveApplication } from "../liveApplication";
-
 test("MCP startup diagnostics survive the API and are reported as one summary and a structured browser record", async () => {
   await using app = liveApplication();
   configureFailure(app.profileDirectory, {

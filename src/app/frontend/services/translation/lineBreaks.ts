@@ -1,5 +1,4 @@
 import { localize } from "../../i18n";
-
 const markerPattern =
   /(?:[{[<(@%]+[\t\p{Zs}]*)?lnbrk[\t\p{Zs}]*[-_:./\\]*[\t\p{Zs}]*(?<index>\d+)(?:[\t\p{Zs}]*[}\]>)@%]+)?/giu;
 interface LineBreakMarker {

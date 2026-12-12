@@ -3,7 +3,6 @@ import { z } from "zod";
 
 import { countTokens } from "../../runtime/tokenizer";
 import type { BuiltInPreferences } from "./metadata";
-
 export function createTitleTool(settings: NonNullable<BuiltInPreferences["update_title"]>) {
   const { title } = settings.parameters,
     range = `${title.minTokens.toString()}–${title.maxTokens.toString()} tokens`,

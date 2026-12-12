@@ -14,7 +14,6 @@ import type { Settings } from "../../../src/types";
 import { createTestDirectory } from "../../support/artifacts";
 import { writeTestConfiguration } from "../../support/configuration";
 import { scopedEnvironment } from "../../support/scopedEnvironment";
-
 export function liveApplication({
   access: accessSettings,
   adapter = "completions",

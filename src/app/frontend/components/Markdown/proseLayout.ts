@@ -1,6 +1,5 @@
 import { css } from "styled-system/css";
 import { stack } from "styled-system/patterns";
-
 export const region = css({ minWidth: "0", position: "relative", width: "full" });
 export const rendered = stack({
   "&[inert]": { visibility: "hidden" },

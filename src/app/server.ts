@@ -13,7 +13,6 @@ import {
   createShutdownLogger,
   listenForShutdownSignal,
 } from "./runtime/shutdown";
-
 interface AppServerOptions {
   root: string;
   onReady?: (url: string) => void;

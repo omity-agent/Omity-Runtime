@@ -14,7 +14,6 @@ import type { AppSettings } from "../../types";
 import type { BootstrapResponse } from "../contracts/results";
 import { AppRegistry } from "../registry";
 import type { SessionInfo } from "../sessionState";
-
 export interface ControllerOptions {
   settings?: AppSettings;
   settingsContext?: SettingsContext;

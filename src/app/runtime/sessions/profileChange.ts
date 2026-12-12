@@ -11,7 +11,6 @@ import { readDefinitionRecord } from "../../../infrastructure/database/records/s
 import { writeSessionConfigurationRecord } from "../../../infrastructure/database/records/session/sessionConfiguration";
 import { refreshSessionDefinition } from "../../../infrastructure/database/session/sessionDefinition";
 import type { RegisteredSession } from "../../registry";
-
 export function storeSessionProfile(
   db: Database,
   root: string,

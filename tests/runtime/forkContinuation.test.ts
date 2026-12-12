@@ -13,7 +13,6 @@ import { runTransaction } from "../../src/infrastructure/database/sqlite/connect
 import { processInput } from "../../src/runtime/consumeInputs";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../support/database";
 import { agentFixture } from "./support/agentFixture";
-
 afterEach(cleanupDatabaseDirs);
 test.each(["", "unsent draft"])(
   "fork continues without submitting the composer: %j",

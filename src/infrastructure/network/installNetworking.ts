@@ -9,7 +9,6 @@ import {
 } from "./explicitHeaders";
 import { OutboundRouting } from "./resolveOutbound";
 import { createSocketTransport, registerSocketTransport } from "./socketTransport";
-
 export function createNetworkRuntime(resolveProxy?: ResolveOutboundProxy) {
   const routing = resolveProxy ? undefined : new OutboundRouting(),
     transport = createProxyDispatcher(resolveProxy ?? ((url) => routing!.resolve(url))),

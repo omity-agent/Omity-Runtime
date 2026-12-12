@@ -10,7 +10,6 @@ import { createNetworkRuntime } from "../../../src/infrastructure/network/instal
 import { createCodexConnection } from "../../../src/infrastructure/openai/oauthConnection";
 import { scopedEnvironment } from "../../support/scopedEnvironment";
 import { createOAuthFile, createTestJwt } from "./authSessionFixture";
-
 test.each([
   { reason: "expired token", refreshAgeMs: 0, remainingMs: -1000 },
   { reason: "near-expiry token", refreshAgeMs: 0, remainingMs: 60_000 },

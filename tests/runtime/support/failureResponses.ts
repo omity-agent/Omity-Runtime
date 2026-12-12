@@ -2,7 +2,6 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { MockLanguageModelV4 } from "ai/test";
 
 import { textResponse } from "./agentFixture";
-
 const upstreamError = {
     code: "basispoints_upstream_error",
     message:

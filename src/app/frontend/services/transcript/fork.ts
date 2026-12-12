@@ -4,7 +4,6 @@ import { optimisticTimelineMessage, type OptimisticUser } from "./optimistic";
 import { usePendingFork } from "./pendingFork";
 import { useSessionTranscript } from "./query";
 import { useUserMessageSubmissions } from "./submissions";
-
 function previewFork(
   view: TimelineMessage[],
   beforeMessageId: number,

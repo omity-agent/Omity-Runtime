@@ -1,6 +1,5 @@
 import { isEqual } from "es-toolkit";
 import { type MouseEvent, startTransition, useCallback, useEffect, useRef, useState } from "react";
-
 export function navigateLink(
   event: Pick<
     MouseEvent<HTMLAnchorElement>,

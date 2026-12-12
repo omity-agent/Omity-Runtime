@@ -6,7 +6,6 @@ import { localize } from "../../../i18n/server";
 import { checkpoints, checkpointWrites } from "../schema";
 import { CommitQueue } from "../sqlite/commitQueue";
 import { runTransaction, sessionDatabase } from "../sqlite/connection";
-
 type Head = typeof checkpoints.$inferSelect;
 type Identity = Pick<Head, "runId" | "checkpointNs">;
 export type RecoverySnapshot = Head & {

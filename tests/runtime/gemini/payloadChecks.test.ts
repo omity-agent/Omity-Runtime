@@ -12,7 +12,6 @@ import { aiModelTools } from "../../../src/agent/model/tools";
 import { anyValue } from "../../support/asymmetric";
 import { echoDefinition, geminiApis, geminiWire } from "./endpointFixture";
 import { replyStream, structuredReply } from "./exchangeSamples";
-
 test.each([...geminiApis])(
   "%s supports tool-free streaming and structured prediction",
   async (api) => {

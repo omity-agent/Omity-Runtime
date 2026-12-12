@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { fileLinkSetSchema } from "../../../fileLinks/types";
-
 export const toolOutputSnapshotSchema = z.object({
   content: z.string(),
   images: z.array(z.object({ mimeType: z.string(), src: z.string() })),

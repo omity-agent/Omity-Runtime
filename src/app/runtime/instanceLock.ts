@@ -4,7 +4,6 @@ import { resolve } from "node:path";
 
 import { hasErrorCode } from "../../failures/thrownValues";
 import { localize } from "../../i18n/server";
-
 export class AppInstanceLock implements Disposable {
   private released = false;
   private constructor(private readonly db: Database) {}

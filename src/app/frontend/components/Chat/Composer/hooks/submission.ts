@@ -8,7 +8,6 @@ import { createOptimisticUser } from "../../../../services/transcript/optimistic
 import type { AskUserAnswer, AskUserQuestion } from "../../toolActions";
 import type { ComposerProps } from "../props";
 import { submitMessage } from "./submit";
-
 export function useComposerSubmit({
   askNote,
   askUser,

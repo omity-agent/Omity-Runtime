@@ -2,7 +2,6 @@ import type { RunnableConfig } from "@langchain/core/runnables";
 import type { CheckpointListOptions } from "@langchain/langgraph-checkpoint";
 
 import { localize } from "../i18n/server";
-
 export function checkpointRunId(value: unknown) {
   if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
     throw new Error(localize("checkpoint:identity.threadIdMustBeRunId"));

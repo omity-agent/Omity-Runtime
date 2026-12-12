@@ -1,6 +1,5 @@
 import { sva } from "styled-system/css";
 import { grid } from "styled-system/patterns";
-
 export const sessions = grid({ gap: "0.5", paddingBlockEnd: "2" });
 export const conversationEntry = sva({
   base: {

@@ -7,7 +7,6 @@ import type { ToolOutputSnapshot } from "../types";
 import { contentToText } from "./content";
 import { extractToolImages } from "./multimodal";
 import { countTokens } from "./tokenizer";
-
 export type { ToolOutputSnapshot } from "../types";
 export function textOutputSnapshot(content: string): ToolOutputSnapshot {
   return { content, images: [], outputTokens: countTokens(content) };

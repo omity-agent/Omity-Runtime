@@ -2,7 +2,6 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { hasErrorCode } from "../../../failures/thrownValues";
-
 export class UserMessageArchive {
   constructor(private readonly directory: string) {}
   append(content: string) {

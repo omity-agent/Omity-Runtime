@@ -6,7 +6,6 @@ import { localize } from "../../../i18n/server";
 import type { ModelToolDefinition } from "../../../infrastructure/mcp/tools/definitions";
 import type { ModelApi } from "../../../types";
 import { isStrictSchema } from "./eligibility";
-
 export function aiModelTools(tools: ModelToolDefinition[], api: ModelApi): ToolSet {
   const deferred = tools.some((tool) => tool.deferLoading);
   if (deferred && api !== "responses" && api !== "messages") {

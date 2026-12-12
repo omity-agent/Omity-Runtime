@@ -4,7 +4,6 @@ import type { VirtualizerHandle } from "virtua";
 import { localize } from "../../../i18n";
 import { updateOverflowCues } from "./cues";
 import { ReadingAnchor } from "./ReadingAnchor";
-
 export function useTranscriptScroll({
   contentRef,
   handleRef,

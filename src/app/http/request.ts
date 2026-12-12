@@ -5,7 +5,6 @@ import { z } from "zod";
 import { localize } from "../../i18n/server";
 import { safeId } from "../../infrastructure/configuration/sessionPaths";
 import { HttpError } from "./errors";
-
 const jsonContentType = /^application\/(?:[a-z.-]+\+)?json(?:;\s*[a-z0-9-]+=[^;]+)*$/iu;
 export function limitRequestBody(maxSize: number, body: "request" | "attachment" = "request") {
   return bodyLimit({

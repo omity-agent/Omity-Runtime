@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-
 const [path] = process.argv.slice(2);
 assert.ok(path, "缺少性能测试工具定义文件");
 const tools = z

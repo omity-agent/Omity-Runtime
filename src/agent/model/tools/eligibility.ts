@@ -5,7 +5,6 @@ import { compileSchema, isJsonError, type SchemaNode } from "json-schema-library
 
 import type { ModelApi } from "../../../types";
 import { schemaConstraints } from "./providerLimits";
-
 const patterns = new RegExpParser();
 export function isStrictSchema(schema: JSONSchema7, api: ModelApi): boolean {
   const profile =

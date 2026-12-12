@@ -4,7 +4,6 @@ import type { Duplex } from "node:stream";
 import { TLSSocket } from "node:tls";
 
 import { type DiagnosticsChannel, util } from "undici/index.js";
-
 export const connectionContext = new AsyncLocalStorage<ConnectionEvidence>();
 export class ConnectionEvidence {
   readonly startedMs = performance.now();

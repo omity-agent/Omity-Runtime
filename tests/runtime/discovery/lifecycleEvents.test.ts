@@ -5,7 +5,6 @@ import { createResponsesWebsocketFetch } from "../../../src/agent/model/response
 import { captureError, summarizeError } from "../../../src/failures/details";
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
 import { isRetryableModelError } from "../../../src/runtime/transientErrors";
-
 test("a policy close retains its reason and stream progress without being retried", async () => {
   const target = Bun.serve({
       fetch: (request, server) =>

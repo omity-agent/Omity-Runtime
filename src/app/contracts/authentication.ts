@@ -5,7 +5,6 @@ import type {
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { z } from "zod";
-
 const authenticatorAttachment = z.enum(["cross-platform", "platform"]).optional(),
   credentialBase = {
     authenticatorAttachment,

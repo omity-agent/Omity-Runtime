@@ -15,7 +15,6 @@ import { useNewSession } from "./services/preparation/newSession";
 import { removeSession, useBootstrap, useUserMessages } from "./services/queries";
 import { recentWorkspaces } from "./services/recentWorkspaces";
 import { useForkableTranscript } from "./services/transcript/fork";
-
 const emptySessions: SessionInfo[] = [],
   emptyMessages: readonly string[] = [],
   emptyProfiles: string[] = [];

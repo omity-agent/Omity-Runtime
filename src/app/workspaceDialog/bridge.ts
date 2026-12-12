@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 import { localize } from "../../i18n/server";
-
 export const workspaceDialogProcessEnv = "OMITY_WORKSPACE_DIALOG_HELPER";
 const selectionSchema = z.string().min(1).nullable(),
   exitSchema = z.tuple([z.number().nullable(), z.string().nullable()]),

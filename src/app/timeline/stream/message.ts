@@ -13,7 +13,6 @@ import type {
 import { streamCallKey } from "../tool/correlation";
 import { beginToolPart, extendToolPart, latestParsedInput, type ToolPart } from "./callAssembly";
 import { localStreamLinks, optionalStreamLinks } from "./fileLinks";
-
 type StreamPart = TextPart | ToolPart;
 type TextPart = {
   [Kind in "assistant_reasoning_delta" | "assistant_text_delta"]: {

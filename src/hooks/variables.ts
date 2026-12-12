@@ -4,7 +4,6 @@ import { localize } from "../i18n/server";
 import { resolvePlaceholders } from "../infrastructure/configuration/placeholders";
 import type { HookRule } from "../types";
 import type { HookToolOutput } from "./storage/outputs";
-
 interface HookVariables {
   cwd: string;
   session?: string;
@@ -81,9 +80,9 @@ function selectOutput(
   if (!output) {
     throw new Error(
       localize("hooks:variables.indexOutOfRange", {
-        variable: formatVariable(name),
-        requestedIndex: reference.ordinal.toString(),
         outputCount: outputs.length.toString(),
+        requestedIndex: reference.ordinal.toString(),
+        variable: formatVariable(name),
       }),
     );
   }
@@ -101,8 +100,8 @@ function readPath(value: unknown, path: string[], variable: string): unknown {
       ) {
         throw new Error(
           localize("hooks:variables.fieldMissing", {
-            variable: formatVariable(variable),
             fieldName: segment,
+            variable: formatVariable(variable),
           }),
         );
       }
@@ -112,8 +111,8 @@ function readPath(value: unknown, path: string[], variable: string): unknown {
     } else {
       throw new Error(
         localize("hooks:variables.pathFieldMissing", {
-          variable: formatVariable(variable),
           fieldName: segment,
+          variable: formatVariable(variable),
         }),
       );
     }

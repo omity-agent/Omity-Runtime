@@ -6,7 +6,6 @@ import { settingsProfileNamesSchema } from "../../configuration/settings/context
 import { messages, sessions } from "../schema";
 import { activeRuns, runs } from "../schema/execution";
 import { sessionDatabase } from "../sqlite/connection";
-
 const statements = new WeakMap<Database, ReturnType<typeof prepareOverviews>>();
 export function sessionOverviewRows(db: Database, sessionId?: string) {
   const queries = statements.getOrInsertComputed(db, prepareOverviews),

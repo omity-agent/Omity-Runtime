@@ -11,7 +11,6 @@ import { createHookCallId, hookCallDetails } from "./storage/calls";
 import { type HookToolOutput, readToolOutput } from "./storage/outputs";
 import { consumeHookUsage } from "./storage/usage";
 import { resolveHookInput } from "./variables";
-
 interface HookExecutionOptions {
   consume: (hookId: string, limit: number) => Promise<boolean>;
   invoke: (call: ToolCall) => Promise<ToolMessage>;

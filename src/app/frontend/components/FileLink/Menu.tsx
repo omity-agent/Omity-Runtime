@@ -9,7 +9,6 @@ import type { FilePathKind } from "../../../../fileLinks/types";
 import { activateFileLink } from "../../services/client";
 import { reportPromiseErrors } from "../../services/errors";
 import { useFileLinkSession } from "./context";
-
 const positioning = { gutter: 4, placement: "bottom-start" as const },
   fileMenu = sva({
     base: {

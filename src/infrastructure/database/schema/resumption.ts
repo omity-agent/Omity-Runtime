@@ -9,7 +9,6 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import { runs } from "./execution";
-
 export const checkpoints = sqliteTable(
   "checkpoints",
   {

@@ -1,5 +1,4 @@
 import { css } from "styled-system/css";
-
 const shade = css.raw({
   _before: {
     backgroundImage:
@@ -27,7 +26,6 @@ export const endShade = css(shade, {
   insetBlockEnd: "0",
   opacity: "var(--transcript-end, 0)",
 });
-
 export function updateOverflowCues(element: HTMLElement) {
   const { clientHeight, scrollHeight, scrollTop } = element;
   element.toggleAttribute("data-overflow-start", scrollTop >= 1);

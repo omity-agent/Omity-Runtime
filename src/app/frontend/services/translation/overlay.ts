@@ -2,7 +2,6 @@ import { replaceEqualDeep } from "@tanstack/react-query";
 import { groupBy } from "es-toolkit";
 
 import type { ReasoningTranslation, TimelineMessage, TimelinePart } from "../../../timeline";
-
 export function rememberTranslation(
   current: ReasoningTranslation[],
   incoming: ReasoningTranslation,

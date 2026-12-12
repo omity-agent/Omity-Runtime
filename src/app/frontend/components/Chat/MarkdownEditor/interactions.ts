@@ -2,7 +2,6 @@ import { Prec } from "@codemirror/state";
 import { EditorView, type KeyBinding, keymap } from "@codemirror/view";
 
 import type { InputDirection } from "./candidateBrowsing";
-
 interface EditorHandlers {
   disabled: boolean;
   onNavigate?: (direction: InputDirection) => string | undefined;

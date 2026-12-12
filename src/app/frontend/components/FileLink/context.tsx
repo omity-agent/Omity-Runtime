@@ -1,7 +1,6 @@
 import { createContext, type ReactNode, useContext } from "react";
 
 import { localize } from "../../i18n";
-
 const SessionContext = createContext<string | undefined>(undefined);
 export function FileLinkProvider({
   children,

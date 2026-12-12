@@ -10,13 +10,13 @@
     "#settings/*": "./settings/*"
   },
   "scripts": {
-    "check": "bun run i18n:types --ci && bun lint --format=agent && bun run --bun knip",
-    "i18n:types": "bun run --bun scripts/generateTranslationTypes.ts",
-    "test": "bun run --bun scripts/build.ts --test",
-    "benchmark:mcp": "bun run --bun scripts/build.ts --benchmark-mcp",
-    "screenshots": "bun run --bun scripts/frontend/screenshots/capture.ts",
-    "omity": "bun run --bun src/main.ts",
-    "build": "bun run --bun scripts/build.ts"
+    "check": "bun run i18n:types --ci && bun lint && bun run knip",
+    "i18n:types": "bun run scripts/generateTranslationTypes.ts",
+    "test": "bun run scripts/build.ts --test",
+    "benchmark:mcp": "bun run scripts/build.ts --benchmark-mcp",
+    "screenshots": "bun run scripts/frontend/screenshots/capture.ts",
+    "omity": "bun run src/main.ts",
+    "build": "bun run scripts/build.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "latest",

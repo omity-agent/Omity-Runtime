@@ -6,7 +6,6 @@ import { localize } from "../../../i18n/server";
 import { emptyAs } from "../../configuration/settings/fieldSchemas";
 import { builtInPreferencesSchema } from "../../toolbox/metadata";
 import { mcpServerSchema } from "./connections";
-
 const option = z.object({ enable: z.boolean(), id: z.string().min(1) }),
   builtInPreferences = z.object({
     enabled: z.boolean(),

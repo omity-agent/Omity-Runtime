@@ -3,7 +3,6 @@ import { join } from "node:path";
 
 import { localize } from "../../i18n/server";
 import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
-
 export async function clearAgentTemporaryFiles(sessionId: string) {
   const { tempDir } = resolveSessionPaths(sessionId),
     skipped: string[] = [],

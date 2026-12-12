@@ -5,7 +5,6 @@ import { escape as escapeHtml } from "es-toolkit";
 import { css } from "styled-system/css";
 
 import type { HighlightedCodeResult } from "../HighlightedCode/background/dispatch";
-
 const title = css({ color: "syntax.title", fontWeight: "bold" }),
   strong = css({ color: "syntax.number", fontWeight: "bold" }),
   emphasis = css({ color: "syntax.keyword", fontStyle: "italic" }),

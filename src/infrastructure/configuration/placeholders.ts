@@ -6,7 +6,6 @@ import { isPlainObject as isRecord } from "es-toolkit";
 import { parseAllDocuments } from "yaml";
 
 import { localize } from "../../i18n/server";
-
 const embeddedPlaceholder = /\$\{(?<name>[^}]+)\}/g,
   environmentName = /^[A-Za-z_][A-Za-z0-9_]*$/,
   exactPlaceholder = /^\$\{(?<name>[^}]+)\}$/;

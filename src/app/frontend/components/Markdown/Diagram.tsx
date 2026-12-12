@@ -4,7 +4,6 @@ import { css } from "styled-system/css";
 
 import { localize } from "../../i18n";
 import { reportError } from "../../services/errors";
-
 const image = css({
     display: "block",
     height: "auto",
@@ -20,7 +19,6 @@ interface DiagramResult {
   language: DiagramLanguage;
   image?: { alt?: string; src: string; width?: number; height?: number };
 }
-
 export function Diagram({ code, language }: { code: string; language: DiagramLanguage }) {
   const { t } = useTranslation("conversation"),
     [result, setResult] = useState<DiagramResult>(),
@@ -71,7 +69,6 @@ export function Diagram({ code, language }: { code: string; language: DiagramLan
     />
   );
 }
-
 function svgImage(markup: string) {
   const { documentElement: root } = new DOMParser().parseFromString(markup, "image/svg+xml");
   if (
@@ -95,7 +92,6 @@ function svgImage(markup: string) {
     width: pixelDimension(root.getAttribute("width")) ?? pixelDimension(viewWidth),
   };
 }
-
 function pixelDimension(value?: string | null) {
   const size = Number(value?.trim().replace(/px$/u, ""));
   return Number.isFinite(size) && size > 0 ? Math.ceil(size) : undefined;

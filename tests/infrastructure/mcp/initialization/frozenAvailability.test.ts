@@ -9,7 +9,6 @@ import { snapshotMcpTools } from "../../../../src/infrastructure/mcp/tools/defin
 import { createTestDirectory } from "../../../support/artifacts";
 import { fixtureTools } from "../../../support/builtins";
 import { testProfiles, writeFixtureYaml } from "../../../support/configuration";
-
 test.each([true, false])(
   "session tools remain callable after configuration disables them (server prefix: %s)",
   async (prefixToolNameWithServerName) => {

@@ -1,5 +1,4 @@
 import { localize } from "../../../i18n/server";
-
 const processExitedCode = "MCP_STDIO_PROCESS_EXITED",
   unavailableCode = "MCP_STDIO_UNAVAILABLE";
 export class McpStdioProcessExitedError extends Error {
@@ -23,8 +22,8 @@ export class McpStdioUnavailableError extends Error {
   ) {
     super(
       localize("mcp:client.unavailableAfterRestarts", {
-        serverName,
         count: maxAttempts,
+        serverName,
       }),
       cause === undefined ? undefined : { cause },
     );

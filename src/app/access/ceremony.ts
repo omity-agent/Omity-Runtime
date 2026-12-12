@@ -11,7 +11,6 @@ import { localize } from "../../i18n/server";
 import type { Settings } from "../../types";
 import { HttpError } from "../http/errors";
 import type { AccessStore } from "./store";
-
 export class WebAuthnCeremony {
   constructor(
     private readonly settings: Pick<Settings, "access">,

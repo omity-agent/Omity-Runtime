@@ -7,14 +7,12 @@ import { z } from "zod";
 import { localize } from "../../../i18n/server";
 import { abbreviateHomePath } from "../configuredPath";
 import type { AgentSettings } from "../settings/definition";
-
 const skillMetaSchema = z.object({
   description: z.string().min(1),
   name: z.string().min(1),
 });
 type SkillDocument = z.infer<typeof skillMetaSchema> & { content: string; source: string };
 type SkillCatalog = Map<string, SkillDocument>;
-
 export function readSkillCatalog({ directory, enabled }: AgentSettings["skills"]): SkillCatalog {
   const catalog: SkillCatalog = new Map();
   if (!enabled || !statSync(directory, { throwIfNoEntry: false })) {

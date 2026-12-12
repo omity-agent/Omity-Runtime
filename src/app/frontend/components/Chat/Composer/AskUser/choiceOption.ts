@@ -1,5 +1,4 @@
 import { sva } from "styled-system/css";
-
 export const choiceOption = sva({
   base: {
     control: {

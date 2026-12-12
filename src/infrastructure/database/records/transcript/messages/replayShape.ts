@@ -6,7 +6,6 @@ import {
   reportedUsageSchema,
   tokenCountSchema,
 } from "../../../../../agent/model/usage/reportedTokens";
-
 export const toolProviderOptionsSchema = z.record(
   z.string(),
   z.custom<SharedV4ProviderOptions>(isProviderOptions),

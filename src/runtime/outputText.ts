@@ -1,6 +1,5 @@
 import type { ContentBlock, MessageContent } from "@langchain/core/messages";
 import { isPlainObject as isRecord } from "es-toolkit";
-
 interface ToolTextContent {
   text: string;
   isError: boolean;

@@ -12,7 +12,6 @@ import {
   type StreamMessage,
 } from "./stream/message";
 import { reconcileToolStreams } from "./tool/correlation";
-
 type ToolLifecycle = { phase: "running" } | { output: DisplayToolOutput; phase: "completed" };
 export function toolCallLifecycle(events: DisplayEvent[], outputs: Map<string, DisplayToolOutput>) {
   const phases = new Map<string, ToolLifecycle>();

@@ -1,7 +1,6 @@
 import type { Database } from "bun:sqlite";
 
 import { runTransaction } from "./connection";
-
 interface CommitRequest extends PromiseWithResolvers<void> {
   write: () => void;
 }

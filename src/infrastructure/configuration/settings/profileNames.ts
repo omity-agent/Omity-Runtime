@@ -1,5 +1,4 @@
 import { z } from "zod";
-
 export const settingsProfileNameSchema = z
   .string()
   .min(1)

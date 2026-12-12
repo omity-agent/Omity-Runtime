@@ -1,5 +1,4 @@
 import { z } from "zod";
-
 const suffixSchema = z
   .string()
   .trim()

@@ -9,7 +9,6 @@ import { z } from "zod";
 import { structuredRequestOptions } from "../../../src/agent/model/provider";
 import { aiModelTools } from "../../../src/agent/model/tools";
 import { discoverySettings, wireModel } from "./wireFixtures";
-
 test.each(["completions", "responses", "messages"] as const)(
   "%s explicitly disables tools for empty main and structured requests",
   async (api) => {

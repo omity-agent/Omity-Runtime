@@ -3,7 +3,6 @@ import type { TFunction } from "i18next";
 import { DomainError } from "../../failures/domain";
 import type { Settings } from "../../types";
 import type { InitialMessagePair } from "../initialState";
-
 export type { MessageSubmission, SessionSubmission } from "./submission";
 export interface PendingAttachment {
   id: string;

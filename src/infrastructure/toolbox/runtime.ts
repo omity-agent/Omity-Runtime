@@ -4,7 +4,6 @@ import { raceSignal } from "race-signal";
 import { askUserAnswerInvalid, toolNotRunning } from "../../failures/rejections";
 import { localize } from "../../i18n/server";
 import type { AskUserRequest } from "./askUser";
-
 type AskUserAnswer = { options: string[]; note: string } | { answer: string };
 interface PendingQuestion {
   answered?: true;

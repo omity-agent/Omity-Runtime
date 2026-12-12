@@ -29,7 +29,6 @@ import { storeSessionProfile } from "./runtime/sessions/profileChange";
 import { materializeAppFork, provisionAppSession } from "./runtime/sessions/provision";
 import { closeControllerResources } from "./runtime/shutdown";
 import { clearAgentTemporaryFiles } from "./runtime/temporaryFiles";
-
 export class AppController {
   readonly events = new AppEvents();
   readonly database: AgentDatabase;
@@ -100,13 +99,13 @@ export class AppController {
   }
   async createSession(submission: SessionSubmission) {
     const { sessionId, workspace } = await provisionAppSession({
-      baseContext: this.settingsContext,
-      database: this.database,
-      mcp: this.hosts.mcp,
-      root: this.appRoot,
-      submission,
-    });
-    const info = this.views.add(sessionId, submission.history.length > 0);
+        baseContext: this.settingsContext,
+        database: this.database,
+        mcp: this.hosts.mcp,
+        root: this.appRoot,
+        submission,
+      }),
+      info = this.views.add(sessionId, submission.history.length > 0);
     this.hosts.scheduleStart(sessionId, workspace);
     return info;
   }

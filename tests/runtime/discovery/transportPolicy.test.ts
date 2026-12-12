@@ -8,7 +8,6 @@ import { restrictedModelFetch } from "../../../src/agent/model/restrictedFetch";
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
 import { createCodexConnection } from "../../../src/infrastructure/openai/oauthConnection";
 import { createOAuthFile } from "../../infrastructure/openai/authSessionFixture";
-
 test("Codex OAuth preserves explicit tool restrictions and hosted discovery", async () => {
   using auth = await createOAuthFile({ accessToken: "local-test", accountId: "local-account" });
   const requests: Record<string, unknown>[] = [],
@@ -32,7 +31,11 @@ test("Codex OAuth preserves explicit tool restrictions and hosted discovery", as
     runtime = createNetworkRuntime(async () => {}),
     previousFetch = globalThis.fetch,
     connection = createCodexConnection({ authFilePath: auth.path, codexVersion: "0.154.4" }),
-    fetch = restrictedModelFetch("responses", createResponsesWebsocketFetch(connection.websocket)),
+    fetch = restrictedModelFetch(
+      "responses",
+      {},
+      createResponsesWebsocketFetch(connection.websocket),
+    ),
     input = [{ content: "test", role: "developer" }],
     tools = [
       { execution: "server", type: "tool_search" },
@@ -103,7 +106,7 @@ test.each([
     });
     try {
       await rejects(
-        restrictedModelFetch(api)(server.url, {
+        restrictedModelFetch(api, {})(server.url, {
           body: JSON.stringify({ model: "test", ...options }),
           headers: { "content-type": "application/json" },
           method: "POST",

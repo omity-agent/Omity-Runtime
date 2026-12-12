@@ -1,5 +1,4 @@
 import { eventStream, type GeminiApi } from "./endpointFixture";
-
 const generateUsage = {
     cachedContentTokenCount: 3,
     candidatesTokenCount: 5,

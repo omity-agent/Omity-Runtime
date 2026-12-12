@@ -9,7 +9,6 @@ import { modelToolOutput } from "../../runtime/multimodal";
 import type { ModelApi } from "../../types";
 import { assistantContent, type ModelAssistantPart, textContent } from "./assistantContent";
 import { isProviderOptions } from "./providerOptions";
-
 type ModelToolCallPart = Extract<ModelAssistantPart, { type: "tool-call" }>;
 export function toModelMessages(
   messages: BaseMessage[],

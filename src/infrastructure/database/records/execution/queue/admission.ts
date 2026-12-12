@@ -10,7 +10,6 @@ import { activeRuns, inputs, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
 import { insertUserMessage } from "../../transcript/messages/history";
 import { createRunRecord } from "../runs/mutations";
-
 const statements = new WeakMap<Database, ReturnType<typeof prepareAdmission>>();
 export function enqueueInputRecord(
   db: Database,

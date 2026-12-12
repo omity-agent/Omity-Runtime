@@ -8,7 +8,6 @@ import type { ModelApi } from "../../types";
 import { reportedModelUsage } from "../model/usage/providerCounts";
 import { isStoredAssistantPart, type ModelAssistantContent } from "./assistantContent";
 import { omitToolItemIds } from "./providerOptions";
-
 export function fromModelMessages(
   messages: ModelMessage[],
   assistantId: string,

@@ -11,7 +11,6 @@ import {
 import { isPlainObject } from "es-toolkit";
 import { parse } from "yaml";
 import { z } from "zod";
-
 export function readThemeData(directory: URL) {
   const colors = z
       .object({

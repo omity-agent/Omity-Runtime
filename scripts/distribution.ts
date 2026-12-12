@@ -4,7 +4,6 @@ import type { UserConfig } from "vite";
 
 import { proxyAddon } from "./proxyAddon.ts";
 import { vocabularyChunks, vocabularyModulePrefix } from "./vocabularyChunks.ts";
-
 const root = resolve(import.meta.dirname, "..");
 export const frontendOutput = resolve(root, "dist/frontend");
 export const databaseOutput = resolve(root, "dist/database");

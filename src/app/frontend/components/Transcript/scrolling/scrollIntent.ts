@@ -1,5 +1,4 @@
 import { transcriptWindow } from "../../../presentation/preferences";
-
 function ownsScroll(viewport: HTMLElement, target: EventTarget | null, delta: number) {
   const canScroll = (element: HTMLElement) =>
     delta < 0

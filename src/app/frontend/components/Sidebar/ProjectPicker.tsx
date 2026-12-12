@@ -5,7 +5,6 @@ import { css, cx } from "styled-system/css";
 
 import { Button } from "../ui";
 import { type WorkspaceGroup, workspaceLabel } from "./sessions";
-
 const projects = css({ display: "grid", gap: "1", paddingBlockEnd: "2" }),
   button = css({
     _hover: { background: "bg.emphasized" },

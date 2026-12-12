@@ -3,7 +3,6 @@ import { rejects } from "node:assert/strict";
 
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
 import { completion, createPredictionFixture } from "./modelFixture";
-
 test.each([false, true])(
   "WebSocket prediction consumes events and reports failures: %s",
   async (failed) => {

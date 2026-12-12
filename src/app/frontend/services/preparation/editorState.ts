@@ -14,7 +14,6 @@ import { flushComposerDraft } from "../composerDrafts";
 import { reportError, reportPromiseErrors } from "../errors";
 import { DraftSaver } from "../scheduling/draftSaver";
 import { restorePreparation, retainFiles, retainPreparation } from "./browserSnapshot";
-
 const target = { kind: "new" } as const;
 type DraftUpdate =
   Partial<SessionPreparation> | ((current: SessionPreparation) => Partial<SessionPreparation>);

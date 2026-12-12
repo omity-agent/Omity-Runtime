@@ -11,7 +11,6 @@ import type { ControlCommand, HostActivity } from "../../types";
 import type { AppMcp } from "../runtime/resources/toolPool";
 import { runSessionHost, stopAtRecoveryBoundary } from "./execution";
 import { type AppHostEvents, createHostObserver, type RunningHost } from "./observation";
-
 export type { AppHostEvents } from "./observation";
 export class AppHosts {
   private readonly running = new Map<string, RunningHost>();

@@ -8,7 +8,6 @@ import { queryAll } from "../../infrastructure/database/sqlite/connection";
 import { contentToText } from "../../runtime/content";
 import { messageContentToText } from "../../runtime/modelContent";
 import { countTokens } from "../../runtime/tokenizer";
-
 interface MessageRow {
   created_at: number;
   message_json: string;

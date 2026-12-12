@@ -2,7 +2,6 @@ import { type loadMcpTools, ToolException } from "@langchain/mcp-adapters";
 
 import { localize } from "../../../i18n/server";
 import type { McpOperations } from "../client/protocol";
-
 type LangChainClient = Parameters<typeof loadMcpTools>[1];
 export function langChainClient(client: McpOperations): LangChainClient {
   const adapter: Pick<LangChainClient, keyof McpOperations> = {

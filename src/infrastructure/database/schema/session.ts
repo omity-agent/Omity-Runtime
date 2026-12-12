@@ -3,7 +3,6 @@ import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
 
 import type { Control } from "../../../types";
 import type { SessionDefinition } from "../session/sessionDefinition";
-
 const controls = [
   "running",
   "step",

@@ -6,7 +6,6 @@ import mitt from "mitt";
 
 import type { BrowserWarning, SessionFailure, SessionInfo } from "./contracts";
 import { eventStream, type OutboundEvent } from "./stream";
-
 export class StateChannel {
   private readonly bus = mitt<{ broadcast: OutboundEvent }>();
   private readonly epoch = randomUUID();

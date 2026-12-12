@@ -8,7 +8,6 @@ import { messageInputId, storePreparedMessage } from "./history";
 import { decodeMessage } from "./hydration";
 import { messageTokenCount, serializeMessage } from "./serialization";
 import { messageMutations, pruneUnreferencedMessages } from "./writing";
-
 export function prepareMessageSync(db: Database, sessionId: string, messages: BaseMessage[]) {
   const items = messages.map((message) => {
       message.id ??= randomUUID();
@@ -19,7 +18,6 @@ export function prepareMessageSync(db: Database, sessionId: string, messages: Ba
     changed = changedAt !== items.length || changedAt !== existing.length;
   return {
     changed,
-    position: changedAt,
     commit: () => {
       if (!changed) {
         return;
@@ -37,6 +35,7 @@ export function prepareMessageSync(db: Database, sessionId: string, messages: Ba
       }
       pruneUnreferencedMessages(db, sessionId);
     },
+    position: changedAt,
     previous: existing.slice(changedAt).map((row) => decodeMessage(row.messageJson, row.sourceId)),
     updated: items.slice(changedAt).map((item) => item.message),
   };

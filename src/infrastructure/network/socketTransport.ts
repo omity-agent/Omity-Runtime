@@ -3,7 +3,6 @@ import { type Dispatcher, WebSocket } from "undici/index.js";
 import { localize } from "../../i18n/server";
 import { explicitHeaderDispatcher, type OutboundFetch } from "./explicitHeaders";
 import { registerHandshakeChannels, SocketHandshake } from "./handshakeChannels";
-
 interface OutboundSocket {
   handshake: SocketHandshake;
   socket: WebSocket;

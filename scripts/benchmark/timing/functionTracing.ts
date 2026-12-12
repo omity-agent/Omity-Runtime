@@ -1,7 +1,6 @@
 import { spyOn } from "bun:test";
 
 import type { SpanRecorder } from "./spanRecorder";
-
 const [
   outgoingMessages,
   incomingMessages,
@@ -23,7 +22,6 @@ const [
   import("../../../src/runtime/largeOutput"),
   import("../../../src/runtime/tokenizer"),
 ]);
-
 export class FunctionTracing {
   private readonly restorations: { mockRestore: () => void }[] = [];
   constructor(private readonly trace: SpanRecorder) {

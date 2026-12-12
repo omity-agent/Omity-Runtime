@@ -21,7 +21,6 @@ import { decodeMessage } from "../../../infrastructure/database/records/transcri
 import { inputs, messages } from "../../../infrastructure/database/schema";
 import { sessionDatabase } from "../../../infrastructure/database/sqlite/connection";
 import { contentToText } from "../../../runtime/content";
-
 const messageJson = sql<string>`${messages.message}`;
 export function forkConversation(
   db: Database,

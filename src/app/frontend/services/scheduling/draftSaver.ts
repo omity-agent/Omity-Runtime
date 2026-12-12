@@ -1,7 +1,6 @@
 import { Debouncer } from "@tanstack/pacer";
 
 import { type ComposerDraftTarget, writeComposerDraft } from "../composerDrafts";
-
 interface DraftSnapshot {
   content: string;
   revision: number;

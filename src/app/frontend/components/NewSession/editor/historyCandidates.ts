@@ -6,7 +6,6 @@ import {
   type InputDirection,
   stepCandidate,
 } from "../../Chat/MarkdownEditor/candidateBrowsing";
-
 export interface PreparationInput {
   content: string;
   handleChange: (content: string) => void;

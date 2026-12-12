@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 
 import { browserFixture, readScrollPositions, settleLayout } from "./browserSession";
 import { collapseLatestTool, expandOffscreenTool, expandTallTool } from "./disclosureScenarios";
-
 const session = browserFixture();
 test.each(["tools", "timeline"])(
   "virtual %s keep following through streaming remeasurement without user input",

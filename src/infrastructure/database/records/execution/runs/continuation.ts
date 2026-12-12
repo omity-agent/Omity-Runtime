@@ -4,7 +4,6 @@ import { and, eq, gt, sql } from "drizzle-orm";
 
 import { inputs, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
-
 export function carryPendingInputs(db: Database, runId: number, sessionId: string) {
   const orm = sessionDatabase(db),
     pending = and(eq(inputs.runId, runId), eq(inputs.delivery, "pending"), gt(inputs.ordinal, 0));

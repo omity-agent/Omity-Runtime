@@ -15,7 +15,6 @@ import {
 } from "../../../infrastructure/database/sqlite/connection";
 import { initialHistory, type InitialMessagePair } from "../../initialState";
 import { forkConversation } from "./branch";
-
 export function createSessionStorage(
   database: AgentDatabase,
   sessionId: string,

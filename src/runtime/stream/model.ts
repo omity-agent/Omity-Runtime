@@ -2,7 +2,8 @@ import type { BaseMessage } from "@langchain/core/messages";
 import { toUIMessageChunk } from "ai";
 
 import { pendingToolBatch } from "../../agent/graph/toolBatch";
-import { hasModelContent, type ModelStreamEvent } from "../../agent/model/request";
+import type { ModelStreamEvent } from "../../agent/model/request";
+import { hasModelContent } from "../../agent/model/request/race";
 import { findToolStreamIdentity } from "../../infrastructure/database/records/transcript/toolStreamIdentity";
 import { appendReasoningDelta, flushReasoning } from "../content";
 import type { HostContext } from "../context";
@@ -10,7 +11,6 @@ import type { StreamLogState } from "../stream";
 import { recordInvocation, toolStartedEvent } from "./invocations";
 import { sequentialPart } from "./parts";
 import type { TextStreamWriter } from "./textWriter";
-
 type StreamContext = Pick<HostContext, "db" | "observer" | "sessionId" | "settings">;
 export async function recordModelStreamPart(
   ctx: StreamContext,

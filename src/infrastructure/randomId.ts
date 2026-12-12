@@ -1,5 +1,4 @@
 import { customAlphabet } from "nanoid";
-
 const generateShortId = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 8);
 export function createShortId() {
   return generateShortId();

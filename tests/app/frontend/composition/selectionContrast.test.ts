@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 
 import { browserFixture, settleLayout } from "../scrolling/browserSession";
 import { openPreparation } from "./preparationBrowser";
-
 const browser = browserFixture();
 test("message selections remain visible through the active line background", async () => {
   const { errors, page: openedPage } = await openPreparation(browser);

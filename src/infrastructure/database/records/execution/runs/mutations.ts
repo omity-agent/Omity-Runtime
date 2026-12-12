@@ -10,7 +10,6 @@ import { activeRuns, inputs, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
 import { requireSessionRecord } from "../../session/metadata";
 import { carryPendingInputs } from "./continuation";
-
 export function createRunRecord(db: Database, sessionId: string, status: RunStatus = "pending") {
   return sessionDatabase(db)
     .insert(runs)

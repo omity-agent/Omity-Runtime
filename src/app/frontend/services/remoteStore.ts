@@ -2,7 +2,6 @@ import { QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { uiBehavior } from "../presentation/preferences";
 import { reportError } from "./errors";
-
 export function createQueryClient() {
   return new QueryClient({
     defaultOptions: {

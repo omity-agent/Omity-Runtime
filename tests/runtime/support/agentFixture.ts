@@ -12,7 +12,6 @@ import { HostNotifications } from "../../../src/runtime/execution/notifications"
 import type { HookRule } from "../../../src/types";
 import { testSettings } from "../../support/configuration";
 import { makeDb, workspace } from "../../support/database";
-
 export function agentFixture({
   db: existingDatabase,
   freeformToolParameters = new Map<string, string>(),

@@ -16,7 +16,6 @@ import {
   required,
   workspace,
 } from "../support/database";
-
 afterEach(cleanupDatabaseDirs);
 test("stream links survive reconstruction and yield to sparse canonical message links", async () => {
   const connections = makeDatabases(2);

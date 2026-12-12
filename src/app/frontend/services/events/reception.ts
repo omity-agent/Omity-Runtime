@@ -9,7 +9,6 @@ import {
   readWarningEvent,
 } from "./data";
 import { subscribeEvents } from "./subscription";
-
 export function subscribeStateEvents(
   source: Parameters<typeof subscribeEvents>[0],
   handlers: {

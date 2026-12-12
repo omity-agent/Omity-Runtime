@@ -9,7 +9,6 @@ import type {
 } from "../contracts/projection";
 import { displayToolCallKey } from "../tool/correlation";
 import { linkedCall, linkedOutput, matchesFor, optionalLinks } from "./fileLinks";
-
 type ToolLifecycle = Map<
   string,
   { phase: "running" } | { output: DisplayToolOutput; phase: "completed" }

@@ -10,7 +10,6 @@ import {
 } from "react";
 
 import { localize } from "../../i18n";
-
 type RegisterDetail = (element: HTMLDivElement) => () => void;
 const DisclosureContext = createContext<
   { registerDetail: RegisterDetail; states: RefObject<Map<string, boolean>> } | undefined

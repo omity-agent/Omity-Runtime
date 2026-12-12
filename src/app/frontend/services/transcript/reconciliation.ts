@@ -9,7 +9,6 @@ import {
   type TimelineMessage,
 } from "../../../timeline";
 import type { TranscriptSnapshot } from "../../../timeline/contracts/records";
-
 export interface TranscriptData extends TranscriptSnapshot {
   snapshotCursor: number;
   view: TimelineMessage[];

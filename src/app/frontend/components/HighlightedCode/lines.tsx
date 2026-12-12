@@ -6,7 +6,6 @@ import type { FilePathMatch } from "../../../../fileLinks/types";
 import { HighlightedText } from "../FileLink/HighlightedText";
 import type { HighlightedCodeResult } from "./background/dispatch";
 import { retainedLineMarkup } from "./retention";
-
 interface CodeLine {
   end: number;
   matches: FilePathMatch[];

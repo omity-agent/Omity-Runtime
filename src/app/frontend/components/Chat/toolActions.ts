@@ -2,7 +2,6 @@ import { useCallback } from "react";
 
 import type { SessionInfo } from "../../../sessionState";
 import { answerTool, cancelTool } from "../../services/client";
-
 export type AskUserQuestion = NonNullable<SessionInfo["askUser"]>;
 export type AskUserAnswer =
   { answer: string; kind: "open_ended" } | { kind: "choice"; note: string; options: string[] };

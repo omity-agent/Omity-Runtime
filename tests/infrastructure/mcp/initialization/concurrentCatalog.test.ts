@@ -5,7 +5,6 @@ import { snapshotMcpTools } from "../../../../src/infrastructure/mcp/tools/defin
 import { isProcessRunning } from "../../../../src/infrastructure/processLiveness";
 import { containingText, partialObject } from "../../../support/asymmetric";
 import { coordinateStartup } from "./startupCoordinator";
-
 test("session MCP pipelines overlap while preserving tool order and reusing the session pool", async () => {
   const fixture = coordinateStartup({
       first: { defer_loading: true, excludedTools: ["hidden"] },

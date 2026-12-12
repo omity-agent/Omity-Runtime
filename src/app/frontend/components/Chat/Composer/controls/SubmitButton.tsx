@@ -2,7 +2,6 @@ import { Send } from "lucide-react";
 import { css } from "styled-system/css";
 
 import { IconButton } from "../../../ui";
-
 export function SubmitButton({ disabled, label }: { disabled: boolean; label: string }) {
   return (
     <IconButton

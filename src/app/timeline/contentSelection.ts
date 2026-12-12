@@ -1,5 +1,4 @@
 import type { TimelinePart } from "./contracts/projection";
-
 export function lastContentGroup(parts: readonly TimelinePart[]) {
   const content: string[] = [];
   for (const part of parts.toReversed()) {

@@ -2,7 +2,6 @@ import { Cookie, CookieJar } from "tough-cookie";
 
 import { localize } from "../../i18n/server";
 import { codexProtocol } from "./protocol";
-
 function isChatGptCookieUrl(value: string) {
   const url = new URL(value);
   return (

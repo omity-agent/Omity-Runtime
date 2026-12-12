@@ -7,7 +7,6 @@ import { conversationEntry, sessions } from "./itemRecipe";
 import { OverflowCaption } from "./OverflowCaption";
 import { RelativeTime } from "./RelativeTime";
 import { Status } from "./Status";
-
 interface Props {
   activeId?: string;
   unreadIds: ReadonlySet<string>;

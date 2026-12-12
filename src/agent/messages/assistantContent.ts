@@ -3,7 +3,6 @@ import { assistantModelMessageSchema, type ModelMessage } from "ai";
 import { isJSONValue } from "es-toolkit";
 
 import { localize } from "../../i18n/server";
-
 export type ModelAssistantContent = Extract<ModelMessage, { role: "assistant" }>["content"];
 export type ModelAssistantPart = Exclude<ModelAssistantContent, string>[number];
 export type StoredAssistantPart = Extract<

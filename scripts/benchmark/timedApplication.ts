@@ -9,10 +9,10 @@ import {
   settingsProfileNames,
 } from "../../src/infrastructure/configuration/settings/context";
 import { AgentDatabase } from "../../src/infrastructure/database/agentDatabase";
+import { snapshotModel } from "../../src/infrastructure/database/session/sessionDefinition";
 import type { TypicalHistory } from "./historyFixture";
 import { RoundtripCapture } from "./timing/roundtripCapture";
 import type { LatencyProfile } from "./typicalProfile";
-
 export async function measureApplication(
   settingsContext: SettingsContext,
   profile: LatencyProfile,
@@ -31,12 +31,7 @@ export async function measureApplication(
       settingsProfileNames(settingsContext),
       {
         prefix: {
-          model: {
-            adapter: model.adapter,
-            baseURL: model.baseURL,
-            model: model.model,
-            reasoning_effort: model.reasoning_effort,
-          },
+          model: snapshotModel(model),
           systemPrompt: history.systemPrompt,
           tools: { tools: history.tools },
         },

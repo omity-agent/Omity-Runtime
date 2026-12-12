@@ -16,7 +16,6 @@ import {
   responsesSearchEvents,
   wireModel,
 } from "./wireFixtures";
-
 afterEach(cleanupDatabaseDirs);
 test.each(["responses", "messages"] as const)(
   "%s streams hosted discovery and replays it after persistence without local search execution",

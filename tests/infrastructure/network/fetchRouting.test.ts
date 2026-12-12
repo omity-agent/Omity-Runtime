@@ -3,7 +3,6 @@ import { rejects } from "node:assert/strict";
 
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
 import { startRecordingProxy } from "./localProxyFixture";
-
 test("HTTP requests use the selected proxy including authentication and streamed bodies", async () => {
   const target = Bun.serve({
       async fetch(request) {

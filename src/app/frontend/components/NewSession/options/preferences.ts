@@ -8,7 +8,6 @@ import type { SessionPreparation } from "../../../../composition/preparation";
 import { type CapabilityOption, sessionOptionsSchema } from "../../../../contracts/results";
 import { api, request } from "../../../services/httpTransport";
 import type { useNewSessionDraft } from "../../../services/preparation/editorState";
-
 export type { CapabilityOption } from "../../../../contracts/results";
 async function readSessionOptions(profile?: string, signal?: AbortSignal) {
   return request(
@@ -50,7 +49,12 @@ export function useSessionPreferences({
       false,
     ),
     skills = resolveSelectedOptions(query.data?.skills ?? [], promptSelection?.enabledSkills, true),
-    model = draft.models?.[profile ?? ""] ?? query.data?.model ?? "",
+    modelInput = (key: "models" | "reasoningEfforts" | "verbosities", configured?: string) => ({
+      onChange: (value: string) =>
+        update((current) => ({ [key]: { ...current[key], [profile ?? ""]: value } })),
+      value: draft[key]?.[profile ?? ""] ?? configured ?? "",
+    }),
+    model = modelInput("models", query.data?.model),
     ready = !loading && query.isSuccess && !query.isFetching,
     changeCapability = (
       kind: keyof Pick<SessionPreparation, "builtInOverrides" | "hookOverrides" | "mcpOverrides">,
@@ -66,16 +70,13 @@ export function useSessionPreferences({
     handleHookChange = (id: string, enable: boolean) =>
       changeCapability("hookOverrides", id, enable),
     handleServerChange = (id: string, enable: boolean) =>
-      changeCapability("mcpOverrides", id, enable),
-    handleModelChange = (value: string) =>
-      update((current) => ({ models: { ...current.models, [profile ?? ""]: value } }));
+      changeCapability("mcpOverrides", id, enable);
   return {
     builtInOverrides: Object.fromEntries(builtInTools.map(({ id, enable }) => [id, enable])),
     builtInTools,
     error: query.error,
     handleBuiltInChange,
     handleHookChange,
-    handleModelChange,
     handlePromptChange: (id: string, enable: boolean) =>
       changeSelection("disabledPrompts", id, !enable),
     handleServerChange,
@@ -86,14 +87,16 @@ export function useSessionPreferences({
     mcpOverrides: Object.fromEntries(mcpServers.map(({ id, enable }) => [id, enable])),
     mcpServers,
     model,
-    prompts,
     promptSelection: {
       disabledPrompts: prompts.filter(({ enable }) => !enable).map(({ id }) => id),
       enabledSkills: skills.filter(({ enable }) => enable).map(({ id }) => id),
     },
+    prompts,
     ready,
+    reasoningEffort: modelInput("reasoningEfforts", query.data?.reasoningEffort),
     reload: () => query.refetch(),
     skills,
-    valid: ready && model.trim().length > 0,
+    valid: ready && model.value.trim().length > 0,
+    verbosity: modelInput("verbosities", query.data?.verbosity),
   };
 }

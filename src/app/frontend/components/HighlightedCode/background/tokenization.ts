@@ -5,7 +5,6 @@ import { type BundledLanguage, bundledLanguages, createHighlighter, type Highlig
 import { getTokenStyleObject, stringifyTokenStyle, type ThemedToken } from "shiki/core";
 
 import { syntaxTheme, syntaxThemeName } from "./palette";
-
 export interface HighlightInput {
   code: string;
   language?: string;

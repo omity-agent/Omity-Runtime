@@ -7,7 +7,6 @@ import { loadMcp } from "../../../../src/infrastructure/mcp/tools/catalog";
 import { createTestDirectory } from "../../../support/artifacts";
 import { fixtureDiagnosticLimits } from "../../../support/builtins";
 import { testProfiles, writeFixtureYaml } from "../../../support/configuration";
-
 export const failingStartupPath = join(import.meta.dir, "failingStartup.ts");
 export function configureFailure(profileDirectory: string, mcpServers: Record<string, unknown>) {
   writeFixtureYaml(profileDirectory, "toolbox", {

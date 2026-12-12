@@ -7,7 +7,6 @@ import {
   saveComposerDraft,
   savePreparationDraft,
 } from "./client";
-
 export type ComposerDraftTarget =
   | { beforeMessageId: number; kind: "fork"; sourceSessionId: string }
   | { kind: "new" }

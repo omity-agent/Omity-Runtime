@@ -10,7 +10,6 @@ import { removeDatabaseDirectory } from "../../../src/infrastructure/database/sq
 import { createTestDirectory } from "../../support/artifacts";
 import { testSettings } from "../../support/configuration";
 import { scopedEnvironment } from "../../support/scopedEnvironment";
-
 export async function createPredictionFixture(outputCount = 2) {
   await using cleanup = new AsyncDisposableStack();
   const home = createTestDirectory("forecast-home");

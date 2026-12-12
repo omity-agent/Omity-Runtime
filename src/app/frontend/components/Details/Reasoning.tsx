@@ -8,7 +8,6 @@ import type { FilePathMatch } from "../../../../fileLinks/types";
 import type { ReasoningTranslation, TimelinePart } from "../../../timeline";
 import { MarkdownInline, MarkdownView } from "../Markdown";
 import { Frame } from "./Frame";
-
 const content = css({
     layerStyle: "reasoningText",
     minWidth: "0",

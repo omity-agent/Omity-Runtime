@@ -12,7 +12,6 @@ import {
   registrationTickets,
 } from "../../infrastructure/database/schema";
 import { sessionDatabase } from "../../infrastructure/database/sqlite/connection";
-
 export class AccessStore {
   private readonly orm;
   constructor(db: Database) {

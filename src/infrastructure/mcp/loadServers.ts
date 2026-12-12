@@ -13,7 +13,6 @@ import type { McpConnection, McpFailure } from "./failures/wireFormat";
 import { overrideMcpToolDescriptions } from "./tools/descriptions";
 import { configureFreeformMcpTools } from "./tools/freeform";
 import { langChainClient } from "./tools/langchain";
-
 interface ServerCatalog {
   freeformToolParameters: ReadonlyMap<string, string>;
   tools: StructuredToolInterface[];

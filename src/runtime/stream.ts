@@ -1,6 +1,5 @@
 import type { HostContext } from "./context";
 import { createStreamPartState } from "./stream/parts";
-
 export interface StreamLogState {
   modelResponding: boolean;
   parts: ReturnType<typeof createStreamPartState>;

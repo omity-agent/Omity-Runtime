@@ -26,10 +26,6 @@ declare module "#settings/runtime/scheduling.yaml" {
   const scheduling: { modelRetryPollMs: number };
   export default scheduling;
 }
-declare module "#settings/transport/outbound.yaml" {
-  const outbound: { bodyTimeout: number; headersTimeout: number };
-  export default outbound;
-}
 declare module "#settings/transport/terminal.yaml" {
   const probes: {
     name: string;

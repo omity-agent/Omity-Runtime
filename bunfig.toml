@@ -1,11 +1,15 @@
+[run]
+bun = true
+silent = true
+
 [test]
 onlyFailures = true
 preload = ["./tests/setup.ts"]
 
-[install]
-saveTextLockfile = false
 [lockfile]
 save = true
+[install]
+saveTextLockfile = false
 
 [fmt]
 printWidth = 100
@@ -15,6 +19,7 @@ sortTailwindcss = true
 sortPackageJson = true
 
 [lint]
+format = "agent"
 typeAware = true
 typeCheck = true
 plugins = [

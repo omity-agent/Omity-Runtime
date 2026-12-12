@@ -6,7 +6,6 @@ import { runTransaction } from "../../sqlite/connection";
 import { clearComposerDraftRecord } from "../session/composerDrafts";
 import { requireSessionRecord, touchSessionRecord } from "../session/metadata";
 import { enqueueInputRecord } from "./queue/admission";
-
 export class InputSubmissionStore {
   constructor(private readonly db: Database) {}
   appendUser(sessionId: string, content: string) {

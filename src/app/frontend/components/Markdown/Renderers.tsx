@@ -17,7 +17,6 @@ import { Code } from "../ui";
 import { Diagram } from "./Diagram";
 import { markupComponents } from "./Markup";
 import { tableScroll } from "./proseLayout";
-
 interface MarkdownRenderContext {
   fileLinks: FilePathMatch[];
   source: string;
@@ -32,7 +31,6 @@ const MarkdownLinkContext = createContext(false),
     textDecoration: "underline",
     textUnderlineOffset: "0.15em",
   });
-
 function codeText(value: ReactNode): string {
   if (typeof value === "string") {
     return value;
@@ -42,7 +40,6 @@ function codeText(value: ReactNode): string {
   }
   return Array.isArray(value) ? value.map(codeText).join("") : "";
 }
-
 function MarkdownAnchor({ children, href, node, ...props }: ComponentProps<"a"> & ExtraProps) {
   const { fileLinks } = useMarkdownRenderContext(),
     linkedPath = pathFromFileLinkHref(href),
@@ -65,7 +62,6 @@ function MarkdownAnchor({ children, href, node, ...props }: ComponentProps<"a"> 
     </MarkdownLinkContext>
   );
 }
-
 function MarkdownCode({ children, className, node }: ComponentProps<"code"> & ExtraProps) {
   const { fileLinks, source } = useMarkdownRenderContext(),
     insideLink = useContext(MarkdownLinkContext),
@@ -88,7 +84,6 @@ function MarkdownCode({ children, className, node }: ComponentProps<"code"> & Ex
     codeNode
   );
 }
-
 function MarkdownPre({ children, node }: ComponentProps<"pre"> & ExtraProps) {
   const [code] = node?.children ?? [];
   if (code?.type !== "element" || code.tagName !== "code") {
@@ -121,7 +116,6 @@ function useMarkdownRenderContext() {
   }
   return context;
 }
-
 export const blockComponents = {
   ...markupComponents,
   a: MarkdownAnchor,

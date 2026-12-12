@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { AgentDatabase } from "../../src/infrastructure/database/agentDatabase";
 import { removeDatabaseDirectory } from "../../src/infrastructure/database/sqlite/connection";
 import { createTestDirectory } from "./artifacts";
-
 const dirs: string[] = [];
 export const workspace = process.cwd();
 export function makeDb() {

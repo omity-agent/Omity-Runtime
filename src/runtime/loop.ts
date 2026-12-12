@@ -1,7 +1,6 @@
 import { localize } from "../i18n/server";
 import { processInput } from "./consumeInputs";
 import { type HostContext, waitForWake } from "./context";
-
 export async function hostLoop(ctx: HostContext) {
   while (!ctx.controller.signal.aborted) {
     const checkpoint = ctx.notifications.checkpoint(),

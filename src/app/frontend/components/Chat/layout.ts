@@ -1,5 +1,4 @@
 import { css } from "styled-system/css";
-
 export const chatPage = css({
   display: "grid",
   gridTemplateRows: "minmax(0, 1fr) auto",

@@ -6,7 +6,6 @@ import { css } from "styled-system/css";
 import { uiBehavior } from "../../../../presentation/preferences";
 import { reportPromiseErrors } from "../../../../services/errors";
 import { IconButton } from "../../../ui";
-
 const armed = css({
     _enabled: {
       _hover: { background: "status.error", color: "bg.canvas" },

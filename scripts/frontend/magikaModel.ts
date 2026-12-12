@@ -5,7 +5,6 @@ import { Magika } from "magika";
 import { z } from "zod";
 
 import { localize } from "../../src/i18n/server";
-
 const modelManifestSchema = z.object({
     weightsManifest: z.array(
       z.object({

@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import { executableBuild, frontendOutput } from "../../../scripts/distribution";
 import { createTestDirectory } from "../../support/artifacts";
-
 test("AOT executables read embedded settings, schemas and HTML outside the workspace", async () => {
   const directory = createTestDirectory("native-distribution"),
     executable = join(directory, "resource-probe.exe"),

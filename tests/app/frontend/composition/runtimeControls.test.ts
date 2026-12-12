@@ -4,7 +4,6 @@ import { expect as browserExpect } from "playwright/test";
 
 import { browserFixture, settleLayout } from "../scrolling/browserSession";
 import { emitState, emptyTranscript, fixtureSessions, openPreparation } from "./preparationBrowser";
-
 const browser = browserFixture();
 test("session controls follow live status and Ctrl-click upgrades a pending pause", async () => {
   const fixture = await openPreparation(browser);
@@ -32,7 +31,6 @@ test("session controls follow live status and Ctrl-click upgrades a pending paus
   await browserExpect(pause).toBeEnabled();
   await pause.click();
   await browserExpect.poll(() => commands).toEqual([{ control: "pause" }]);
-
   await emitState(page, "session", { ...working, status: "pausing" });
   await browserExpect(session.getByLabel("正在暂停", { exact: true })).toBeVisible();
   await cancelPause.click({ modifiers: ["Control"] });
@@ -43,7 +41,6 @@ test("session controls follow live status and Ctrl-click upgrades a pending paus
   await browserExpect(step).toBeEnabled();
   await browserExpect(cancelPause).toHaveCount(0);
   await browserExpect(remove).toBeEnabled();
-
   await emitState(page, "session", { ...working, status: "stepping" });
   await browserExpect(session.getByLabel("单步执行中", { exact: true })).toBeVisible();
   await browserExpect(controls.getByRole("button", { name: "单步执行中" })).toBeDisabled();

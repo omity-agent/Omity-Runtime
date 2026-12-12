@@ -1,6 +1,5 @@
 import { localize } from "../../frontend/i18n";
 import type { DisplayEvent, DisplayToolCall } from "../contracts/projection";
-
 interface StreamIdentityPart {
   formal?: true;
   id?: string;

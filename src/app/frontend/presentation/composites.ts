@@ -1,5 +1,4 @@
 import { defineAnimationStyles, defineGlobalStyles, defineLayerStyles } from "@pandacss/dev";
-
 export const animationStyles = defineAnimationStyles({
   activity: {
     value: { _motionReduce: { animation: "none" }, animation: "progressPulse" },
@@ -8,7 +7,6 @@ export const animationStyles = defineAnimationStyles({
     value: { _motionReduce: { animation: "none" }, animation: "spin" },
   },
 });
-
 export const layerStyles = defineLayerStyles({
   focusRing: {
     value: {

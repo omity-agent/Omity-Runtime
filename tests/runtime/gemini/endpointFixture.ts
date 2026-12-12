@@ -6,7 +6,6 @@ import { buildConfiguredAiModel } from "../../../src/agent/model/provider";
 import { parseModelSettings } from "../../../src/infrastructure/configuration/settings/schema";
 import type { ModelToolDefinition } from "../../../src/infrastructure/mcp/tools/definitions";
 import { testSettings } from "../../support/configuration";
-
 export const geminiApis = ["interactions", "generate-content"] as const;
 export type GeminiApi = (typeof geminiApis)[number];
 export const echoDefinition: ModelToolDefinition = {
@@ -55,8 +54,8 @@ export function geminiWire(api: GeminiApi, responses: Response[] = []) {
     baseURL: new URL("/v1beta", server.url).href,
     maxConcurrentRequests: 1,
     model: "gemini-3-flash-preview",
-    raceIntervalMs: 60_000,
     reasoning_effort: "high",
+    streamIdleTimeoutMs: 60_000,
   });
   try {
     const model = buildConfiguredAiModel(settings.model);

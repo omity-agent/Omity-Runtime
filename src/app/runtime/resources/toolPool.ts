@@ -15,7 +15,6 @@ import {
 import type { McpToolSnapshot } from "../../../infrastructure/mcp/tools/definitions";
 import type { AskUserRuntime } from "../../../infrastructure/toolbox/runtime";
 import type { LogLevel } from "../../../types";
-
 export function createAppMcp(
   root: string,
   level: LogLevel,

@@ -3,7 +3,6 @@ import { machine, platform, release } from "node:os";
 import terminalProbes from "#settings/transport/terminal.yaml";
 
 import { codexProtocol } from "./protocol";
-
 function terminalIdentity(environment: NodeJS.ProcessEnv = process.env) {
   const program = environment["TERM_PROGRAM"],
     version = environment["TERM_PROGRAM_VERSION"];

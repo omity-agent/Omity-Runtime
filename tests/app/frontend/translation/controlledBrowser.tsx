@@ -9,7 +9,6 @@ import { ChatPage } from "../../../../src/app/frontend/components/Chat/ChatPage"
 import { i18nReady } from "../../../../src/app/frontend/i18n";
 import type { TimelineMessage } from "../../../../src/app/timeline";
 import { translationFixture } from "../../../support/browserOptions";
-
 interface PendingTranslation {
   resolve: (translated: string) => void;
   source: string;

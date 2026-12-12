@@ -9,7 +9,6 @@ import { containingItems } from "../../support/asymmetric";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../../support/database";
 import { echoDefinition, geminiApis, geminiWire } from "./endpointFixture";
 import { replyStream, toolStream } from "./exchangeSamples";
-
 afterEach(cleanupDatabaseDirs);
 test.each([...geminiApis])(
   "%s streams reasoning and tools, persists signatures, and continues with multimodal results",

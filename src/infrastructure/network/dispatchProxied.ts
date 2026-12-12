@@ -1,10 +1,8 @@
 import { Agent, type Dispatcher, ProxyAgent } from "undici/index.js";
 
-import outboundAgentOptions from "#settings/transport/outbound.yaml";
-
 import { localize } from "../../i18n/server";
 import { connectionContext } from "./connectionEvidence";
-
+const outboundAgentOptions = { bodyTimeout: 0, headersTimeout: 0 };
 export type ResolveOutboundProxy = (
   url: string,
 ) => string | undefined | Promise<string | undefined>;

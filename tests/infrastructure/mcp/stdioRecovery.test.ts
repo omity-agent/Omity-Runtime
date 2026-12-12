@@ -9,7 +9,6 @@ import { Logger } from "../../../src/infrastructure/logging/logger";
 import { RestartingStdioClient } from "../../../src/infrastructure/mcp/client/restarting";
 import { containingText } from "../../support/asymmetric";
 import { fixtureDiagnosticLimits } from "../../support/builtins";
-
 const policy = {
   diagnostics: fixtureDiagnosticLimits,
   stdio: { restart: { delayMs: 0, maxAttempts: 1 } },

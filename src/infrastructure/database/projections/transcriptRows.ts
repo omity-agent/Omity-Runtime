@@ -6,7 +6,6 @@ import { localize } from "../../../i18n/server";
 import { events, messages } from "../schema";
 import { streamEventSchema } from "../schema/streamEvent";
 import { sessionDatabase } from "../sqlite/connection";
-
 const statements = new WeakMap<Database, ReturnType<typeof prepareTranscriptRows>>();
 export function transcriptMessageRows(db: Database, sessionId: string, firstPosition = 0) {
   return queries(db).messages.all({ firstPosition, sessionId });

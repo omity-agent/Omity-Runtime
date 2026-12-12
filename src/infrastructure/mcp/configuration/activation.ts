@@ -1,5 +1,4 @@
 import { isPlainObject as isRecord } from "es-toolkit";
-
 export function enableConfiguredMcpServers(value: unknown): unknown {
   if (!isRecord(value) || !isRecord(value["mcpServers"])) {
     return value;

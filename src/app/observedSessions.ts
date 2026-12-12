@@ -8,7 +8,6 @@ import type { AppEvents } from "./events";
 import type { AppRegistry, RegisteredSession } from "./registry";
 import type { SessionInfo } from "./sessionState";
 import { UserMessageHistory } from "./userMessages";
-
 export class ObservedSessions {
   readonly transcript: TranscriptFeed;
   readonly userMessages: UserMessageHistory;

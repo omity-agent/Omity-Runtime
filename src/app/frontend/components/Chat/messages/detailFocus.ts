@@ -1,5 +1,4 @@
 import type { TimelineMessage, TimelinePart } from "../../../../timeline";
-
 interface DetailFocus {
   messageKey: string;
   partIndex: number;

@@ -7,7 +7,6 @@ import type { PlaceholderOptions } from "./placeholders";
 import type { SettingsContext } from "./settings/context";
 import { emptyAs } from "./settings/fieldSchemas";
 import { readLayeredSettingsYaml } from "./settings/files";
-
 const hookSchema = z.strictObject({
     description: emptyAs(z.string().optional(), undefined).optional(),
     enable: z.boolean().optional(),

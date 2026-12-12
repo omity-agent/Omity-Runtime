@@ -1,6 +1,5 @@
 import { captureError, errorDetailsSchema } from "../../../failures/details";
 import type { McpConnection } from "./wireFormat";
-
 const sensitiveMcpKey =
   /(?:api[-_]?key|auth|token|secret|password|passwd|credential|private[-_]?key|cookie)/iu;
 export function createSecretFilter(connection?: McpConnection) {

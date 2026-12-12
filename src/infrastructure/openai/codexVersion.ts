@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import { localize } from "../../i18n/server";
 import { codexProtocol } from "./protocol";
-
 const versionSchema = z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u),
   packageMetadataSchema = z.object({ version: versionSchema });
 type CodexVersionFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;

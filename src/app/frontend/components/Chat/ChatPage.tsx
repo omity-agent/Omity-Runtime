@@ -16,7 +16,6 @@ import { Transcript } from "../Transcript";
 import { Composer } from "./Composer";
 import { chatPage, emptyChat } from "./layout";
 import type { AskUserAnswer, AskUserQuestion } from "./toolActions";
-
 export function ChatPage({
   activeId,
   actionPending = false,

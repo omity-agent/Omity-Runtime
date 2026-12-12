@@ -5,7 +5,6 @@ import type { HostContext } from "./context";
 import { runGraphUntilBoundary } from "./execution/nodeBoundary";
 import { pauseForMcpUnavailable, pauseForStop, waitIfPaused } from "./execution/pause";
 import { type ActiveRun, CanceledRunError, pauseFailedRun, setRunStatus } from "./run";
-
 export async function processInput(ctx: HostContext, item: QueuedInput) {
   const end = ctx.logger.child(localize("runtime:queue.label", { inputId: item.id.toString() })),
     resumed = ctx.db.consumedInputs(ctx.sessionId, item.runId),

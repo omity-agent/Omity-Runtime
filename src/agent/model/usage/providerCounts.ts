@@ -3,7 +3,6 @@ import { get } from "es-toolkit/compat";
 
 import type { ModelApi } from "../../../types";
 import { reportedUsageSchema, tokenCountSchema } from "./reportedTokens";
-
 const reportedFields: Record<ModelApi, readonly [string, string, string]> = {
   completions: ["prompt_tokens", "prompt_tokens_details.cached_tokens", "completion_tokens"],
   "generate-content": ["promptTokenCount", "cachedContentTokenCount", "candidatesTokenCount"],

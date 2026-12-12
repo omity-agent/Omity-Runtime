@@ -4,7 +4,6 @@ import { emptyCheckpoint } from "@langchain/langgraph-checkpoint";
 
 import { BunSqliteSaver } from "../../src/checkpointer/saver";
 import { cleanupDatabaseDirs, makeDb, required, runOf, workspace } from "../support/database";
-
 afterEach(cleanupDatabaseDirs);
 const metadata = { parents: {}, source: "loop" as const, step: 1 };
 test("database rejects cross-session input ownership and simultaneous active runs", () => {

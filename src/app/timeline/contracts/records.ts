@@ -4,7 +4,6 @@ import { errorDetailsSchema } from "../../../failures/details";
 import { fileLinkSetSchema, filePathMatchSchema } from "../../../fileLinks/types";
 import { toolOutputSnapshotSchema } from "../../../infrastructure/database/schema/streamEvent";
 import { controlSchema, runStatusSchema, streamEventSchema } from "../../../types";
-
 const integer = z.number().int(),
   toolCallSchema = z.object({
     fileLinks: z.array(filePathMatchSchema).optional(),

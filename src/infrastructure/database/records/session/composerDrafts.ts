@@ -5,7 +5,6 @@ import { eq, gt, gte, sql } from "drizzle-orm";
 import { localize } from "../../../../i18n/server";
 import { composerDrafts, preparationDrafts } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
-
 export function readComposerDraftRecord(db: Database, sessionId: string) {
   const row = sessionDatabase(db)
     .select({ content: composerDrafts.content, revision: composerDrafts.revision })

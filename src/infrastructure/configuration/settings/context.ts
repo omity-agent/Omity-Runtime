@@ -8,7 +8,6 @@ import { applicationAssetPath } from "../../applicationAssets";
 import { readSettingsYamlValue } from "../placeholders";
 import { userSettingsDirectory } from "./files";
 import { settingsProfileNameSchema } from "./profileNames";
-
 export const settingsProfileNamesSchema = z
   .array(settingsProfileNameSchema)
   .refine((names) => new Set(names).size === names.length, {

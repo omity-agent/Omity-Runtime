@@ -10,7 +10,6 @@ import type { mcpServerSchema } from "../../../../src/infrastructure/mcp/configu
 import { AskUserRuntime } from "../../../../src/infrastructure/toolbox/runtime";
 import { createTestDirectory } from "../../../support/artifacts";
 import { testProfiles, writeFixtureYaml } from "../../../support/configuration";
-
 interface StartupCheckpoint {
   reached: PromiseWithResolvers<void>;
   response: PromiseWithResolvers<{ failure?: string }>;

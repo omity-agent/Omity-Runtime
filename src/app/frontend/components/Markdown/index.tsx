@@ -17,7 +17,6 @@ import { fileLinkRemark } from "../FileLink/markdown";
 import { region, rendered } from "./proseLayout";
 import { blockComponents, inlineComponents, MarkdownContext, noFileLinks } from "./Renderers";
 import { MarkdownSource, MarkdownSourceContext } from "./Source";
-
 const markdownPlugins = [
     remarkGfm,
     remarkCjkFriendly,
@@ -25,7 +24,6 @@ const markdownPlugins = [
     remarkMath,
   ],
   markdownRehypePlugins = [rehypeKatex];
-
 export function MarkdownView({
   content,
   fileLinks = noFileLinks,
@@ -65,7 +63,6 @@ export function MarkdownView({
     </MarkdownContext.Provider>
   );
 }
-
 export function MarkdownInline({ content }: { content: string }) {
   const normalized = useMemo(() => {
       const source = normalizeLineBreaks(content);
@@ -87,7 +84,6 @@ export function MarkdownInline({ content }: { content: string }) {
     </MarkdownContext.Provider>
   );
 }
-
 const inlineElements = new Set(["code", "del", "em", "strong"]),
   inlineRehypePlugins = [inlineMarkdown, ...markdownRehypePlugins];
 function inlineMarkdown() {

@@ -14,7 +14,6 @@ import application from "../../locales/zh-CN/web/application.json" with { type: 
 import attachments from "../../locales/zh-CN/web/attachments.json" with { type: "json" };
 import drafts from "../../locales/zh-CN/web/drafts.json" with { type: "json" };
 import http from "../../locales/zh-CN/web/http.json" with { type: "json" };
-
 export const serverCatalog = {
   access,
   agent,

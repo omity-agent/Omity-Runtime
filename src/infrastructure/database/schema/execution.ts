@@ -14,7 +14,6 @@ import type { ErrorDetails } from "../../../failures/details";
 import { parseError, stringifyError } from "../../../failures/persistence";
 import type { RunStatus } from "../../../types";
 import { sessions } from "./session";
-
 const errorDetails = customType<{ data: ErrorDetails; driverData: string }>({
   dataType: () => "text",
   fromDriver: parseError,

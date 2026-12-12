@@ -4,7 +4,6 @@ import { detect } from "chardet";
 import { decode, encodingExists } from "iconv-lite";
 
 import { localize } from "../../../i18n/server";
-
 export class ProcessOutputCapture {
   private bytes = Buffer.alloc(0);
   private discardedBytes = 0;

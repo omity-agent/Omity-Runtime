@@ -5,7 +5,6 @@ import { css } from "styled-system/css";
 
 import type { AccessStatus } from "../../services/access";
 import { Button, Code, LinkButton } from "../ui";
-
 const page = css({
     alignItems: "center",
     background: "bg.canvas",

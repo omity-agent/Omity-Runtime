@@ -8,7 +8,6 @@ import { measuredCallId, responseFrames } from "../responseFrames";
 import { MethodTracing } from "./methodTracing";
 import { type PhaseTiming, summarizePhases } from "./phaseBreakdown";
 import { type Boundaries, SpanRecorder } from "./spanRecorder";
-
 export interface RoundtripSample extends Boundaries {
   phases: PhaseTiming[];
   requestBytes: number;

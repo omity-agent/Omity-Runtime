@@ -7,7 +7,6 @@ import { sessionOverviewRows } from "../infrastructure/database/projections/sess
 import { deriveSessionTitle } from "../infrastructure/database/records/transcript/messages/deriveTitle";
 import { streamEventCursor } from "../infrastructure/database/records/transcript/streamEvents";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
-
 type SessionOverview = ReturnType<typeof sessionOverviewRows>[number];
 export type RegisteredSession = SessionOverview & {
   title: string;

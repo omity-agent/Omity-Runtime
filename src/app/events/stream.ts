@@ -3,7 +3,6 @@ import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 
 import { localize } from "../../i18n/server";
-
 export interface OutboundEvent {
   data: unknown;
   event: string;

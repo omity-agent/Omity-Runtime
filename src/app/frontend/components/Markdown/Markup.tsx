@@ -1,7 +1,6 @@
 import { type ComponentProps, createElement } from "react";
 import type { Components, ExtraProps } from "react-markdown";
 import { css, cx, sva } from "styled-system/css";
-
 const classes = sva({
     base: {
       cell: {
@@ -63,7 +62,6 @@ const classes = sva({
     overscrollBehaviorX: "contain",
   }),
   checkboxSpace = css({ display: "inline-flex", paddingInlineEnd: "2", verticalAlign: "middle" });
-
 function element<Tag extends keyof Components>(tag: Tag, className: string) {
   return function MarkupElement({
     node: _node,
@@ -73,7 +71,6 @@ function element<Tag extends keyof Components>(tag: Tag, className: string) {
     return createElement(tag, { ...props, className: cx(className, provided) });
   };
 }
-
 export const markupComponents = {
   blockquote: element("blockquote", classes.quote),
   h1: element("h1", cx(classes.heading, css({ "--heading-size": "{fontSizes.xl}" }))),

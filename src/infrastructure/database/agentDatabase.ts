@@ -45,7 +45,6 @@ import {
   reclaimDatabasePages,
   runTransaction,
 } from "./sqlite/connection";
-
 interface DatabaseObserver {
   history?: (sessionId: string, position: number, userMessagesChanged: boolean) => void;
   stream?: (sessionId: string, event: StreamEvent) => void;

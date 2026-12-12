@@ -8,7 +8,6 @@ import { Button } from "../../ui";
 import { setupControl, setupSurface, wrappingRow } from "../setupLayout";
 import type { useSessionPreferences } from "./preferences";
 import { SettingsCard } from "./SettingsCard";
-
 const panelsLayout = css(wrappingRow, { gap: { base: "2", md: "4" } }),
   notice = css(setupSurface, {
     alignItems: "center",
@@ -22,7 +21,6 @@ const panelsLayout = css(wrappingRow, { gap: { base: "2", md: "4" } }),
     padding: "4",
   }),
   retry = css(setupControl, { _hover: { background: "bg.emphasized" } });
-
 export function CapabilityPanels({
   disabled,
   selection,

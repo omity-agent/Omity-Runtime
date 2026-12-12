@@ -37,7 +37,6 @@ import { createToolInvoker } from "../toolExecution";
 import type { ToolExecutions } from "../toolExecutions";
 import { createResultRouter } from "./resultRouting";
 import { invokeToolBatch, pendingToolBatch } from "./toolBatch";
-
 const AgentState = Annotation.Root({
   ...MessagesAnnotation.spec,
   hookPendingUserIds: Annotation<string[]>({

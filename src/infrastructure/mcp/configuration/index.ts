@@ -15,7 +15,6 @@ import {
   toolboxOptionsSchema,
   type ToolboxOverrides,
 } from "./selection";
-
 export function readProfileMcpConfiguration(
   context: SettingsContext,
   overrides: ToolboxOverrides = {},

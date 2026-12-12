@@ -13,7 +13,6 @@ import { emptySessionDefinition } from "../../../src/infrastructure/database/ses
 import { writeTestConfiguration } from "../../support/configuration";
 import { scopedEnvironment } from "../../support/scopedEnvironment";
 import { createPredictionFixture } from "./modelFixture";
-
 test.each(["inherited", "model", "connection"] as const)(
   "prediction requests use the session snapshot and profile credentials with %s overrides",
   async (mode) => {

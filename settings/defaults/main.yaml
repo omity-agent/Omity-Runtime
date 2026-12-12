@@ -58,7 +58,8 @@ prediction:
     apiKeyEnv:
     baseURL:
     maxConcurrentRequests:
-    raceIntervalMs:
+    streamIdleTimeoutMs:
     retryDelayMs:
     reasoning_effort:
+    verbosity:
     temperature:

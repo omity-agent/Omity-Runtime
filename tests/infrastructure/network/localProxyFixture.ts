@@ -5,7 +5,6 @@ import type { Duplex } from "node:stream";
 import { promisify } from "node:util";
 
 import { Agent, request as requestDirect, upgrade as upgradeDirect } from "undici/index.js";
-
 export async function startRecordingProxy(targetPort: number) {
   const requests: { authority: string; authorization?: string }[] = [],
     methods: string[] = [],

@@ -18,7 +18,6 @@ import {
 } from "./alertScenario";
 import { sampleSessionId, serveSamples } from "./fixtures";
 import { applyScreenshotFont } from "./typography";
-
 const screenSchema = z.strictObject({
     height: z.int().positive(),
     touch: z.boolean(),
@@ -75,7 +74,6 @@ const scenes: Scene[] = [
   { browserChannel, chineseFont, screens } = settingsSchema.parse(
     parse(await Bun.file(join(root, "settings", "screenshots.yaml")).text()),
   );
-
 await using resources = new AsyncDisposableStack();
 const server = await createServer({
   ...viteConfig,
@@ -97,7 +95,6 @@ await using chromiumBrowser = await chromium.launch({
   channel: browserChannel,
   ignoreDefaultArgs: ["--hide-scrollbars"],
 });
-
 for (const [screenName, screen] of Object.entries(screens)) {
   for (const scene of scenes) {
     await capture(chromiumBrowser, scene, screenName, screen);
@@ -109,7 +106,6 @@ console.log(
     directory,
   }),
 );
-
 async function capture(
   browser: Browser,
   scene: Scene,

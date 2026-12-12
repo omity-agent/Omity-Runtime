@@ -1,5 +1,4 @@
 import { z } from "zod";
-
 const offsetSchema = z.number().int().nonnegative(),
   positionSchema = z.object({
     end: offsetSchema,

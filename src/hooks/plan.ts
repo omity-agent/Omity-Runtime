@@ -11,7 +11,6 @@ import {
 import { localize } from "../i18n/server";
 import type { HookWhen } from "../types";
 import { type HookToolOutput, readToolOutput } from "./storage/outputs";
-
 export interface AgentHookPlan {
   hookIndex: number;
   kind: "agent";

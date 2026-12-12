@@ -1,7 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-
 const [endpoint, name] = process.argv.slice(2);
 if (!endpoint || !name) {
   throw new Error("MCP 测试子进程缺少协调地址或服务器名称");

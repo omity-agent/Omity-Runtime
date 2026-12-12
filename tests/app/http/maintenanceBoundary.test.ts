@@ -10,7 +10,6 @@ import { AgentDatabase } from "../../../src/infrastructure/database/agentDatabas
 import { createTestDirectory } from "../../support/artifacts";
 import { writeTestConfiguration } from "../../support/configuration";
 import { runOf } from "../../support/database";
-
 const roots: string[] = [],
   originalHome = process.env["OMITY_HOME"];
 afterEach(() => {

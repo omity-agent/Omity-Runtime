@@ -6,7 +6,6 @@ import { SubmitButton } from "../Chat/Composer/controls/SubmitButton";
 import { IconButton } from "../ui";
 import type { PreparationInput } from "./editor/historyCandidates";
 import { MessageEditor } from "./editor/MessageEditor";
-
 interface PairInputs {
   assistant: PreparationInput;
   id: string;

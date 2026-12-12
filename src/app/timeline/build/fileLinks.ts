@@ -1,6 +1,5 @@
 import type { FileLinkSet, FileLinkSurface, FilePathMatch } from "../../../fileLinks/types";
 import type { DisplayToolCall, DisplayToolOutput } from "../contracts/projection";
-
 export function linkedCall(call: DisplayToolCall, fileLinks: FileLinkSet[]) {
   return {
     ...call,

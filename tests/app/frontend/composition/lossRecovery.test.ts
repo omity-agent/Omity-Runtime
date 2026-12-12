@@ -4,17 +4,20 @@ import { expect as browserExpect } from "playwright/test";
 import { z } from "zod";
 
 import { sessionSubmissionSchema } from "../../../../src/app/attachments/submission";
+import { i18nReady, localize } from "../../../../src/app/frontend/i18n";
 import { browserFixture } from "../scrolling/browserSession";
-import { openPreparation, projectPaths } from "./preparationBrowser";
-
+import { fixtureSessions, openPreparation, projectPaths } from "./preparationBrowser";
 const browser = browserFixture();
 test("new session restores all edits and pasted file bytes after navigation and reload", async () => {
+  await i18nReady;
   const fixture = await openPreparation(browser),
     { errors } = fixture;
   await using page = fixture.page;
   const workspace = page.getByRole("textbox", { name: "工作目录" }),
     profile = page.getByRole("combobox", { exact: true, name: "Profile" }),
     model = page.getByRole("textbox", { exact: true, name: "模型" }),
+    effort = page.getByRole("textbox", { name: localize("preparation:reasoningEffort") }),
+    verbosity = page.getByRole("textbox", { name: localize("preparation:verbosity") }),
     hook = page.getByRole("switch", { exact: true, name: "shared-hook" }),
     optional = page.getByRole("switch", { exact: true, name: "optional-hook" }),
     server = page.getByRole("switch", { exact: true, name: "shared-server" }),
@@ -26,6 +29,10 @@ test("new session restores all edits and pasted file bytes after navigation and 
     customWorkspace = `${projectPaths[1]}/unsent`;
   await workspace.fill(customWorkspace);
   await model.fill("custom-default");
+  await browserExpect(effort).toHaveValue("high");
+  await browserExpect(verbosity).toHaveValue("medium");
+  await effort.clear();
+  await verbosity.fill("short");
   await browserExpect(prompt).toBeChecked();
   await browserExpect(skill).not.toBeChecked();
   await prompt.locator("..").click();
@@ -33,7 +40,11 @@ test("new session restores all edits and pasted file bytes after navigation and 
   await optional.locator("..").click();
   await profile.selectOption("alternate");
   await browserExpect(model).toHaveValue("alternate-model");
+  await browserExpect(effort).toHaveValue("medium");
+  await browserExpect(verbosity).toHaveValue("low");
   await model.fill("custom-alternate");
+  await effort.fill("extended");
+  await verbosity.clear();
   await hook.locator("..").click();
   await server.locator("..").click();
   await builtIn.locator("..").click();
@@ -60,6 +71,8 @@ test("new session restores all edits and pasted file bytes after navigation and 
   await browserExpect(workspace).toHaveValue(customWorkspace);
   await browserExpect(profile).toHaveValue("alternate");
   await browserExpect(model).toHaveValue("custom-alternate");
+  await browserExpect(effort).toHaveValue("extended");
+  await browserExpect(verbosity).toHaveValue("");
   await browserExpect(hook).toBeChecked();
   await browserExpect(server).toBeChecked();
   await browserExpect(builtIn).not.toBeChecked();
@@ -74,6 +87,8 @@ test("new session restores all edits and pasted file bytes after navigation and 
   await browserExpect(users.last()).toHaveText("latest question");
   await profile.selectOption("");
   await browserExpect(model).toHaveValue("custom-default");
+  await browserExpect(effort).toHaveValue("");
+  await browserExpect(verbosity).toHaveValue("short");
   await profile.selectOption("alternate");
   const submissions: FormData[] = [];
   await page.route("**/api/sessions", async (route) => {
@@ -102,6 +117,8 @@ test("new session restores all edits and pasted file bytes after navigation and 
     model: "custom-alternate",
     profile: "alternate",
     promptSelection: { disabledPrompts: ["policy.md"], enabledSkills: ["review-draft"] },
+    reasoningEffort: "extended",
+    verbosity: "",
     workspace: customWorkspace,
   });
   expect(submission.history[0]?.assistant).toBe("prepared answer");
@@ -111,6 +128,16 @@ test("new session restores all edits and pasted file bytes after navigation and 
   expect(await file.text()).toBe("retained file bytes");
   await page.reload({ waitUntil: "networkidle" });
   await browserExpect(users.first()).toHaveText(question);
+  await page.route("**/api/sessions", (route) =>
+    route.fulfill({ json: { session: fixtureSessions[1] } }),
+  );
+  await page.getByRole("button", { name: "创建并发送" }).click();
+  await browserExpect(page).toHaveURL(/#\/sessions\/history$/u);
+  await page.getByRole("link", { exact: true, name: "新建会话" }).click();
+  await browserExpect(prompt).not.toBeChecked();
+  await browserExpect(skill).not.toBeChecked();
+  await browserExpect(effort).toHaveValue("extended");
+  await browserExpect(verbosity).toHaveValue("");
   expect(errors).toEqual([]);
 }, 30_000);
 test("refresh recovers edits before their pending server save finishes", async () => {

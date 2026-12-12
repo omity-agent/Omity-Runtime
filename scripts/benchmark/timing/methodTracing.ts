@@ -14,7 +14,6 @@ import { FileLinkIndexer } from "../../../src/infrastructure/database/indexing/s
 import { RestartingStdioClient } from "../../../src/infrastructure/mcp/client/restarting";
 import { FunctionTracing } from "./functionTracing";
 import type { SpanRecorder } from "./spanRecorder";
-
 export class MethodTracing {
   private readonly restorations: (() => void)[] = [];
   private readonly statements = new WeakMap<object, object>();

@@ -10,7 +10,6 @@ import {
   type McpLoadDetails,
   mcpLoadDetailsSchema,
 } from "./wireFormat";
-
 interface FailureContext extends Omit<McpFailure, "connection" | "error" | "transportErrors"> {
   connection?: McpConnection;
   cwd?: string;

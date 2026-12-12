@@ -5,7 +5,6 @@ import { grid, stack } from "styled-system/patterns";
 import { MarkdownEditor } from "../../MarkdownEditor";
 import type { AskUserQuestion } from "../../toolActions";
 import { ChoiceOptions } from "./Options";
-
 const choiceLayout = grid({ columns: { base: 1, md: 2 }, gap: "2", minWidth: "0" }),
   choicePane = stack({ background: "bg.canvas", borderRadius: "md", gap: "2", padding: "3" }),
   promptLabel = css({ color: "fg.default", textStyle: "formPrompt", whiteSpace: "pre-wrap" }),

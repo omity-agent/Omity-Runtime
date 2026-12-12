@@ -1,6 +1,5 @@
 import { transcriptWindow } from "../../../presentation/preferences";
 import { observeScrollIntent } from "./scrollIntent";
-
 type ScrollViewport = Pick<HTMLElement, "clientHeight" | "scrollHeight" | "scrollTop">;
 export class BottomFollower {
   private direction = 0;

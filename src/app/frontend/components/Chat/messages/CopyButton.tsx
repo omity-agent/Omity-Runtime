@@ -6,7 +6,6 @@ import { css, cx } from "styled-system/css";
 import { uiBehavior } from "../../../presentation/preferences";
 import { reportPromiseErrors } from "../../../services/errors";
 import { IconButton } from "../../ui";
-
 const button = css({
   borderWidth: "0",
   flexShrink: 0,

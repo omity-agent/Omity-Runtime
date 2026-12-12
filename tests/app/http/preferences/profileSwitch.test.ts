@@ -8,7 +8,6 @@ import { submissionForm } from "../../../../src/app/attachments/submission";
 import { settingsProfileNames } from "../../../../src/infrastructure/configuration/settings/context";
 import { readDefinitionRecord } from "../../../../src/infrastructure/database/records/session/metadata";
 import { liveApplication } from "../liveApplication";
-
 test("idle sessions can move a profile to the top without changing frozen tool schemas", async () => {
   await using app = liveApplication();
   const profileDirectory = join(app.context.userDirectory, "profiles", "alternate");

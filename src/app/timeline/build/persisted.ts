@@ -8,7 +8,6 @@ import type {
 import { groupAssistantMessages } from "../grouping";
 import { toolCallLifecycle } from "../streamEvents";
 import { persistedTimelineMessage } from "./message";
-
 const projections = new WeakMap<DisplayMessage[], ReturnType<typeof prepare>>();
 export function projectPersistedHistory(
   messages: DisplayMessage[],

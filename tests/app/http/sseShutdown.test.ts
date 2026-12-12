@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 
 import { liveApplication } from "./liveApplication";
-
 test("HTTP shutdown closes pending reads from an active event stream", async () => {
   let disconnected: Promise<PromiseSettledResult<{ done?: boolean }>[]>;
   {

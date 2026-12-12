@@ -9,7 +9,6 @@ import { transcriptKey } from "../transcript/query";
 import { browserTranslationSupported, preferredTranslationLanguage } from "./browser";
 import { ReasoningTranslationCoordinator } from "./coordinator";
 import { reasoningCandidates, rememberTranslation, withReasoningTranslations } from "./overlay";
-
 interface TranslationSettings {
   enabled: boolean;
   highConfidenceThreshold: number;

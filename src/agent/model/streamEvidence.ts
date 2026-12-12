@@ -1,5 +1,4 @@
 import { isPlainObject } from "es-toolkit";
-
 export class StreamEvidence {
   private readonly startedAt = new Date().toISOString();
   private readonly started = performance.now();

@@ -4,7 +4,6 @@ import { installNetworking } from "../../../src/infrastructure/network/installNe
 import { fixtureDiagnosticLimits } from "../../support/builtins";
 import { testSettings } from "../../support/configuration";
 import { createOAuthFile, createTestJwt } from "../openai/authSessionFixture";
-
 const closeNetworking = installNetworking();
 try {
   using auth = await createOAuthFile({

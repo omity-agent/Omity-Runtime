@@ -11,7 +11,6 @@ import { runTransaction } from "../../infrastructure/database/sqlite/connection"
 import type { AppRegistry } from "../registry";
 import { parsePreparation } from "./draftInput";
 import { emptyPreparation } from "./preparation";
-
 export class DraftStorage {
   constructor(private readonly registry: AppRegistry) {}
   session(sessionId: string) {

@@ -5,7 +5,6 @@ import type {
   parseMainSettings,
   parseModelSettings,
 } from "./schema";
-
 export type AppSettings = ReturnType<typeof parseAppSettings>;
 export type AgentSettings = ReturnType<typeof parseAgentSettings>;
 type ParsedModel = ReturnType<typeof parseModelSettings>;
@@ -16,7 +15,7 @@ export type ModelSettings =
 type FrozenModel<T> = T extends ModelSettings
   ? Omit<
       T,
-      "apiKeyEnv" | "maxConcurrentRequests" | "raceIntervalMs" | "retryDelayMs" | "temperature"
+      "apiKeyEnv" | "maxConcurrentRequests" | "streamIdleTimeoutMs" | "retryDelayMs" | "temperature"
     >
   : never;
 export type ModelPrefixSettings = FrozenModel<ModelSettings>;

@@ -1,7 +1,6 @@
 import { isPlainObject as isRecord } from "es-toolkit";
 
 import { localize } from "../../../i18n/server";
-
 export function structuredToolOutput(value: unknown) {
   if (!Array.isArray(value)) {
     return undefined;

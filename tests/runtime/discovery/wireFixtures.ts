@@ -9,14 +9,12 @@ import { streamAiModel } from "../../../src/agent/model/request";
 import type { ModelToolDefinition } from "../../../src/infrastructure/mcp/tools/definitions";
 import type { ModelAdapter, Settings } from "../../../src/types";
 import { testSettings } from "../../support/configuration";
-
 const models = {
   completions: "gpt-4.1",
   messages: "claude-sonnet-5.5",
   responses: "gpt-6.1-sol",
 };
 type DiscoveryApi = keyof typeof models;
-
 export const deferredDefinition: ModelToolDefinition = {
   deferLoading: true,
   description: "Find a file",

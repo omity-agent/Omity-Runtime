@@ -5,7 +5,6 @@ import transcript from "#settings/runtime/transcript.yaml";
 
 import type { TextStreamEventDraft } from "../../infrastructure/database/schema/streamEvent";
 import type { HostContext } from "../context";
-
 const { stream } = z
   .object({
     stream: z.object({

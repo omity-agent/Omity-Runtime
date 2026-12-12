@@ -4,7 +4,6 @@ import { rejects } from "node:assert/strict";
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
 
 import { completion, createPredictionFixture } from "./modelFixture";
-
 test("a new reply replaces an in-flight prediction and all readers receive the new result", async () => {
   await using value = await createPredictionFixture();
   const { database, service, sessionId } = value,

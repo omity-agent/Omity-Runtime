@@ -7,7 +7,6 @@ import { conversationLane } from "../../Chat/layout";
 import { CopyButton } from "../../Chat/messages/CopyButton";
 import type { segmentTranscript } from "../segments";
 import { type MessageSpan, messageSpans, visibleCopies } from "./messageSpans";
-
 interface MountedCopy {
   element: HTMLDivElement;
   span: MessageSpan;

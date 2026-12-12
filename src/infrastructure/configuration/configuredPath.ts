@@ -2,7 +2,6 @@ import { homedir } from "node:os";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
 import untildify from "untildify";
-
 export function resolveConfiguredPath(root: string, path: string) {
   const expanded = untildify(path);
   return isAbsolute(expanded) ? resolve(expanded) : resolve(root, expanded);

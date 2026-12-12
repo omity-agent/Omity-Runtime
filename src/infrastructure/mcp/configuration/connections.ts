@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import { localize } from "../../../i18n/server";
 import { emptyAs } from "../../configuration/settings/fieldSchemas";
-
 export const mcpServerSchema = z.looseObject({
   defer_loading: z.boolean().optional(),
   enabled: z.boolean().optional(),

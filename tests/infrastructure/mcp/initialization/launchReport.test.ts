@@ -10,7 +10,6 @@ import {
 } from "../../../support/asymmetric";
 import { fixtureDiagnosticLimits } from "../../../support/builtins";
 import { failedCatalog, failingStartupPath } from "./isolatedCatalog";
-
 test("a real stdio startup exit preserves structured process, stderr, and sanitized launch diagnostics", async () => {
   const secret = "diagnostic-private-token",
     { failure, root } = await failedCatalog({

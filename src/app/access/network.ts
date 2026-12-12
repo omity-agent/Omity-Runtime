@@ -1,7 +1,6 @@
 import ipaddr from "ipaddr.js";
 
 import { localize } from "../../i18n/server";
-
 type Address = ReturnType<typeof ipaddr.process>;
 type Cidr = ReturnType<typeof ipaddr.parseCIDR>;
 export interface ClientIdentity {

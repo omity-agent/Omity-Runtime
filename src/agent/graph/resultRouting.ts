@@ -5,7 +5,6 @@ import { hookNode } from "../../hooks/graph/commands";
 import type { createHookNode } from "../../hooks/graph/node";
 import type { HookPlan, HookState } from "../../hooks/plan";
 import { localize } from "../../i18n/server";
-
 interface ResultUpdate {
   hookPlan: HookPlan | null;
   messages: BaseMessage[];

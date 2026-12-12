@@ -9,7 +9,6 @@ import { requireSessionRecord } from "../../session/metadata";
 import { decodeMessage } from "./hydration";
 import { messageInsert, type MessageStorageMode } from "./serialization";
 import { messageMutations } from "./writing";
-
 export function insertUserMessage(
   db: Database,
   sessionId: string,

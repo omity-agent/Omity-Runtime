@@ -11,7 +11,6 @@ import { CapabilityPanels } from "./options/CapabilityPanels";
 import { useSessionPreferences } from "./options/preferences";
 import { primaryFields, scroll, scrollContent, setup } from "./setupLayout";
 import { RecentWorkspaces, WorkspacePicker } from "./WorkspacePicker";
-
 export function NewSessionPage({
   pageClassName,
   preparation,
@@ -100,8 +99,10 @@ export function NewSessionPage({
         hookOverrides: selection.hookOverrides,
         mcpOverrides: selection.mcpOverrides,
         message: input,
-        model: selection.model,
+        model: selection.model.value,
         promptSelection: selection.promptSelection,
+        reasoningEffort: selection.reasoningEffort.value,
+        verbosity: selection.verbosity.value,
       },
       workspace,
     }),
@@ -123,11 +124,9 @@ export function NewSessionPage({
               <ModelFields
                 availableProfiles={availableProfiles}
                 disabled={disabled}
-                model={selection.model}
-                modelDisabled={!selection.ready}
-                onModelChange={selection.handleModelChange}
                 onProfileChange={changeProfile}
                 profile={preparation.draft.profile}
+                selection={selection}
               />
               <RecentWorkspaces
                 disabled={disabled}

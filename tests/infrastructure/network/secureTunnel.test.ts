@@ -7,7 +7,6 @@ import { promisify } from "node:util";
 import { createResponsesWebsocketFetch } from "../../../src/agent/model/responsesWebsocket";
 import { captureError } from "../../../src/failures/details";
 import { createNetworkRuntime } from "../../../src/infrastructure/network/installNetworking";
-
 test("wss:// retains the HTTP proxy's default CONNECT route", async () => {
   const requests: { method: string | undefined; target: string | undefined }[] = [],
     sockets = new Set<Socket>(),

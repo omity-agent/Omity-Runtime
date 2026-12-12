@@ -7,7 +7,6 @@ import { App } from "./App";
 import { browserI18n, i18nReady, localize } from "./i18n";
 import { reportError } from "./services/errors";
 import { createQueryClient } from "./services/remoteStore";
-
 await i18nReady;
 syncDocumentLanguage();
 browserI18n.on("languageChanged", syncDocumentLanguage);
@@ -31,7 +30,6 @@ createRoot(root, {
     <App />
   </QueryClientProvider>,
 );
-
 function syncDocumentLanguage() {
   const language = browserI18n.resolvedLanguage ?? browserI18n.language;
   document.documentElement.lang = language;

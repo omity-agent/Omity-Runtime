@@ -7,7 +7,6 @@ import { ConversationList } from "./entries/ConversationList";
 import { collections, heading, list, section, title, total } from "./panelStyles";
 import { ProjectPicker } from "./ProjectPicker";
 import { groupSessions, recentSessions, workspaceLabel } from "./sessions";
-
 interface SidebarProps {
   sessions: SessionInfo[];
   activeId?: string;

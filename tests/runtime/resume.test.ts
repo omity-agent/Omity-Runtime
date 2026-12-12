@@ -10,7 +10,6 @@ import type { HostContext } from "../../src/runtime/context";
 import type { StreamEvent } from "../../src/types";
 import { cleanupDatabaseDirs, required, workspace } from "../support/database";
 import { agentFixture, textResponse, toolResponse } from "./support/agentFixture";
-
 afterEach(cleanupDatabaseDirs);
 test("a paused run steps through one model request or a complete tool batch", async () => {
   const calls: string[] = [],

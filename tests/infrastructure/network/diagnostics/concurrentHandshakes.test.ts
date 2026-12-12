@@ -7,7 +7,6 @@ import { Agent, fetch as requestDirect } from "undici/index.js";
 import { createProxyDispatcher } from "../../../../src/infrastructure/network/dispatchProxied";
 import { createSocketTransport } from "../../../../src/infrastructure/network/socketTransport";
 import { startRecordingProxy } from "../localProxyFixture";
-
 type Connection = ReturnType<ReturnType<typeof createSocketTransport>["connect"]>;
 async function finishedHandshake(connection: Connection) {
   await once(connection.socket, "close", { signal: AbortSignal.timeout(2000) });

@@ -4,7 +4,6 @@ import { join } from "node:path";
 
 import { localize } from "../../../i18n/server";
 import { applicationAssetPath } from "../../applicationAssets";
-
 export function initializeDatabase(db: Database, root = process.cwd()) {
   const execute = Reflect.get(db, "exec");
   if (typeof execute !== "function") {

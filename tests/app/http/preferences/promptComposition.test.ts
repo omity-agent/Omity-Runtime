@@ -10,10 +10,8 @@ import { containingItems, partialObject } from "../../../support/asymmetric";
 import { writeFixtureYaml } from "../../../support/configuration";
 import { scopedEnvironment } from "../../../support/scopedEnvironment";
 import { liveApplication } from "../liveApplication";
-
 const skillIndex = (prompt: string) =>
   prompt.slice(prompt.indexOf("Index:"), prompt.indexOf("Last configured"));
-
 test("sessions apply configured prompt switches and append only opted-in skill bodies", async () => {
   await using app = liveApplication();
   using resources = new DisposableStack();
@@ -60,13 +58,10 @@ test("sessions apply configured prompt switches and append only opted-in skill b
   expect(baseline.startsWith("Header: ~/example workspace\n\nOptional prompt.\n\nIndex:")).toBe(
     true,
   );
-  expect(skillIndex(baseline)).toBe(
-    `Index:\n${listed}\n└── review/SKILL.md # Use review-work\n\n`,
-  );
+  expect(skillIndex(baseline)).toBe(`Index:\n${listed}\n└── review/SKILL.md # Use review-work\n\n`);
   expect(baseline.endsWith("Last configured prompt.")).toBe(true);
   expect(baseline).not.toContain("<review-work_skill>");
   expect(baseline).not.toContain("<write-report_skill>");
-
   for (const promptSelection of [
     { disabledPrompts: ["unknown.md"], enabledSkills: [] },
     { disabledPrompts: [], enabledSkills: ["unknown-skill"] },
@@ -90,7 +85,6 @@ test("sessions apply configured prompt switches and append only opted-in skill b
   expect(app.requests.at(-1)).toMatchObject({
     messages: containingItems([partialObject({ content: expected, role: "system" })]),
   });
-
   const alternate = join(app.context.userDirectory, "profiles", "alternate");
   mkdirSync(alternate, { recursive: true });
   writeFixtureYaml(alternate, "agent", { prompts: ["optional.md", "index.md", "tail.md"] });

@@ -3,7 +3,6 @@ import { css } from "styled-system/css";
 
 import { localize } from "../../../i18n";
 import { uiBehavior } from "../../../presentation/preferences";
-
 const viewport = css({
     flexBasis: "0",
     flexGrow: 1,

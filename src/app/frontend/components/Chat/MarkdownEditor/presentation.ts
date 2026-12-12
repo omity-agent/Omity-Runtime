@@ -1,7 +1,6 @@
 import { EditorView } from "@codemirror/view";
 import { css } from "styled-system/css";
 import { token } from "styled-system/tokens";
-
 export const editorFrame = css({
   _disabled: { opacity: 0.65 },
   _focusWithin: { layerStyle: "focusRing", outlineOffset: "focusInset" },

@@ -7,7 +7,6 @@ import { createSessionRecord } from "./records/session/metadata";
 import { sessions } from "./schema";
 import type { SessionDefinition } from "./session/sessionDefinition";
 import { runTransaction, sessionDatabase } from "./sqlite/connection";
-
 export function resetSessionStorage(
   db: Database,
   sessionId: string,

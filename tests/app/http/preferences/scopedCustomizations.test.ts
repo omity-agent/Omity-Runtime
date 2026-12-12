@@ -8,7 +8,6 @@ import { AskUserRuntime } from "../../../../src/infrastructure/toolbox/runtime";
 import { containingItems, partialObject } from "../../../support/asymmetric";
 import { writeFixtureYaml } from "../../../support/configuration";
 import { liveApplication } from "../liveApplication";
-
 test.each([true, false])(
   "MCP-owned original-name customizations survive server selection and snapshot restoration (prefix: %s)",
   async (prefixToolNameWithServerName) => {
@@ -61,8 +60,8 @@ test.each([true, false])(
         }),
       ]),
     });
-    const { database } = app.controller;
-    const { prefix } = readDefinitionRecord(database.db, session.id);
+    const { database } = app.controller,
+      { prefix } = readDefinitionRecord(database.db, session.id);
     expect(prefix.tools.tools.find(({ name }) => name === "renamed_tool")).toMatchObject({
       description: "profile description",
       freeform: true,

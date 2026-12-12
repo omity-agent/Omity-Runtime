@@ -13,7 +13,6 @@ import {
 import { reportError } from "../../services/errors";
 import { AccessPage } from "./AccessPage";
 import { AccessNavigationContext } from "./CredentialAction";
-
 export function AccessGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient(),
     [status, setStatus] = useState<AccessStatus>(),

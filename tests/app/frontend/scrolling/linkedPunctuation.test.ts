@@ -3,7 +3,6 @@ import { afterAll, expect, test } from "bun:test";
 import { createCodeHighlighter } from "../../../../src/app/frontend/components/HighlightedCode/background/tokenization";
 import type { FilePathMatch } from "../../../../src/fileLinks/types";
 import { browserFixture, settleLayout } from "./browserSession";
-
 const session = browserFixture(),
   paths = [
     String.raw`crates\protocol\src\archive\measure.rs`,
@@ -61,7 +60,6 @@ test("linked code preserves punctuation through streaming and syntax retokenizat
   }
   expect(diagnostics).toEqual([]);
 }, 30_000);
-
 test("file path underlines follow each syntax fragment's text color", async () => {
   await using page = await session.open("append");
   const path = "src/feature.ts",

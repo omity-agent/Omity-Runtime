@@ -9,7 +9,6 @@ import { messageContentToText } from "../../../../runtime/modelContent";
 import { inputPredictions } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
 import { decodeMessage } from "../transcript/messages/hydration";
-
 interface ContextRow {
   message_json: string;
   transcript_revision: number;

@@ -1,5 +1,4 @@
 import { z } from "zod";
-
 const choiceQuestionSchema = z.object({
     multiple: z.boolean(),
     options: z.array(z.string()),

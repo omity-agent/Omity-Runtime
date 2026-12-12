@@ -9,7 +9,6 @@ import { recordToolStarted } from "../stream/model";
 import { isRetryableModelError } from "../transientErrors";
 import { pauseForStop, waitIfPaused } from "./pause";
 import { waitAfterCompletedStep } from "./step";
-
 type AgentOperation = "model" | "tools";
 export async function runGraphUntilBoundary(
   ctx: HostContext,
@@ -77,7 +76,7 @@ export async function runGraphUntilBoundary(
       announceOperation(ctx, item.id, operation, state.values.messages);
     }
     try {
-      const completed = await streamGraphSegment(ctx, item.id, input, config, streamState);
+      const completed = await streamGraphSegment(ctx, item.id, input, config, streamState, cursor);
       if (!completed) {
         discardActiveStream(ctx, streamState, item.id, cursor);
         steppedOperation = undefined;

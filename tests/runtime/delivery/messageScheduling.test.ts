@@ -8,7 +8,6 @@ import { z } from "zod";
 import { processInput } from "../../../src/runtime/consumeInputs";
 import { cleanupDatabaseDirs, required, workspace } from "../../support/database";
 import { agentFixture, textResponse } from "../support/agentFixture";
-
 afterEach(cleanupDatabaseDirs);
 test("queued messages enter the first model request and each runs its before hook once", async () => {
   let hooks = 0;

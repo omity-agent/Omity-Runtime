@@ -2,7 +2,6 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { createTestDirectory } from "../../support/artifacts";
-
 interface AuthFileOptions {
   accessToken?: string;
   accountId?: string | null;

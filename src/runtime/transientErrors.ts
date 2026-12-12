@@ -10,7 +10,6 @@ import {
   retryableNames,
 } from "../failures/classification";
 import { localize } from "../i18n/server";
-
 export class ModelEmptyResponseError extends Error {
   override readonly name = "ModelEmptyResponseError";
   constructor() {

@@ -11,7 +11,6 @@ import type { Settings } from "../../types";
 import { requestCandidates } from "./requestCandidates";
 import { loadPredictionSnapshot, type PredictionSample } from "./samples";
 import { PredictionExamples, type PredictionSettings } from "./selectExamples";
-
 interface PredictionTask {
   controller: AbortController;
   promise: Promise<void>;

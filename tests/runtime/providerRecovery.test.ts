@@ -12,7 +12,6 @@ import { cleanupDatabaseDirs, required, workspace } from "../support/database";
 import { agentFixture } from "./support/agentFixture";
 import { providerFailures, recoveringModel, websocketFailures } from "./support/failureResponses";
 import { generationFailures } from "./support/generationFailures";
-
 interface ModelFailureCase {
   errorName?: string;
   expectedError?: Partial<ErrorDetails>;

@@ -4,7 +4,6 @@ import { localize } from "../../../../../i18n/server";
 import { contentToText } from "../../../../../runtime/content";
 import { countTokens } from "../../../../../runtime/tokenizer";
 import { encodeMessage, type MessageStorageMode } from "./payload";
-
 export interface MessageInsert {
   messageJson: string;
   sourceId: string;

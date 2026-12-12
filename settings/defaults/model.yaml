@@ -6,7 +6,9 @@ apiKeyEnv:
 # 留空使用供应商默认地址
 baseURL:
 reasoning_effort:
+verbosity: low
 temperature:
 maxConcurrentRequests: 3
 retryDelayMs: 1000
-raceIntervalMs: 30000
+# 流式请求连续无有效内容达到此时长后发起竞速；并发已满时替换最早的请求。
+streamIdleTimeoutMs: 30000

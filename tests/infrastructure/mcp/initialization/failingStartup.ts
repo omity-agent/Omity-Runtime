@@ -1,5 +1,4 @@
 import { promisify } from "node:util";
-
 const [mode] = process.argv.slice(2),
   secret = process.env["MCP_TEST_SECRET"] ?? "";
 if (mode === "exit") {

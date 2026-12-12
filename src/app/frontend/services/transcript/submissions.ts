@@ -6,7 +6,6 @@ import { sendMessage } from "../client";
 import { optimisticTimelineMessage, type OptimisticUser } from "./optimistic";
 import { transcriptKey } from "./query";
 import { stageQueuedInput, type TranscriptData } from "./reconciliation";
-
 interface StagedUser extends OptimisticUser {
   accepted?: true;
 }

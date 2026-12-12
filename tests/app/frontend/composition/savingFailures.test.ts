@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
 import { DraftSaver } from "../../../../src/app/frontend/services/scheduling/draftSaver";
-
 test("draft flush exposes HTTP failures and subsequent saves remain serialized", async () => {
   const requests: string[] = [],
     errors: unknown[] = [];

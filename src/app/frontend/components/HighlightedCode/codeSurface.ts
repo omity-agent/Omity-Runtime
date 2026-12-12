@@ -1,5 +1,4 @@
 import { css, cva } from "styled-system/css";
-
 export const container = css({
   maxWidth: "full",
   minWidth: "0",

@@ -14,7 +14,6 @@ import {
 } from "../plan";
 import type { HookRuntime } from "../runtime";
 import { command, finishAgent, hookCommand, modelNode, originalToolsCommand } from "./commands";
-
 type ConsumeHook = (hookId: string, limit: number) => Promise<boolean>;
 type InvokeTool = (call: ToolCall, mode: HookRule["mode"]) => Promise<ToolMessage>;
 interface HookNodeOptions {

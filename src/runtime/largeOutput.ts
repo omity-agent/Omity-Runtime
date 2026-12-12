@@ -10,7 +10,6 @@ import { resolveSessionPaths } from "../infrastructure/configuration/sessionPath
 import { claimShortIdAsync } from "../infrastructure/randomId";
 import { inspectToolTextContent } from "./outputText";
 import { countTokens } from "./tokenizer";
-
 interface LargeToolOutputOptions {
   maxTokens: number;
   sessionId: string;

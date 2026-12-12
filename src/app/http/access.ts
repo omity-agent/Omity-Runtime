@@ -11,7 +11,6 @@ import {
 } from "../contracts/authentication";
 import { HttpError } from "./errors";
 import type { requestValidation } from "./request";
-
 export interface AccessEnvironment {
   Bindings: { remoteAddress: string | undefined };
   Variables: { client: ClientIdentity };

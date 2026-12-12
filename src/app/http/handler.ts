@@ -22,7 +22,6 @@ import { type AccessEnvironment, mountAccess } from "./access";
 import { errorResponse, HttpError } from "./errors";
 import { messageForm, sessionForm } from "./multipart";
 import { decodeSessionId, limitRequestBody, requestValidation, validate } from "./request";
-
 export function createApi(
   controller: AppController,
   settings: Pick<Settings, "attachments" | "server">,
@@ -111,9 +110,7 @@ export function createApi(
     .put(
       "/api/sessions/:sessionId/reasoning-translation",
       ...jsonBody(reasoningTranslationBody),
-      (c) => {
-        return c.json(controller.views.saveTranslation(sessionId(c), c.req.valid("json")));
-      },
+      (c) => c.json(controller.views.saveTranslation(sessionId(c), c.req.valid("json"))),
     )
     .post("/api/sessions/:sessionId/messages", messageForm, async (c) =>
       c.json(await controller.sendMessage(sessionId(c), c.req.valid("form"))),

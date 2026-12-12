@@ -7,7 +7,6 @@ import { type AppHostEvents, AppHosts } from "./hosts";
 import type { RegisteredSession } from "./registry";
 import { createAppMcp } from "./runtime/resources/toolPool";
 import { projectSession, type SessionInfo } from "./sessionState";
-
 function controllerHostEvents(
   events: AppEvents,
   sessionInfo: (sessionId: string) => SessionInfo,

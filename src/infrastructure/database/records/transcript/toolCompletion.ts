@@ -9,7 +9,6 @@ import { toolOutputSnapshot } from "../../../../runtime/toolOutput";
 import { events } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
 import { nextStreamEvent } from "./streamEvents";
-
 interface TrackedToolCall {
   callId: string;
   finished: boolean;

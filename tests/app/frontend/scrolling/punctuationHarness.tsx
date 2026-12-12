@@ -6,7 +6,6 @@ import { FileLinkProvider } from "../../../../src/app/frontend/components/FileLi
 import { HighlightedCode } from "../../../../src/app/frontend/components/HighlightedCode";
 import { HighlightedLine } from "../../../../src/app/frontend/components/HighlightedCode/lines";
 import type { FilePathMatch } from "../../../../src/fileLinks/types";
-
 interface LinkedFrame {
   code: string;
   html?: string;

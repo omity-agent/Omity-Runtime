@@ -6,13 +6,11 @@ import transcript from "#settings/runtime/transcript.yaml";
 
 import type { AppRegistry } from "./registry";
 import { loadTranscript } from "./transcript";
-
 const { retainedHistoryChanges } = z
   .object({
     retainedHistoryChanges: z.number().int().positive(),
   })
   .parse(transcript);
-
 interface HistoryChange {
   token: string;
   position: number;
@@ -61,5 +59,7 @@ function firstChangedPosition(current: SessionHistory, clientToken?: string) {
     return null;
   }
   const since = current.changes.findIndex(({ token }) => token === clientToken);
-  return since < 0 ? 0 : Math.min(...current.changes.slice(since).map(({ position }) => position));
+  return since === -1
+    ? 0
+    : Math.min(...current.changes.slice(since).map(({ position }) => position));
 }

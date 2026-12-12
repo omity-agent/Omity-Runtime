@@ -20,7 +20,6 @@ import { Sidebar } from "../Sidebar";
 import { IconButton, LinkButton } from "../ui";
 import { usePanelNavigation } from "./navigation";
 import { applicationShell } from "./shell";
-
 type Props = Omit<ComponentProps<typeof Sidebar>, "activeId" | "unreadIds"> & {
   activeSession?: SessionInfo;
   children: ReactNode;

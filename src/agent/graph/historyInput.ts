@@ -1,7 +1,6 @@
 import { AIMessage, type BaseMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 
 import { toolPlan } from "../../hooks/plan";
-
 export function historyInput(messages: BaseMessage[]) {
   const last = messages.at(-1),
     request = messages.findLast((message) => AIMessage.isInstance(message)),

@@ -8,7 +8,6 @@ import { HighlightedCode } from "../../../../src/app/frontend/components/Highlig
 import { Transcript } from "../../../../src/app/frontend/components/Transcript";
 import { i18nReady } from "../../../../src/app/frontend/i18n";
 import type { TimelineMessage } from "../../../../src/app/timeline";
-
 declare global {
   interface Window {
     scrolling: { advance: () => void; revision: number };

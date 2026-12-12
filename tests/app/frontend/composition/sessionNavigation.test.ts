@@ -11,7 +11,6 @@ import {
   projectPaths,
   setPreparationLayout,
 } from "./preparationBrowser";
-
 const browser = browserFixture({
   "interaction.yaml": {
     recentSessions: fixtureSessions.length,
@@ -126,7 +125,6 @@ test("compact layout keeps setup, navigation and message preview controls usable
   const history = page.getByRole("region", { name: "项目会话" });
   await browserExpect(history.getByRole("link")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
   const content = [
       '~~~svg\n<svg viewBox="0 0 20 20"><rect width="20" height="20" fill="#7ac"/></svg>\n~~~',
       "```mermaid\nflowchart TD\n  A --> B\n```",

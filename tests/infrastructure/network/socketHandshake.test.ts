@@ -10,7 +10,6 @@ import { CloudflareCookieStore } from "../../../src/infrastructure/openai/cloudf
 import { createCodexConnection } from "../../../src/infrastructure/openai/oauthConnection";
 import { createOAuthFile, createTestJwt } from "../openai/authSessionFixture";
 import { startRecordingProxy } from "./localProxyFixture";
-
 test("Codex WebSocket uses the selected proxy and the official wire protocol", async () => {
   using auth = await createOAuthFile({
     idToken: createTestJwt({

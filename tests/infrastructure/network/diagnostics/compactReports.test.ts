@@ -10,7 +10,6 @@ import { createNetworkRuntime } from "../../../../src/infrastructure/network/ins
 import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
 import { startRecordingProxy } from "../localProxyFixture";
-
 async function requestFailure(resolveProxy: ResolveOutboundProxy) {
   const runtime = createNetworkRuntime(resolveProxy),
     previousFetch = globalThis.fetch;

@@ -1,7 +1,6 @@
 import { defineConditions } from "@pandacss/dev";
 
 import { readViewportQueries } from "./themeData";
-
 export function interfaceConditions(directory: URL) {
   return defineConditions({
     extend: {

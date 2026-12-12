@@ -16,7 +16,6 @@ import { createTestDirectory } from "../support/artifacts";
 import { testSettings } from "../support/configuration";
 import { required, workspace } from "../support/database";
 import { scopedEnvironment } from "../support/scopedEnvironment";
-
 const history = [
     { assistant: "first answer", user: "first user" },
     { assistant: "second answer", user: "second user" },
@@ -120,8 +119,8 @@ test("an attachment shared by initial history and the pending message is written
     settings: testSettings(),
     workspace,
   });
-  const paths = sessionPaths("target");
-  const first = required(db.history("target")[0]).text;
+  const paths = sessionPaths("target"),
+    first = required(db.history("target")[0]).text;
   expect(db.nextInput("target")?.content).toBe(first);
   expect(readFileSync(first.slice("read ".length), "utf8")).toBe("attachment");
   expect(readdirSync(join(paths.dir, "attachments"))).toHaveLength(1);

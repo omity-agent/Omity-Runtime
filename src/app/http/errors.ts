@@ -7,7 +7,6 @@ import { localize } from "../../i18n/server";
 import { McpLoadError } from "../../infrastructure/mcp/failures/reportConstruction";
 import type { McpLoadDetails } from "../../infrastructure/mcp/failures/wireFormat";
 import { isRetryableModelError } from "../../runtime/transientErrors";
-
 type ApiErrorCode =
   | DomainErrorCode
   | "AUTH_INVALID"

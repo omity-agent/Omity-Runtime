@@ -7,7 +7,6 @@ import { type Page, sessionPage } from "../../route";
 import { createSession } from "../client";
 import { addSession } from "../queries";
 import { useNewSessionDraft } from "./editorState";
-
 export function useNewSession({
   attachmentSettings,
   captureNavigation,

@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { structuredErrorNames, uninformativeCauseNames } from "./classification";
 import { describeThrownValue } from "./thrownValues";
-
 type ErrorValue = z.infer<z.ZodJSONSchema>;
 export interface ErrorDetails {
   name: string;

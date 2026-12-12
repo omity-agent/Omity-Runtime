@@ -1,5 +1,4 @@
 import { ApiError } from "./httpTransport";
-
 export function reportError(error: unknown, context?: Record<string, unknown>) {
   if (error instanceof ApiError && error.details) {
     console.error(error.message, {

@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import { errorDetailsSchema } from "../../../failures/details";
 import type { parseMcpConnection } from "../configuration/connections";
-
 const connectionDiagnosticSchema = z.discriminatedUnion("transport", [
     z.strictObject({
       args: z.array(z.string()),

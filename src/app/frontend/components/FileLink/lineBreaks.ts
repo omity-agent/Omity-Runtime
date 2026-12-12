@@ -1,5 +1,4 @@
 import type { FilePathMatch } from "../../../../fileLinks/types";
-
 export function normalizeCodeMatches(code: string, matches: FilePathMatch[]) {
   return {
     code: normalizeLineBreaks(code),

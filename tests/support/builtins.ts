@@ -1,6 +1,5 @@
 import type { McpDiagnosticLimits } from "../../src/infrastructure/mcp/configuration/declaration";
 import type { BuiltInPreferences } from "../../src/infrastructure/toolbox/metadata";
-
 const question = { description: "", minLength: 1 },
   preferences = { description: "", enabled: true };
 export const fixtureTools = {

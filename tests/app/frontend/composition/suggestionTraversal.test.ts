@@ -9,7 +9,6 @@ import {
 } from "../../../../src/app/attachments/submission";
 import { browserFixture } from "../scrolling/browserSession";
 import { emitState, fixtureSessions, openPreparation } from "./preparationBrowser";
-
 const browser = browserFixture(),
   messages = ["earlier question", "recent question"],
   predictions = ["next question", "another question"],

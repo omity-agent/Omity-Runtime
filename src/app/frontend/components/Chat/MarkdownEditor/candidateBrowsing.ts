@@ -1,6 +1,5 @@
 import { clamp } from "es-toolkit";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-
 export type InputDirection = "next" | "previous";
 export interface CandidateCursor {
   content: string;

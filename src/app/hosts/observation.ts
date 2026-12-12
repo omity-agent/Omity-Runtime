@@ -3,7 +3,6 @@ import type { ErrorDetails } from "../../failures/details";
 import type { HostObserver } from "../../runtime/context";
 import type { HostNotifications } from "../../runtime/execution/notifications";
 import type { BrowserWarning, HostActivity } from "../../types";
-
 export interface RunningHost {
   activity: HostActivity;
   done: Promise<void>;

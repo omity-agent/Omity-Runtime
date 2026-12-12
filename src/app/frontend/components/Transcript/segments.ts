@@ -1,5 +1,4 @@
 import type { TimelineMessage } from "../../../timeline";
-
 interface TranscriptSegment {
   emphasized: boolean;
   key: string;

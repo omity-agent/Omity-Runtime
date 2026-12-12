@@ -2,7 +2,6 @@ import type { ToolCall } from "@langchain/core/messages";
 import { isPlainObject as isRecord } from "es-toolkit";
 
 import { localize } from "../i18n/server";
-
 export function rawFreeformInput(input: unknown) {
   if (isRecord(input) && typeof input["input"] === "string") {
     return input["input"];

@@ -3,9 +3,9 @@ import { escape as escapeXml } from "es-toolkit";
 import { z } from "zod";
 
 import { buildConfiguredAiModel, structuredRequestOptions } from "../../agent/model/provider";
+import { raceModelStreams } from "../../agent/model/request/race";
 import type { PredictionSample } from "./samples";
 import type { PredictionSettings } from "./selectExamples";
-
 interface PredictionInput {
   assistant: string;
   user: string;
@@ -35,13 +35,13 @@ export async function requestCandidates(
     temperature: config.model.temperature,
   };
   if (config.model.adapter === "codex" || config.model.adapter === "responses-websocket") {
-    const result = streamText({ ...options, onError: () => {} });
-    for await (const part of result.stream) {
-      if (part.type === "error") {
-        throw part.error;
-      }
-    }
-    return Object.values(await result.output);
+    return raceModelStreams(config.model, signal, (abortSignal) => {
+      const result = streamText({ ...options, abortSignal, onError: () => {} });
+      return {
+        finish: async () => Object.values(await result.output),
+        stream: result.stream,
+      };
+    });
   }
   const result = await generateText(options);
   return Object.values(result.output);

@@ -1,5 +1,4 @@
 import { reportError } from "../errors";
-
 export function subscribeEvents(
   source: EventTarget & { close: () => void },
   handlers: Record<string, (event: Event) => void>,

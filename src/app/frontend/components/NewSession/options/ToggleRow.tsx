@@ -4,7 +4,6 @@ import { sva } from "styled-system/css";
 
 import { contentSized } from "../setupLayout";
 import type { CapabilityOption } from "./preferences";
-
 const toggle = sva({
     base: {
       control: {
@@ -58,7 +57,6 @@ const toggle = sva({
     slots: ["root", "line", "control", "description", "label", "thumb"],
   }),
   classes = toggle();
-
 export function ToggleRow({
   description,
   option,

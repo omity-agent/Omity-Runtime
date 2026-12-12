@@ -7,7 +7,6 @@ import type { PlaybackControl, SessionStatus } from "../../../../../../types";
 import { reportPromiseErrors } from "../../../../services/errors";
 import { IconButton } from "../../../ui";
 import { runtimeControls } from "../arrangement";
-
 const activeIcon = css({ animationStyle: "activity" }),
   controlStates = {
     error: "resume",

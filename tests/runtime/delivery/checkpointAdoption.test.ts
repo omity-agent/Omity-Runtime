@@ -6,7 +6,6 @@ import { historyInput } from "../../../src/agent/graph/historyInput";
 import { processInput } from "../../../src/runtime/consumeInputs";
 import { cleanupDatabaseDirs, required, workspace } from "../../support/database";
 import { agentFixture } from "../support/agentFixture";
-
 afterEach(cleanupDatabaseDirs);
 test("host reconstruction merges an uncheckpointed consumed message with newly queued input", async () => {
   using first = agentFixture();

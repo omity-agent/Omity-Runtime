@@ -5,7 +5,6 @@ import type { Duplex } from "node:stream";
 import { promisify } from "node:util";
 
 import { Agent, request as requestDirect, upgrade as upgradeDirect } from "undici/index.js";
-
 export type RetryOriginMode = "invalid" | "rejected" | "complete" | "disconnect" | "reset";
 const key = `-----BEGIN PRIVATE KEY-----
 MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgYyDooDIlWMBIKBhc

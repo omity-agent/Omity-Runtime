@@ -1,11 +1,9 @@
 import { z } from "zod";
-
 export const promptSelectionSchema = z.strictObject({
   disabledPrompts: z.array(z.string().min(1)),
   enabledSkills: z.array(z.string().min(1)),
 });
 export type PromptSelection = z.infer<typeof promptSelectionSchema>;
-
 export function changePromptSelection(
   selection: PromptSelection | undefined,
   key: keyof PromptSelection,

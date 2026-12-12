@@ -7,7 +7,6 @@ import { probeFileLinks } from "../../../fileLinks/probe";
 import type { FileLinkSurface, FilePathMatch } from "../../../fileLinks/types";
 import { readStreamLinks, type StoredFileLinkSet } from "../records/transcript/matchedFiles";
 import { queryAll } from "../sqlite/connection";
-
 interface StreamState {
   inputId: number;
   matches: FilePathMatch[];

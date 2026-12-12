@@ -3,7 +3,6 @@ import { maxBy } from "es-toolkit";
 import { isRunningStatus } from "../../../../types";
 import { uiBehavior } from "../../presentation/preferences";
 import type { SessionInfo } from "../../services/client";
-
 const dayMs = 86_400_000,
   hourMs = 3_600_000,
   minuteMs = 60_000,

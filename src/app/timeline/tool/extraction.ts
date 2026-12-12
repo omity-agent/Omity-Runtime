@@ -15,7 +15,6 @@ import {
 } from "../../../runtime/toolOutput";
 import type { DisplayMessage, DisplayToolCall } from "../contracts/projection";
 import { toolInputTokens } from "../tokenCounts";
-
 type StoredToolResult = Extract<StoredAssistantPart, { type: "tool-result" }>;
 export function extractToolActivity(
   message: BaseMessage,

@@ -16,7 +16,6 @@ import { localize } from "../i18n/server";
 import { RecoveryStore } from "../infrastructure/database/records/restoration";
 import { CheckpointDecoder } from "./decoding";
 import { checkpointRunId, configIdentity, listIdentity } from "./identity";
-
 export class BunSqliteSaver extends BaseCheckpointSaver {
   private readonly decoder = new CheckpointDecoder();
   private readonly storage: RecoveryStore;

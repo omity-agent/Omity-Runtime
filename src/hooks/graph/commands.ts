@@ -7,7 +7,6 @@ import type { AgentHookPlan, HookPlan, ToolHookPlan } from "../plan";
 import type { HookRuntime } from "../runtime";
 import type { HookToolOutput } from "../storage/outputs";
 import { partitionToolResponse } from "./responsePartition";
-
 export const hookNode = "hooks";
 export const modelNode = "model_request";
 export const toolsNode = "tools";

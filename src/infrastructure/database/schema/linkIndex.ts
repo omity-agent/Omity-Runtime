@@ -3,7 +3,6 @@ import { foreignKey, integer, primaryKey, sqliteTable, text } from "drizzle-orm/
 import type { FileLinkSurface, FilePathMatch } from "../../../fileLinks/types";
 import { inputs } from "./execution";
 import { sessions } from "./session";
-
 const surfaces = [
   "content",
   "reasoning",

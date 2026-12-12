@@ -3,7 +3,6 @@ import type { AskUserRequest } from "../infrastructure/toolbox/askUser";
 import type { HostActivity, SessionStatus } from "../types";
 import type { SessionInfo } from "./events/contracts";
 import type { RegisteredSession } from "./registry";
-
 export type { SessionInfo } from "./events/contracts";
 export function projectSession(
   session: RegisteredSession,

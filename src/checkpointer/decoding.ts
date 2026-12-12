@@ -9,7 +9,6 @@ import { cloneDeepWith } from "es-toolkit";
 import { z } from "zod";
 
 import type { RecoverySnapshot } from "../infrastructure/database/records/restoration";
-
 interface DecodedHead {
   checkpoint: Checkpoint;
   metadata: CheckpointMetadata;

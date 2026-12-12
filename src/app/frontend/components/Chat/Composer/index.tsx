@@ -12,7 +12,6 @@ import { usePendingAttachments } from "./hooks/attachments";
 import { useComposerDraft } from "./hooks/editing";
 import { useComposerSubmit } from "./hooks/submission";
 import type { ComposerProps } from "./props";
-
 const emptyPredictions: readonly string[] = [];
 export function Composer({
   disabled,

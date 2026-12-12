@@ -6,7 +6,6 @@ import { defineConfig } from "vite";
 
 import { frontendBuild, frontendPlugins, highlightWorker } from "./scripts/distribution.ts";
 import { yamlAssets } from "./scripts/yamlAssets.ts";
-
 const root = import.meta.dirname;
 export default defineConfig({
   base: "./",

@@ -5,7 +5,6 @@ import { localize } from "../i18n/server";
 import { inputMessageId } from "../infrastructure/database/records/transcript/messages/history";
 import type { HostContext } from "./context";
 import type { ActiveRun } from "./run";
-
 export function prepareGraphInput(ctx: HostContext, run: ActiveRun, state?: BoundaryState) {
   const input = state
       ? recoverConsumedAppends(ctx, run, state)

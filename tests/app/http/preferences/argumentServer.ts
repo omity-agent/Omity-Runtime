@@ -1,7 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-
 const [toolName] = process.argv.slice(2);
 if (!toolName) {
   throw new Error("MCP 集成夹具缺少工具名称");

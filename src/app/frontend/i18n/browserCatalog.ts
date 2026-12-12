@@ -6,7 +6,6 @@ import shell from "../../../../locales/zh-CN/interface/shell.json" with { type: 
 import translation from "../../../../locales/zh-CN/interface/translation.json" with { type: "json" };
 import attachments from "../../../../locales/zh-CN/web/attachments.json" with { type: "json" };
 import drafts from "../../../../locales/zh-CN/web/drafts.json" with { type: "json" };
-
 export const browserCatalog = {
   attachments,
   conversation,

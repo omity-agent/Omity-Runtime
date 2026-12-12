@@ -11,7 +11,6 @@ import { sessionPaths } from "../../../src/infrastructure/configuration/sessionP
 import { containingItems, partialObject } from "../../support/asymmetric";
 import { required } from "../../support/database";
 import { liveApplication } from "./liveApplication";
-
 const requestBodyLimit = 4096;
 test("HTTP session creation runs a model then preserves draft revisions and attachments until deletion", async () => {
   using cleanup = new DisposableStack();

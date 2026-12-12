@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-
 interface AnswerState {
   callId?: string;
   note: string;

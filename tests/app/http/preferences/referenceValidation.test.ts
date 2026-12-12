@@ -4,7 +4,6 @@ import { resolve } from "node:path";
 import { containingItems, containingText, partialObject } from "../../../support/asymmetric";
 import { writeFixtureYaml } from "../../../support/configuration";
 import { liveApplication } from "../liveApplication";
-
 test.each(["freeformToolInputs", "toolDescriptionOverrides"] as const)(
   "enabled MCP validates original tool names in %s",
   async (field) => {

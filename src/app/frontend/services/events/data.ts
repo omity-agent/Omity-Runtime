@@ -9,7 +9,6 @@ import {
 } from "../../../events/contracts";
 import { localize } from "../../i18n";
 import type { z } from "../validation";
-
 export function readSessionsEvent(event: Event) {
   readStateEventId(event, "sessions");
   return readEventData(event, sessionsEventSchema, "sessions").sessions;

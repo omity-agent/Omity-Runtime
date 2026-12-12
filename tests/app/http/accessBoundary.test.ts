@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 
 import { anyValue } from "../../support/asymmetric";
 import { liveApplication } from "./liveApplication";
-
 test("real HTTP access rejects public reads and cross-site writes while registration tickets are single-use", async () => {
   const origin = "https://omity.example.test";
   await using app = liveApplication({

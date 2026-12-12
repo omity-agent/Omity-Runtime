@@ -11,7 +11,6 @@ import { captureError, summarizeError } from "../../failures/details";
 import { localize } from "../../i18n/server";
 import type { SocketHandshake } from "../../infrastructure/network/handshakeChannels";
 import type { StreamEvidence } from "./streamEvidence";
-
 const handshakeDiagnosticHeaders = new Set([
     "cf-ray",
     "connection",

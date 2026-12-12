@@ -1,7 +1,6 @@
 import type { Plugin } from "vite";
 
 import { localize } from "../src/i18n/server.ts";
-
 export const vocabularyModulePrefix = "\0omity-vocabulary:";
 export function vocabularyChunks(maxBytes: number): Plugin {
   const modules = new Map<string, string>();

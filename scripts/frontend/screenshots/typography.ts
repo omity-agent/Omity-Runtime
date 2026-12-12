@@ -1,7 +1,6 @@
 import type { Page } from "playwright";
 
 import { localize } from "../../../src/i18n/server";
-
 export async function applyScreenshotFont(page: Page, fontName: string) {
   try {
     await page.evaluate(async (name) => {

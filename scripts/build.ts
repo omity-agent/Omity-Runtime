@@ -7,7 +7,6 @@ import { localize } from "../src/i18n/server";
 import { executableBuild, frontendOutput } from "./distribution";
 import { prepareMagikaAssets } from "./frontend/magikaModel";
 import { generateDatabaseSchema } from "./schemaAsset";
-
 const root = resolve(import.meta.dir, ".."),
   frontendPublicCache = resolve(root, "dist/frontend-public"),
   command = process.argv.at(2);

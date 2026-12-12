@@ -14,7 +14,6 @@ import { restoreSessionModel } from "../../infrastructure/database/session/sessi
 import { runTransaction } from "../../infrastructure/database/sqlite/connection";
 import type { AppRegistry } from "../registry";
 import { PredictionService } from "./service";
-
 export function createSessionPredictions(registry: AppRegistry, baseContext: SettingsContext) {
   return new PredictionService(registry.db, (sessionId) =>
     registry.read(sessionId, (db) =>

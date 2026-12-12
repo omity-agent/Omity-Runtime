@@ -14,7 +14,6 @@ import { prepareMessageSync } from "../records/transcript/messages/sync";
 import { finishToolStreams } from "../records/transcript/toolCompletion";
 import { runTransaction } from "../sqlite/connection";
 import type { FileLinkIndexer } from "./surfaceIndexer";
-
 export async function syncIndexedHistory(options: {
   db: Database;
   fileLinks: FileLinkIndexer;

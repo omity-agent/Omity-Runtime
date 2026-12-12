@@ -8,8 +8,7 @@ import { conversationHeaders } from "../../infrastructure/openai/conversationHea
 import { createCodexConnection } from "../../infrastructure/openai/oauthConnection";
 import type { ModelApi, ModelSettings, Settings } from "../../types";
 import { createResponsesWebsocketFetch } from "./responsesWebsocket";
-import { restrictedModelFetch } from "./restrictedFetch";
-
+import { restrictedModelFetch, sdkGenerationOptions } from "./restrictedFetch";
 export function buildAiModel(settings: Settings, codexVersion?: string) {
   return buildConfiguredAiModel(settings.model, codexVersion);
 }
@@ -39,11 +38,10 @@ export function conversationRequestOptions(
     return structuredRequestOptions(model);
   }
   const openai = {
+    ...sdkGenerationOptions(model),
     forceReasoning: model.reasoning_effort !== undefined,
     promptCacheKey: sessionId,
-    reasoningEffort: model.reasoning_effort,
     store: false,
-    textVerbosity: "low" as const,
   };
   return api === "completions"
     ? { providerOptions: { openai } }
@@ -53,7 +51,7 @@ export function conversationRequestOptions(
           openai: {
             ...openai,
             include: ["reasoning.encrypted_content"],
-            reasoningSummary: "detailed",
+            reasoningSummary: openai.forceReasoning ? "detailed" : undefined,
           },
         },
       };
@@ -63,7 +61,8 @@ export function structuredRequestOptions(model: ModelSettings): {
   providerOptions: SharedV4ProviderOptions;
 } {
   const api = configuredModelApi(model),
-    effort = model.reasoning_effort;
+    options = sdkGenerationOptions(model),
+    { reasoningEffort: effort } = options;
   if (api === "generate-content") {
     return {
       providerOptions: { google: { thinkingConfig: { includeThoughts: true } } },
@@ -87,7 +86,7 @@ export function structuredRequestOptions(model: ModelSettings): {
     return {
       providerOptions: {
         anthropic:
-          effort === undefined
+          model.reasoning_effort === undefined
             ? {}
             : effort === "none"
               ? { thinking: { type: "disabled" } }
@@ -97,11 +96,7 @@ export function structuredRequestOptions(model: ModelSettings): {
   }
   return {
     providerOptions: {
-      openai: {
-        reasoningEffort: model.reasoning_effort,
-        store: false,
-        textVerbosity: "low" as const,
-      },
+      openai: { ...options, forceReasoning: model.reasoning_effort !== undefined, store: false },
     },
   };
 }
@@ -132,7 +127,11 @@ function providerOptions(model: ModelSettings, codexVersion?: string) {
     return {
       apiKey: connection.apiKey,
       baseURL: connection.baseURL,
-      fetch: restrictedModelFetch("responses", createResponsesWebsocketFetch(connection.websocket)),
+      fetch: restrictedModelFetch(
+        "responses",
+        model,
+        createResponsesWebsocketFetch(connection.websocket),
+      ),
     };
   }
   const apiKey = process.env[model.apiKeyEnv];
@@ -141,14 +140,11 @@ function providerOptions(model: ModelSettings, codexVersion?: string) {
       localize("agent:model.apiKeyEnvironmentMissing", { variableName: model.apiKeyEnv }),
     );
   }
-  const api = configuredModelApi(model),
-    fetch =
-      model.adapter === "responses-websocket"
-        ? restrictedModelFetch(api, createResponsesWebsocketFetch({ apiKey }))
-        : restrictedModelFetch(api);
+  const transport =
+    model.adapter === "responses-websocket" ? createResponsesWebsocketFetch({ apiKey }) : undefined;
   return {
     apiKey,
     ...(model.baseURL ? { baseURL: model.baseURL } : {}),
-    fetch,
+    fetch: restrictedModelFetch(configuredModelApi(model), model, transport),
   };
 }

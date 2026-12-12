@@ -4,7 +4,6 @@ import mitt from "mitt";
 import type { DisplayEvent } from "../timeline";
 import type { SyncPoint } from "./contracts";
 import { eventStream, type OutboundEvent } from "./stream";
-
 export class ContentChannel {
   private readonly bus = mitt<Record<`session:${string}`, OutboundEvent>>();
   notify(sessionId: string, event: DisplayEvent) {

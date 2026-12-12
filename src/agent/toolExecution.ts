@@ -12,7 +12,6 @@ import { isContentBlockArray } from "../runtime/outputText";
 import { cancelledToolMessage } from "../runtime/toolOutput";
 import type { Settings } from "../types";
 import type { ToolExecutions } from "./toolExecutions";
-
 interface ToolInvokerOptions {
   freeformToolParameters: ReadonlyMap<string, string>;
   sessionId: string;

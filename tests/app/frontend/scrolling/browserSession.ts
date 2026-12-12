@@ -16,7 +16,6 @@ import {
   regressionViewport,
   scrollingBrowser,
 } from "../../../support/browserOptions";
-
 export class BrowserSession {
   private readonly resources = new AsyncDisposableStack();
   private browser?: Browser;

@@ -8,7 +8,6 @@ import {
   type McpToolSnapshot,
   snapshotMcpTools,
 } from "../../mcp/tools/definitions";
-
 export interface SessionDefinition {
   hookOverrides?: Record<string, boolean>;
   prefix: {
@@ -85,10 +84,11 @@ export function refreshSessionDefinition(
     promptSelection: definition.promptSelection,
   };
 }
-function snapshotModel(settings: ModelSettings): ModelPrefixSettings {
+export function snapshotModel(settings: ModelSettings): ModelPrefixSettings {
   const shared = {
     model: settings.model,
     reasoning_effort: settings.reasoning_effort,
+    verbosity: settings.verbosity,
   };
   return settings.adapter === "codex"
     ? { ...shared, adapter: settings.adapter }
@@ -107,8 +107,8 @@ export function restoreSessionModel(
   }
   const runtime = {
     maxConcurrentRequests: current.maxConcurrentRequests,
-    raceIntervalMs: current.raceIntervalMs,
     retryDelayMs: current.retryDelayMs,
+    streamIdleTimeoutMs: current.streamIdleTimeoutMs,
     temperature: current.temperature,
   };
   if (snapshot.adapter === "codex") {

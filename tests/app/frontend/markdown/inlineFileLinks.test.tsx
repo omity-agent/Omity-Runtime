@@ -6,7 +6,6 @@ import { FileLinkProvider } from "../../../../src/app/frontend/components/FileLi
 import { MarkdownView } from "../../../../src/app/frontend/components/Markdown";
 import { i18nReady } from "../../../../src/app/frontend/i18n";
 import { elementAttributes } from "../elementAttributes";
-
 const linkCases = ["“src/demo(1).ts”", "`src/demo(1).ts`"].map((text) => {
   const path = "src/demo(1).ts",
     content = `前言\r\n前文**${text}**后文`,

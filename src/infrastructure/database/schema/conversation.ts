@@ -13,7 +13,6 @@ import type { StreamEventKind, StreamEventValues } from "../../../types";
 import type { StoredConversationMessage } from "../records/transcript/messages/replayShape";
 import { inputs } from "./execution";
 import { sessions } from "./session";
-
 const streamEventKinds = [
   "assistant_reasoning_delta",
   "assistant_text_delta",

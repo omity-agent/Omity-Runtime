@@ -9,7 +9,6 @@ import { AsyncResourceCache } from "../lifecycle";
 import { HandshakeEvidence } from "./handshakeEvidence";
 import { connectProtocolClient, type McpOperations } from "./protocol";
 import { RestartingStdioClient } from "./restarting";
-
 export class McpClientPool {
   private readonly resources = new AsyncResourceCache<{
     client: McpOperations;

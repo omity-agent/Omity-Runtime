@@ -17,7 +17,6 @@ import {
   type StoredTool,
   toolProviderOptionsSchema,
 } from "./replayShape";
-
 export type MessageStorageMode = "history" | "recovery";
 export function encodeMessage(message: BaseMessage, mode: MessageStorageMode) {
   if (HumanMessage.isInstance(message)) {

@@ -19,7 +19,6 @@ import { loadServerTools } from "../loadServers";
 import { applyMcpToolSnapshot, emptyMcp, type McpToolSnapshot } from "./definitions";
 import { renameMcpTools } from "./descriptions";
 import { sessionModelTools } from "./freeform";
-
 export interface LoadedMcp {
   configuration: McpConfiguration;
   close: () => Promise<void>;

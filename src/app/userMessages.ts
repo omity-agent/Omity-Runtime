@@ -3,7 +3,6 @@ import type { Database } from "bun:sqlite";
 import { decodeMessage } from "../infrastructure/database/records/transcript/messages/hydration";
 import { queryAll } from "../infrastructure/database/sqlite/connection";
 import { contentToText } from "../runtime/content";
-
 interface UserMessageRow {
   created_at: number;
   id: number;

@@ -9,7 +9,6 @@ import { partialObject } from "../../support/asymmetric";
 import { geminiApis, geminiWire } from "../gemini/endpointFixture";
 import { parameterCases, schemaBoundaries } from "./parameterCases";
 import { wireModel } from "./wireFixtures";
-
 test("Messages disables strict for unsupported regular-expression features", async () => {
   await using wire = wireModel("messages");
   await rejects(

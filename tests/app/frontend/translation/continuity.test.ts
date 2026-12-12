@@ -5,7 +5,6 @@ import type { Page } from "playwright";
 import type { ReasoningTranslation, TimelineMessage } from "../../../../src/app/timeline";
 import { reasoningTranslationSchema } from "../../../../src/app/timeline/contracts/records";
 import { browserFixture, settleLayout } from "../scrolling/browserSession";
-
 const session = browserFixture(),
   source = "First thought.",
   grown = `${source} Extra tail.`,

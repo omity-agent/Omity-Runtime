@@ -1,16 +1,22 @@
 import { isPlainObject as isRecord, omit } from "es-toolkit";
 import { z } from "zod";
 
-import { modelAdapterSchema, reasoningEffortSchema } from "../../../types";
+import { modelAdapterSchema } from "../../../types";
 import { emptyAs } from "./fieldSchemas";
-
-const sharedModelSettings = {
+const optionalParameter = z
+    .string()
+    .trim()
+    .nullable()
+    .transform((value) => value || undefined)
+    .optional(),
+  sharedModelSettings = {
     maxConcurrentRequests: z.number().int().positive(),
     model: z.string().min(1),
-    raceIntervalMs: z.number().int().positive(),
-    reasoning_effort: emptyAs(reasoningEffortSchema.optional(), undefined).optional(),
+    reasoning_effort: optionalParameter,
     retryDelayMs: z.number().int().positive(),
+    streamIdleTimeoutMs: z.number().int().positive(),
     temperature: emptyAs(z.number().optional(), undefined).optional(),
+    verbosity: optionalParameter,
   },
   modelSettingsSchema = z.discriminatedUnion("adapter", [
     z.strictObject({

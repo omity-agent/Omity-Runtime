@@ -5,7 +5,6 @@ import { dirname } from "node:path";
 
 import type { FileLinkAction } from "../../fileLinks/types";
 import { localize } from "../../i18n/server";
-
 interface Launcher {
   args: string[];
   command: string;

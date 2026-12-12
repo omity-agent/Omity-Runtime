@@ -19,7 +19,6 @@ import {
 } from "../composerDrafts";
 import { addSession, removeSession } from "../queries";
 import type { OptimisticUser } from "./optimistic";
-
 type SubmitMessage = (
   optimistic: OptimisticUser,
   draftRevision: number,

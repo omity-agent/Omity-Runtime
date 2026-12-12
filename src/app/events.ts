@@ -5,7 +5,6 @@ import type { BrowserWarning, SessionFailure, SyncPoint } from "./events/contrac
 import { StateChannel } from "./events/stateChannel";
 import type { SessionInfo } from "./sessionState";
 import type { DisplayEvent } from "./timeline";
-
 export class AppEvents {
   private readonly content = new ContentChannel();
   private readonly state = new StateChannel();

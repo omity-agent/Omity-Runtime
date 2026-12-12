@@ -9,7 +9,6 @@ import { AskUserRuntime } from "../../../../src/infrastructure/toolbox/runtime";
 import { fixtureTools } from "../../../support/builtins";
 import { writeFixtureYaml } from "../../../support/configuration";
 import { liveApplication } from "../liveApplication";
-
 test("HTTP session preferences list disabled servers without resolving secrets and preserve per-session selections", async () => {
   await using app = liveApplication();
   const optionalServer = {
@@ -79,8 +78,8 @@ test("HTTP session preferences list disabled servers without resolving secrets a
   await app.waitForRun(session.id);
   expect(app.requests).toHaveLength(1);
   expect(app.requests[0]).toMatchObject({ model: "chosen-model" });
-  const { database } = app.controller;
-  const { prefix } = readDefinitionRecord(database.db, session.id),
+  const { database } = app.controller,
+    { prefix } = readDefinitionRecord(database.db, session.id),
     names = prefix.tools.tools.map(({ name }) => name);
   expect(prefix.model).toMatchObject({ adapter: "completions", model: "chosen-model" });
   expect(prefix.tools.serverOverrides).toEqual(overrides);
@@ -110,3 +109,41 @@ test("HTTP session preferences list disabled servers without resolving secrets a
   expect(disabled).toContain(open_ended.name);
   expect(disabled).not.toContain("optional__identity");
 }, 15_000);
+test.each([
+  ["completions", "reasoning_effort", "verbosity"],
+  ["responses-sse", "reasoning.effort", "text.verbosity"],
+] as const)(
+  "%s accepts profile parameters, session overrides and explicit clears",
+  async (adapter, effort, verbosity) => {
+    await using app = liveApplication({ adapter });
+    const profile = "writing",
+      directory = join(app.context.userDirectory, "profiles", profile);
+    mkdirSync(directory);
+    writeFixtureYaml(directory, "model", {
+      reasoning_effort: "high",
+      temperature: null,
+      verbosity: "medium",
+    });
+    const options = await fetch(`${app.url}/api/session-options?profile=${profile}`);
+    expect(sessionOptionsSchema.parse(await options.json())).toMatchObject({
+      reasoningEffort: "high",
+      verbosity: "medium",
+    });
+    for (const overrides of [
+      {},
+      { reasoningEffort: " deep ", verbosity: " custom " },
+      { reasoningEffort: "", verbosity: "  " },
+    ]) {
+      const session = await app.createSession({ profile, ...overrides });
+      await app.waitForRun(session.id);
+    }
+    expect(app.requests).toHaveLength(3);
+    expect(app.requests[0]).toHaveProperty(effort, "high");
+    expect(app.requests[0]).toHaveProperty(verbosity, "medium");
+    expect(app.requests[1]).toHaveProperty(effort, "deep");
+    expect(app.requests[1]).toHaveProperty(verbosity, "custom");
+    expect(app.requests[2]).not.toHaveProperty(effort);
+    expect(app.requests[2]).not.toHaveProperty(verbosity);
+  },
+  15_000,
+);

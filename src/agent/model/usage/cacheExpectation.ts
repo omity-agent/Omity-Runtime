@@ -4,7 +4,6 @@ import type { ModelMessage } from "ai";
 import { localize } from "../../../i18n/server";
 import { countTokens } from "../../../runtime/tokenizer";
 import { readReportedUsage } from "./reportedTokens";
-
 export function estimateCacheHitRate(messages: BaseMessage[], modelMessages: ModelMessage[]) {
   const previousIndex = messages.findLastIndex(
       (message) => readReportedUsage(message) !== undefined,

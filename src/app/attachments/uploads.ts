@@ -14,9 +14,7 @@ import {
   replaceAttachmentPlaceholders,
   validateAttachmentBatch,
 } from "./contract";
-
 const t = serverI18n.getFixedT(null, "attachments");
-
 export async function withSavedAttachments<Result>(
   settings: AttachmentSettings,
   sessionId: string,

@@ -2,7 +2,6 @@ import { AIMessage, type BaseMessage } from "@langchain/core/messages";
 import { z } from "zod";
 
 import { localize } from "../../../i18n/server";
-
 export const tokenCountSchema = z.number().int().nonnegative(),
   reportedUsageSchema = z
     .strictObject({

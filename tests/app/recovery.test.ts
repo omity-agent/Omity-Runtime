@@ -13,7 +13,6 @@ import { createTestDirectory } from "../support/artifacts";
 import { containingText } from "../support/asymmetric";
 import { writeTestConfiguration } from "../support/configuration";
 import { required, runOf } from "../support/database";
-
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) {

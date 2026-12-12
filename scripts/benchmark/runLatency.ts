@@ -8,7 +8,6 @@ import { measureApplication } from "./timedApplication";
 import { printLatencyReport } from "./timing/latencyReport";
 import type { RoundtripSample } from "./timing/roundtripCapture";
 import { prepareBenchmarkSettings, readLatencyProfile } from "./typicalProfile";
-
 const repository = resolve(import.meta.dir, "../.."),
   profile = await readLatencyProfile(repository),
   history = createTypicalHistory(profile.context),

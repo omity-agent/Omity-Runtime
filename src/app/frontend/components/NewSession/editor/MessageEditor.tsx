@@ -7,13 +7,11 @@ import { composerInput, composerLayout, draftDock } from "../../Chat/Composer/ar
 import { ActionPanel } from "../../Chat/Composer/controls/ActionPanel";
 import { MarkdownEditor } from "../../Chat/MarkdownEditor";
 import type { PreparationInput } from "./historyCandidates";
-
 const roleIcon = css({
   alignItems: "center",
   color: "fg.muted",
   display: { base: "none", md: "flex" },
 });
-
 export function MessageEditor({
   children,
   disabled,

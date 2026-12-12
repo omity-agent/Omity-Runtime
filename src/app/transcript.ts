@@ -26,7 +26,6 @@ import type { DisplayMessage } from "./timeline";
 import { prependInstructions } from "./timeline/build/instructions";
 import { modelTokenUsage } from "./timeline/tokenCounts";
 import { extractToolActivity } from "./timeline/tool/extraction";
-
 export function loadTranscript(
   db: Database,
   sessionId: string,

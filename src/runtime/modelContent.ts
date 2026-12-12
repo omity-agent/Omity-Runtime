@@ -1,7 +1,6 @@
 import type { BaseMessage } from "@langchain/core/messages";
 
 import { contentToText } from "./content";
-
 export function messageContentParts(message: BaseMessage) {
   const stored = message.additional_kwargs["aiSdkContent"],
     parts = modelTextParts(stored ?? message.content);
