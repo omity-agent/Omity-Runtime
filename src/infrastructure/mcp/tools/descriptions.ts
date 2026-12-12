@@ -1,9 +1,9 @@
-import { isAbsolute, relative, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import type { StructuredToolInterface } from "@langchain/core/tools";
 
 import { localize } from "../../../i18n/server";
-import { resolveConfiguredPath } from "../../configuration/configuredPath";
+import { isWithin, resolveConfiguredPath } from "../../configuration/configuredPath";
 import { readSettingsText } from "../../configuration/placeholders";
 type McpToolNameOverrides = Record<string, string>;
 type McpToolDescriptionOverrides = Record<string, string>;
@@ -86,10 +86,6 @@ export function sessionDescription(tool: StructuredToolInterface) {
     );
   }
   return description;
-}
-function isWithin(parent: string, path: string) {
-  const child = relative(parent, path);
-  return child === "" || (!child.startsWith("..") && !isAbsolute(child));
 }
 function indexMcpTools(tools: StructuredToolInterface[]) {
   const toolsByName = new Map<string, StructuredToolInterface>();

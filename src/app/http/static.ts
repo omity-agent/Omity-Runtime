@@ -1,8 +1,9 @@
-import { join, normalize, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { Hono } from "hono";
 
 import { localize } from "../../i18n/server";
+import { isWithin } from "../../infrastructure/configuration/configuredPath";
 export function createStaticApp(root: string) {
   const app = new Hono(),
     staticRoot = resolve(root);
@@ -31,23 +32,23 @@ function fileResponse(file: Bun.BunFile) {
   });
 }
 function resolveStaticAsset(root: string, requestPath: string) {
-  const path = normalize(decodeURIComponent(requestPath).replace(/^\/+/u, "")),
+  const path = decodeURIComponent(requestPath).replace(/^\/+/u, ""),
     resolved = resolve(root, path);
-  if (relative(root, resolved).startsWith("..")) {
+  if (!isWithin(root, resolved)) {
     throw new Error(localize("http:static.pathTraversal", { path: requestPath }));
   }
   return resolved;
 }
-const workerPolicy = "default-src 'none'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'";
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "base-uri 'none'",
-  "connect-src 'self'",
-  "font-src 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "img-src 'self' data: blob: https: http:",
-  "object-src 'none'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-].join("; ");
+const workerPolicy = "default-src 'none'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'",
+  contentSecurityPolicy = [
+    "default-src 'self'",
+    "base-uri 'none'",
+    "connect-src 'self'",
+    "font-src 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "img-src 'self' data: blob: https: http:",
+    "object-src 'none'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+  ].join("; ");

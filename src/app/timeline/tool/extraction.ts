@@ -1,11 +1,7 @@
 import { AIMessage, type BaseMessage } from "@langchain/core/messages";
 import { isPlainObject } from "es-toolkit";
 
-import {
-  assistantContent,
-  type StoredAssistantPart,
-} from "../../../agent/messages/assistantContent";
-import { localize } from "../../../i18n/server";
+import { assistantContent, toolResultText } from "../../../agent/messages/assistantContent";
 import { rawFreeformInput } from "../../../runtime/freeform";
 import {
   displayToolInput,
@@ -15,7 +11,6 @@ import {
 } from "../../../runtime/toolOutput";
 import type { DisplayMessage, DisplayToolCall } from "../contracts/projection";
 import { toolInputTokens } from "../tokenCounts";
-type StoredToolResult = Extract<StoredAssistantPart, { type: "tool-result" }>;
 export function extractToolActivity(
   message: BaseMessage,
 ): Pick<DisplayMessage, "toolCalls" | "toolOutputs"> {
@@ -38,25 +33,18 @@ export function extractToolActivity(
     calls = [...hosted, ...(message.tool_calls ?? [])],
     outputs = content.flatMap((part) =>
       part.type === "tool-result"
-        ? [[part.toolCallId, textOutputSnapshot(displayOutput(part.output))] as const]
+        ? [
+            [
+              part.toolCallId,
+              textOutputSnapshot(toolResultText(part.output, toolOutputText)),
+            ] as const,
+          ]
         : [],
     );
   return {
     toolCalls: calls.map((call, index) => displayInvocation(call, index, message.id)),
     ...(outputs.length > 0 ? { toolOutputs: Object.fromEntries(outputs) } : {}),
   };
-}
-function displayOutput(output: StoredToolResult["output"]) {
-  if (output.type === "text" || output.type === "error-text") {
-    return output.value;
-  }
-  if (output.type === "json" || output.type === "error-json") {
-    return toolOutputText(output.value);
-  }
-  if (output.type === "execution-denied") {
-    return output.reason ?? localize("application:timeline.toolRejected");
-  }
-  return output.value.flatMap((part) => ("text" in part ? [part.text] : [])).join("");
 }
 function displayInvocation(
   call: Record<string, unknown>,

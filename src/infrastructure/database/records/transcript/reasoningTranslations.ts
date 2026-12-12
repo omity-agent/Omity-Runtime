@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 
 import { and, eq, ne, sql } from "drizzle-orm";
 
-import { messageReasoning } from "../../../../runtime/content";
+import { messageReasoning } from "../../../../runtime/reasoning";
 import { messages, reasoningTranslations } from "../../schema";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { touchSessionRecord } from "../session/metadata";

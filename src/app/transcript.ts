@@ -18,9 +18,9 @@ import { decodeMessage } from "../infrastructure/database/records/transcript/mes
 import { loadReasoningTranslations } from "../infrastructure/database/records/transcript/reasoningTranslations";
 import { streamEventCursor } from "../infrastructure/database/records/transcript/streamEvents";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
-import { contentToText, messageReasoning } from "../runtime/content";
-import { messageContentParts, messageContentToText } from "../runtime/modelContent";
+import { contentToText, messageContentParts, messageContentToText } from "../runtime/content";
 import { extractToolImages } from "../runtime/multimodal";
+import { messageReasoning } from "../runtime/reasoning";
 import { toolOutputTokens } from "../runtime/toolOutput";
 import type { DisplayMessage } from "./timeline";
 import { prependInstructions } from "./timeline/build/instructions";

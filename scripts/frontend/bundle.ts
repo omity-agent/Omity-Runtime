@@ -35,10 +35,10 @@ async function bundle(options: Bun.BuildConfig) {
 
 const prepareFrontend = once(async () => {
   const [outputs] = await Promise.all([
-    bundle({ entrypoints: [workerEntry] }),
-    Bun.$`${process.execPath} run --bun panda build --outfile styled-system/styles.css`.cwd(root),
-  ]);
-  const entry = outputs.find((output) => output.kind === "entry-point");
+      bundle({ entrypoints: [workerEntry] }),
+      Bun.$`${process.execPath} run --bun panda build --outfile styled-system/styles.css`.cwd(root),
+    ]),
+    entry = outputs.find((output) => output.kind === "entry-point");
   if (!entry) {
     throw new Error(localize("build:missingWorker"));
   }

@@ -1,4 +1,5 @@
 import { Batcher } from "@tanstack/pacer/batcher";
+import { limitAsync } from "es-toolkit";
 import { z } from "zod";
 
 import transcript from "#settings/runtime/transcript.yaml";
@@ -21,18 +22,21 @@ export class TextStreamWriter implements AsyncDisposable {
   readonly signal: AbortSignal;
   constructor({ db, sessionId }: Pick<HostContext, "db" | "sessionId">, signal: AbortSignal) {
     this.signal = AbortSignal.any([signal, this.failed.signal]);
-    const write = async (drafts: TextStreamEventDraft[]) => {
-      for (const event of coalesce(drafts)) {
-        if (!this.signal.aborted) {
+    const write = limitAsync(async (drafts: TextStreamEventDraft[]) => {
+      try {
+        for (const event of coalesce(drafts)) {
+          if (this.signal.aborted) {
+            break;
+          }
           await db.appendStream(sessionId, event);
         }
+      } catch (error) {
+        this.failed.abort(error);
       }
-    };
+    }, 1);
     this.batch = new Batcher(
       (drafts) => {
-        this.writing = this.writing
-          .then(() => write(drafts))
-          .catch((error: unknown) => this.failed.abort(error));
+        this.writing = write(drafts);
       },
       {
         maxSize: stream.batchSize,

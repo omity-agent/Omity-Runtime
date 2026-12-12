@@ -1,87 +1,61 @@
 import { chunkBy } from "es-toolkit";
-import { type CSSProperties, Fragment, useMemo } from "react";
-import { css, cx } from "styled-system/css";
+import { Fragment } from "react";
+import { css } from "styled-system/css";
 
 import type { FilePathMatch } from "../../../../fileLinks/types";
+import type { HighlightToken } from "../HighlightedCode/background/tokenization";
 import { FileLinkMenu } from "./Menu";
 const pathText = css({ textStyle: "pathUnderline" });
-interface HighlightToken {
-  className?: string;
-  style?: CSSProperties;
-  text: string;
-}
 interface HighlightPiece extends HighlightToken {
-  link?: Pick<FilePathMatch, "kind" | "path">;
+  link?: FilePathMatch;
+  start?: number;
 }
-export function HighlightedText({ html, matches }: { html: string; matches: FilePathMatch[] }) {
-  const pieces = useMemo(() => splitTokens(readTokens(html), matches), [html, matches]);
-  return <>{groupPieces(pieces)}</>;
-}
-function readTokens(html: string) {
-  const document = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html"),
-    tokens: HighlightToken[] = [];
-  walk(document.body, [], {}, tokens);
-  return tokens;
-}
-function walk(
-  node: Node,
-  inheritedClasses: string[],
-  inheritedStyle: CSSProperties,
-  tokens: HighlightToken[],
-) {
-  if (node.nodeType === Node.TEXT_NODE) {
-    if (node.textContent) {
-      tokens.push({
-        ...(inheritedClasses.length > 0 ? { className: inheritedClasses.join(" ") } : {}),
-        ...(Object.keys(inheritedStyle).length > 0 ? { style: inheritedStyle } : {}),
-        text: node.textContent,
-      });
-    }
-    return;
+export function HighlightedText({
+  tokens,
+  matches,
+}: {
+  tokens: HighlightToken[];
+  matches: FilePathMatch[];
+}) {
+  if (matches.length === 0) {
+    return tokens.map((token, index) => (token.style ? tokenNode(token, index) : token.text));
   }
-  const ownClasses = node instanceof Element ? [...node.classList] : [],
-    classes = [...inheritedClasses, ...ownClasses],
-    style = node instanceof HTMLElement ? mergeStyle(inheritedStyle, node.style) : inheritedStyle;
-  for (const child of node.childNodes) {
-    walk(child, classes, style, tokens);
-  }
-}
-function mergeStyle(inherited: CSSProperties, style: CSSStyleDeclaration): CSSProperties {
-  return {
-    ...inherited,
-    ...(style.color ? { color: style.color } : {}),
-    ...(style.fontStyle ? { fontStyle: style.fontStyle } : {}),
-    ...(style.fontWeight ? { fontWeight: style.fontWeight } : {}),
-    ...(style.textDecoration ? { textDecoration: style.textDecoration } : {}),
-  };
+  const pieces = splitTokens(tokens, matches);
+  return chunkBy(pieces, ({ link }) => link).map((group) => {
+    const { link, start } = group[0]!,
+      children = group.map(tokenNode);
+    return link ? (
+      <FileLinkMenu decoration="tokens" key={start} kind={link.kind} path={link.path}>
+        {children}
+      </FileLinkMenu>
+    ) : (
+      <Fragment key={start}>{children}</Fragment>
+    );
+  });
 }
 function splitTokens(tokens: HighlightToken[], matches: FilePathMatch[]) {
-  const normalized = nonOverlapping(matches),
+  const links = nonOverlapping(matches),
     pieces: HighlightPiece[] = [];
-  let offset = 0;
+  let index = 0,
+    offset = 0;
   for (const token of tokens) {
-    const tokenEnd = offset + token.text.length,
-      boundaries = new Set([offset, tokenEnd]);
-    for (const match of normalized) {
-      if (match.position.start > offset && match.position.start < tokenEnd) {
-        boundaries.add(match.position.start);
+    const tokenEnd = offset + token.text.length;
+    let start = offset;
+    while (start < tokenEnd) {
+      const match = links[index];
+      if (match && match.position.end <= start) {
+        index += 1;
+        continue;
       }
-      if (match.position.end > offset && match.position.end < tokenEnd) {
-        boundaries.add(match.position.end);
-      }
-    }
-    const points = [...boundaries].toSorted((left, right) => left - right);
-    for (let index = 0; index < points.length - 1; index += 1) {
-      const start = points[index] ?? offset,
-        end = points[index + 1] ?? tokenEnd,
-        match = normalized.find(
-          (candidate) => candidate.position.start <= start && candidate.position.end >= end,
-        );
+      const link = match && match.position.start <= start ? match : undefined,
+        end = Math.min(tokenEnd, link?.position.end ?? match?.position.start ?? tokenEnd);
       pieces.push({
-        ...token,
-        ...(match ? { link: { kind: match.kind, path: match.path } } : {}),
+        link,
+        start,
+        style: token.style,
         text: token.text.slice(start - offset, end - offset),
       });
+      start = end;
     }
     offset = tokenEnd;
   }
@@ -102,27 +76,13 @@ function nonOverlapping(matches: FilePathMatch[]) {
       return true;
     });
 }
-function groupPieces(pieces: HighlightPiece[]) {
-  return chunkBy(pieces, ({ link }) => link && `${link.kind}:${link.path}`).map((group, index) => {
-    const { link } = group[0]!,
-      children = group.map(tokenNode);
-    return link ? (
-      <FileLinkMenu
-        decoration="tokens"
-        key={`path-${index.toString()}`}
-        kind={link.kind}
-        path={link.path}
-      >
-        {children}
-      </FileLinkMenu>
-    ) : (
-      <Fragment key={`text-${index.toString()}`}>{children}</Fragment>
-    );
-  });
-}
 function tokenNode(token: HighlightPiece, index: number) {
   return (
-    <span className={cx(token.className, token.link && pathText)} key={index} style={token.style}>
+    <span
+      className={token.link ? pathText : undefined}
+      key={token.start ?? index}
+      style={token.style}
+    >
       {token.text}
     </span>
   );

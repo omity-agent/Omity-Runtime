@@ -36,8 +36,8 @@ test("fork initialization releases its reservation when the fork point is missin
   database.createSession("source", workspace);
   await rejects(
     materializeAppFork(database, {
-      point: { messageId: 1, side: "before" },
       pauseSource: () => Promise.resolve(),
+      point: { messageId: 1, side: "before" },
       profiles: [],
       sourceSessionId: "source",
       workspace,

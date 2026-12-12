@@ -1,3 +1,28 @@
+export function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message || error.name : String(error);
+}
+export function isErrorObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+export function* errorChain(
+  error: unknown,
+  related: (current: Record<string, unknown>) => unknown[],
+) {
+  const pending = [error],
+    visited = new Set<object>();
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (!isErrorObject(current) || visited.has(current)) {
+      continue;
+    }
+    visited.add(current);
+    yield current;
+    pending.push(current["cause"]);
+    for (const nested of related(current)) {
+      pending.push(nested);
+    }
+  }
+}
 export function hasErrorCode(error: unknown, code: string) {
   return error instanceof Error && "code" in error && error.code === code;
 }

@@ -3,6 +3,7 @@ import type { StructuredToolInterface } from "@langchain/core/tools";
 import type { LangGraphRunnableConfig } from "@langchain/langgraph";
 import { raceSignal } from "race-signal";
 
+import { errorMessage } from "../failures/thrownValues";
 import { requireCallId } from "../hooks/plan";
 import { localize } from "../i18n/server";
 import { findMcpStdioUnavailable } from "../infrastructure/mcp/client/availability";
@@ -60,12 +61,7 @@ export function createToolInvoker(
       if (unavailable) {
         throw unavailable;
       }
-      return toolMessage(
-        error instanceof Error ? error.message || error.name : String(error),
-        call,
-        callId,
-        "error",
-      );
+      return toolMessage(errorMessage(error), call, callId, "error");
     } finally {
       execution?.complete();
     }

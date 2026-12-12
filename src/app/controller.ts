@@ -12,9 +12,9 @@ import { enqueueMessageWithAttachments } from "./attachments/message";
 import { DraftStorage } from "./composition/draftStorage";
 import type { ForkPoint } from "./contracts/commands";
 import { AppEvents } from "./events";
-import { activateFileLink } from "./fileLinks/launch";
 import { controllerSessionInfo, createControllerHosts } from "./hostCoordination";
 import type { AppHosts } from "./hosts";
+import { activateFileLink } from "./launch";
 import { ObservedSessions } from "./observedSessions";
 import type { PredictionService } from "./prediction/service";
 import { createSessionPredictions } from "./prediction/settingsSource";
@@ -154,8 +154,8 @@ export class AppController {
   async materializeFork(sessionId: string, point: ForkPoint) {
     const session = this.registry.require(sessionId),
       id = await materializeAppFork(this.database, {
-        point,
         pauseSource: () => this.control(sessionId, "pause"),
+        point,
         profiles: session.profiles,
         sourceSessionId: sessionId,
         workspace: session.workspace,

@@ -1,4 +1,5 @@
 import { localize } from "../../i18n";
+import { lineBreakPattern } from "../../lineBreaks";
 const markerPattern =
   /(?:[{[<(@%]+[\t\p{Zs}]*)?lnbrk[\t\p{Zs}]*[-_:./\\]*[\t\p{Zs}]*(?<index>\d+)(?:[\t\p{Zs}]*[}\]>)@%]+)?/giu;
 interface LineBreakMarker {
@@ -11,10 +12,10 @@ interface MarkerMatch {
   start: number;
 }
 export function encodeTranslationLineBreaks(source: string) {
-  const lineBreakCount = source.match(/\r\n|\n|\r/g)?.length ?? 0,
+  const lineBreakCount = source.match(lineBreakPattern)?.length ?? 0,
     firstIndex = availableMarkerIndex(source, lineBreakCount),
     markers: LineBreakMarker[] = [],
-    encoded = source.replaceAll(/\r\n|\n|\r/g, () => {
+    encoded = source.replaceAll(lineBreakPattern, () => {
       const index = firstIndex + markers.length,
         token = ` {{lnbrk_${index.toString()}}} `;
       markers.push({ index, token });

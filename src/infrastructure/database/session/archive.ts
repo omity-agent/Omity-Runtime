@@ -8,15 +8,14 @@ export class UserMessageArchive {
     mkdirSync(this.directory, { recursive: true });
     const occupied = new Set(readdirSync(this.directory));
     for (let id = 0; ; id += 1) {
-      if (!occupied.has(`${id.toString()}.txt`)) {
-        const path = this.path(id);
-        try {
-          writeFileSync(path, content, { encoding: "utf8", flag: "wx" });
-          return path;
-        } catch (error) {
-          if (!hasErrorCode(error, "EEXIST")) {
-            throw error;
-          }
+      if (occupied.has(`${id.toString()}.txt`)) {
+        continue;
+      }
+      try {
+        return this.write(id, content);
+      } catch (error) {
+        if (!hasErrorCode(error, "EEXIST")) {
+          throw error;
         }
       }
     }
@@ -25,8 +24,7 @@ export class UserMessageArchive {
     mkdirSync(this.directory, { recursive: true });
     using rollback = new DisposableStack();
     for (const [id, content] of contents.entries()) {
-      const path = this.path(id);
-      writeFileSync(path, content, { encoding: "utf8", flag: "wx" });
+      const path = this.write(id, content);
       rollback.defer(() => this.remove(path));
     }
     rollback.move();
@@ -34,7 +32,9 @@ export class UserMessageArchive {
   remove(path: string) {
     rmSync(path, { force: true });
   }
-  private path(id: number) {
-    return resolve(this.directory, `${id.toString()}.txt`);
+  private write(id: number, content: string) {
+    const path = resolve(this.directory, `${id.toString()}.txt`);
+    writeFileSync(path, content, { flag: "wx" });
+    return path;
   }
 }

@@ -7,10 +7,10 @@ import CodeMirror from "@uiw/react-codemirror";
 import { useLayoutEffect, useMemo, useReducer } from "react";
 import { token } from "styled-system/tokens";
 
-import { markdownSyntax } from "../../Markdown/syntax";
 import type { InputDirection } from "./candidateBrowsing";
 import { EditorHandlerStore, editorInteractions } from "./interactions";
 import { editorFrame, editorTheme } from "./presentation";
+import { markdownSyntax } from "./syntax";
 const basicSetup = {
   autocompletion: false,
   foldGutter: false,

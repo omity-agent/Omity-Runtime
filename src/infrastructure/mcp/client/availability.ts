@@ -1,3 +1,4 @@
+import { errorChain } from "../../../failures/thrownValues";
 import { localize } from "../../../i18n/server";
 const processExitedCode = "MCP_STDIO_PROCESS_EXITED",
   unavailableCode = "MCP_STDIO_UNAVAILABLE";
@@ -30,29 +31,10 @@ export class McpStdioUnavailableError extends Error {
   }
 }
 export function findMcpStdioUnavailable(error: unknown): McpStdioUnavailableError | undefined {
-  const pending = [error],
-    visited = new Set<unknown>();
-  while (pending.length > 0) {
-    const current = pending.pop();
-    if (current !== undefined && !visited.has(current)) {
-      visited.add(current);
-      if (current instanceof McpStdioUnavailableError) {
-        return current;
-      }
-      if (isRecord(current)) {
-        if (current["cause"] !== undefined) {
-          pending.push(current["cause"]);
-        }
-        if (Array.isArray(current["errors"])) {
-          for (const failure of current["errors"]) {
-            pending.push(failure);
-          }
-        }
-      }
+  for (const current of errorChain(error, ({ errors }) => (Array.isArray(errors) ? errors : []))) {
+    if (current instanceof McpStdioUnavailableError) {
+      return current;
     }
   }
   return undefined;
-}
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }

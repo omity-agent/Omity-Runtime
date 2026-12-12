@@ -131,9 +131,11 @@ test("compact layout keeps setup, navigation and message preview controls usable
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const content = [
       '~~~svg\n<svg viewBox="0 0 20 20"><rect width="20" height="20" fill="#7ac"/></svg>\n~~~',
-      "```mermaid\nflowchart TD\n  A --> B\n```",
+      "```mermaid\nflowchart RL\n  A[Start] --> B[Process] --> C[Review] --> D[Finish]\n```",
     ].join("\n\n"),
-    diagrams = page.getByRole("img", { name: /^(?:SVG|Mermaid) 图表$/u });
+    image = page.getByRole("img", { name: "SVG 图表" }),
+    mermaid = page.getByRole("figure", { name: "Mermaid 图表" }),
+    diagrams = image.or(mermaid);
   await page.route("**/api/sessions/working/transcript", (route) =>
     route.fulfill({
       json: {
@@ -155,12 +157,17 @@ test("compact layout keeps setup, navigation and message preview controls usable
   );
   await history.getByRole("link", { name: "Working" }).click();
   await browserExpect(diagrams).toHaveCount(2, { timeout: 15_000 });
-  await Promise.all(
-    (await diagrams.all()).map(async (image) => {
-      await image.evaluate((img: HTMLImageElement) => img.decode());
-      await browserExpect(image).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    }),
-  );
+  await image.evaluate((img: HTMLImageElement) => img.decode());
+  const chart = mermaid.locator("svg"),
+    start = chart.getByText("Start", { exact: true }),
+    finish = chart.getByText("Finish", { exact: true });
+  await browserExpect(start).toBeVisible();
+  expect((await start.boundingBox())!.y).toBeLessThan((await finish.boundingBox())!.y);
+  await setPreparationLayout(page, "wide");
+  await browserExpect
+    .poll(async () => (await start.boundingBox())!.x < (await finish.boundingBox())!.x)
+    .toBe(true);
+  await setPreparationLayout(page, "compact");
   await page.keyboard.down("Control");
   await browserExpect(diagrams).toHaveCount(2);
   await page.keyboard.up("Control");

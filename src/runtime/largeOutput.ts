@@ -1,13 +1,12 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type MessageContent, ToolMessage } from "@langchain/core/messages";
 import { isPlainObject as isRecord } from "es-toolkit";
 
-import { hasErrorCode } from "../failures/thrownValues";
 import { localize } from "../i18n/server";
 import { resolveSessionPaths } from "../infrastructure/configuration/sessionPaths";
-import { claimShortIdAsync } from "../infrastructure/randomId";
+import { writeUniqueFile } from "../infrastructure/exclusiveCreation";
 import { inspectToolTextContent } from "./outputText";
 import { countTokens } from "./tokenizer";
 interface LargeToolOutputOptions {
@@ -75,18 +74,5 @@ function mergeMetadata(
 async function writeLargeToolOutput(content: string, sessionId: string) {
   const dir = join(resolveSessionPaths(sessionId).dir, "large_output");
   await mkdir(dir, { recursive: true });
-  let path = "";
-  await claimShortIdAsync(async (id) => {
-    path = join(dir, `${id}.txt`);
-    try {
-      await writeFile(path, content, { encoding: "utf8", flag: "wx" });
-      return true;
-    } catch (error) {
-      if (hasErrorCode(error, "EEXIST")) {
-        return false;
-      }
-      throw error;
-    }
-  });
-  return path;
+  return writeUniqueFile(dir, ".txt", content);
 }

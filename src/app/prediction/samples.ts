@@ -5,8 +5,7 @@ import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import { localize } from "../../i18n/server";
 import { decodeMessage } from "../../infrastructure/database/records/transcript/messages/hydration";
 import { queryAll } from "../../infrastructure/database/sqlite/connection";
-import { contentToText } from "../../runtime/content";
-import { messageContentToText } from "../../runtime/modelContent";
+import { contentToText, messageContentToText } from "../../runtime/content";
 import { countTokens } from "../../runtime/tokenizer";
 interface MessageRow {
   created_at: number;

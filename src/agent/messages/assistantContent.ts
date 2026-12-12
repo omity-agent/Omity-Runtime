@@ -1,8 +1,9 @@
-import type { AIMessage, MessageContent } from "@langchain/core/messages";
+import type { AIMessage } from "@langchain/core/messages";
 import { assistantModelMessageSchema, type ModelMessage } from "ai";
 import { isJSONValue } from "es-toolkit";
 
 import { localize } from "../../i18n/server";
+import { contentToText, modelText } from "../../runtime/content";
 export type ModelAssistantContent = Extract<ModelMessage, { role: "assistant" }>["content"];
 export type ModelAssistantPart = Exclude<ModelAssistantContent, string>[number];
 export type StoredAssistantPart = Extract<
@@ -31,20 +32,26 @@ export function assistantContent(message: AIMessage): StoredAssistantPart[] {
     }
     return parsed.data.content;
   }
-  const text = textContent(message.content);
+  const text = modelText(message.content);
   return text ? [{ text, type: "text" }] : [];
 }
-export function textContent(content: MessageContent) {
-  if (typeof content === "string") {
-    return content;
+type ToolResult = Extract<StoredAssistantPart, { type: "tool-result" }>;
+export function toolResultText(
+  output: ToolResult["output"],
+  formatJson: (value: unknown) => string,
+) {
+  switch (output.type) {
+    case "text":
+    case "error-text": {
+      return output.value;
+    }
+    case "json":
+    case "error-json": {
+      return formatJson(output.value);
+    }
+    case "execution-denied": {
+      return output.reason ?? localize("agent:stream.toolRejected");
+    }
   }
-  return content
-    .flatMap((part) =>
-      typeof part === "string"
-        ? [part]
-        : part.type === "text" && typeof part["text"] === "string"
-          ? [part["text"]]
-          : [],
-    )
-    .join("");
+  return contentToText(output.value);
 }

@@ -4,8 +4,7 @@ import { AIMessage } from "@langchain/core/messages";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { contentToText } from "../../../../runtime/content";
-import { messageContentToText } from "../../../../runtime/modelContent";
+import { contentToText, messageContentToText } from "../../../../runtime/content";
 import { inputPredictions } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
 import { decodeMessage } from "../transcript/messages/hydration";

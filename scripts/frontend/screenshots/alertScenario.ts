@@ -104,19 +104,17 @@ function message(
   };
 }
 export async function waitForAlertContent(page: Page, withFlowchart: boolean) {
-  const diagrams = withFlowchart ? ["SVG", "Mermaid"] : ["SVG"];
+  const diagram = (language: string) =>
+    page.getByRole(language === "SVG" ? "img" : "figure", {
+      exact: true,
+      name: localize("conversation:diagram.label", { language }),
+    });
   await Promise.all([
     page.locator(".katex-display .katex-html").waitFor(),
     page
       .getByRole("button", { exact: true, name: localize("conversation:toolCall", { toolName }) })
       .waitFor(),
-    ...diagrams.map((language) =>
-      page
-        .getByRole("img", {
-          exact: true,
-          name: localize("conversation:diagram.label", { language }),
-        })
-        .evaluate((image: HTMLImageElement) => image.decode()),
-    ),
+    diagram("SVG").evaluate((image: HTMLImageElement) => image.decode()),
+    withFlowchart && diagram("Mermaid").locator("svg").waitFor(),
   ]);
 }

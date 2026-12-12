@@ -97,7 +97,7 @@ export class ResponsesWebsocketError extends Error {
       }
     }
     this.eventMessage =
-      eventMessage && eventMessage !== closeReason && eventMessage !== errorMessage(cause)
+      eventMessage && eventMessage !== closeReason && eventMessage !== trimmedCauseMessage(cause)
         ? eventMessage
         : undefined;
     this.isRetryable = opened
@@ -145,7 +145,7 @@ function describeAttempt(
     ...(attempt.status === undefined ? {} : { status: attempt.status }),
   };
 }
-function errorMessage(error: unknown) {
+function trimmedCauseMessage(error: unknown) {
   if (error instanceof Error) {
     return error.message.trim();
   }

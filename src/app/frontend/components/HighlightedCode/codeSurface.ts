@@ -26,7 +26,6 @@ export const block = cva({
   },
   defaultVariants: { layout: "contained", showCopy: true },
   variants: {
-    showCopy: { true: { paddingInlineEnd: "12" } },
     layout: {
       contained: { maxHeight: "toolOutput", overflow: "auto", whiteSpace: "pre" },
       flow: {
@@ -36,6 +35,7 @@ export const block = cva({
         whiteSpace: "pre-wrap",
       },
     },
+    showCopy: { true: { paddingInlineEnd: "12" } },
   },
 });
 export const codeElement = cva({

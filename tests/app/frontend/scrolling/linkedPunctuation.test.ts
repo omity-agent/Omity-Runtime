@@ -39,12 +39,12 @@ test("linked code preserves punctuation through streaming and syntax retokenizat
         language,
         streamId: "linked-punctuation",
       });
-    for (const html of [undefined, result.lines[0]]) {
+    for (const tokens of [undefined, result.lines[0]]) {
       await page.evaluate((frame) => globalThis.window.renderLinkedFrame(frame), {
         code,
-        html,
         language,
         matches,
+        tokens,
       });
       await settleLayout(page);
       for (const selector of ["[data-controlled-line]", "[data-streamed-code] code"]) {
@@ -59,14 +59,15 @@ test("linked code preserves punctuation through streaming and syntax retokenizat
 test("file path underlines follow each syntax fragment's text color", async () => {
   await using page = await session.open("append");
   const path = "src/feature.ts",
-    html =
-      '<span style="color: var(--colors-syntax-string)">src/</span>' +
-      '<span style="color: var(--colors-syntax-keyword)">feature.ts</span>';
+    tokens = [
+      { style: { color: "var(--colors-syntax-string)" }, text: "src/" },
+      { style: { color: "var(--colors-syntax-keyword)" }, text: "feature.ts" },
+    ];
   await page.evaluate((frame) => globalThis.window.renderLinkedFrame(frame), {
     code: path,
-    html,
     language: "plaintext",
     matches: [{ kind: "file" as const, path, position: { end: path.length, start: 0 } }],
+    tokens,
   });
   await settleLayout(page);
   const fragments = await page.locator("[data-controlled-line] button").evaluate((button) =>

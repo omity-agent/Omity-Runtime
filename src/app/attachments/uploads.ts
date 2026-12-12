@@ -1,11 +1,10 @@
-import { mkdir, open, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { DomainError } from "../../failures/domain";
-import { hasErrorCode } from "../../failures/thrownValues";
 import { serverI18n } from "../../i18n/server";
 import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
-import { claimShortIdAsync } from "../../infrastructure/randomId";
+import { writeUniqueFile } from "../../infrastructure/exclusiveCreation";
 import {
   attachmentIds,
   type AttachmentSettings,
@@ -33,23 +32,9 @@ export async function withSavedAttachments<Result>(
   }
   for (const { id, file } of selected) {
     const bytes = new Uint8Array(await file.arrayBuffer()),
-      suffix = fileSuffix(file.name),
-      pathFor = (fileId: string) => join(directory, `${fileId}${suffix}`),
-      fileId = await claimShortIdAsync(async (candidate) => {
-        const path = pathFor(candidate);
-        try {
-          await using target = await open(path, "wx");
-          rollback.defer(() => rm(path, { force: true }));
-          await target.writeFile(bytes);
-        } catch (error) {
-          if (hasErrorCode(error, "EEXIST")) {
-            return false;
-          }
-          throw error;
-        }
-        return true;
-      });
-    paths.set(id, pathFor(fileId));
+      path = await writeUniqueFile(directory, fileSuffix(file.name), bytes);
+    rollback.defer(() => rm(path, { force: true }));
+    paths.set(id, path);
   }
   const result = await consume((content) =>
     replaceAttachmentPlaceholders(content, (id) => {

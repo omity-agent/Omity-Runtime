@@ -4,9 +4,14 @@ import { isPlainObject as isRecord } from "es-toolkit";
 
 import { trimFreeformInput } from "../../fileLinks/toolInput";
 import { localize } from "../../i18n/server";
+import { modelText } from "../../runtime/content";
 import type { ModelApi } from "../../types";
 import { reportedModelUsage } from "../model/usage/providerCounts";
-import { isStoredAssistantPart, type ModelAssistantContent } from "./assistantContent";
+import {
+  isStoredAssistantPart,
+  type ModelAssistantContent,
+  toolResultText,
+} from "./assistantContent";
 import { omitToolItemIds } from "./providerOptions";
 export function fromModelMessages(
   messages: ModelMessage[],
@@ -24,7 +29,7 @@ export function fromModelMessages(
             aiSdkContent: storedAssistantContent(message.content),
             ...(providerOptions ? { aiSdkToolProviderOptions: providerOptions } : {}),
           },
-          content: assistantText(message.content),
+          content: modelText(message.content),
           id: `${assistantId}:assistant:${index.toString()}`,
           response_metadata: usage ? { usage: reportedModelUsage(usage, api) } : undefined,
           tool_calls: toolCalls(message.content),
@@ -35,7 +40,7 @@ export function fromModelMessages(
         if (part.type === "tool-result") {
           result.push(
             new ToolMessage({
-              content: outputText(part.output),
+              content: toolResultText(part.output, JSON.stringify),
               id: `${assistantId}:tool:${part.toolCallId}`,
               name: part.toolName,
               tool_call_id: part.toolCallId,
@@ -53,11 +58,6 @@ function storedAssistantContent(content: ModelAssistantContent) {
   return typeof content === "string"
     ? [{ text: content, type: "text" as const }]
     : content.filter(isStoredAssistantPart);
-}
-function assistantText(content: ModelAssistantContent) {
-  return typeof content === "string"
-    ? content
-    : content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("");
 }
 function toolCalls(content: ModelAssistantContent): ToolCall[] {
   if (typeof content === "string") {
@@ -101,20 +101,4 @@ function toolProviderOptions(content: ModelAssistantContent) {
     return providerOptions ? [[part.toolCallId, providerOptions] as const] : [];
   });
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
-}
-type ToolResult = Extract<
-  Extract<ModelMessage, { role: "tool" }>["content"][number],
-  { type: "tool-result" }
->;
-function outputText(output: ToolResult["output"]) {
-  if (output.type === "text" || output.type === "error-text") {
-    return output.value;
-  }
-  if (output.type === "json" || output.type === "error-json") {
-    return JSON.stringify(output.value);
-  }
-  if (output.type === "execution-denied") {
-    return output.reason ?? localize("agent:stream.toolRejected");
-  }
-  return output.value.flatMap((part) => ("text" in part ? [part.text] : [])).join("");
 }

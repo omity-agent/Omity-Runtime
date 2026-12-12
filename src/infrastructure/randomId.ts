@@ -14,14 +14,3 @@ export function claimShortId(
     }
   }
 }
-export async function claimShortIdAsync(
-  claim: (id: string) => Promise<boolean>,
-  generate: () => string = createShortId,
-) {
-  for (;;) {
-    const id = generate();
-    if (await claim(id)) {
-      return id;
-    }
-  }
-}

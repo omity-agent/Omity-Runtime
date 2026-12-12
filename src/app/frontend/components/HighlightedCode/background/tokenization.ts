@@ -1,9 +1,10 @@
 import { ShikiStreamTokenizer } from "@shikijs/stream";
 import wasmURL from "@yorganci/magika-burn/magika_bg.wasm" with { type: "file" };
 import init, { MagikaModel } from "@yorganci/magika-burn/web";
-import { escape as escapeHtml, once } from "es-toolkit";
+import { once, toCamelCaseKeys } from "es-toolkit";
+import type { CSSProperties } from "react";
 import { type BundledLanguage, bundledLanguages, createHighlighter, type Highlighter } from "shiki";
-import { getTokenStyleObject, stringifyTokenStyle, type ThemedToken } from "shiki/core";
+import { getTokenStyleObject, type ThemedToken } from "shiki/core";
 
 import { syntaxTheme, syntaxThemeName } from "./palette";
 export interface HighlightInput {
@@ -11,18 +12,22 @@ export interface HighlightInput {
   language?: string;
   streamId: string;
 }
+export interface HighlightToken {
+  style?: CSSProperties;
+  text: string;
+}
 export interface HighlightResult {
   language: string;
-  lines: string[];
+  lines: HighlightToken[][];
 }
 type LanguageDetector = (code: string) => Promise<string>;
 type SyntaxLanguage = BundledLanguage | "text";
 interface StreamState {
   code: string;
   language: SyntaxLanguage;
-  lines: string[];
+  lines: HighlightToken[][];
   requestedLanguage?: string;
-  stableLines: string[];
+  stableLines: HighlightToken[][];
   tokenizer: ShikiStreamTokenizer;
 }
 const languageAliases: Record<string, BundledLanguage> = {
@@ -45,7 +50,7 @@ export function createCodeHighlighter(detect: LanguageDetector = detectWithMagik
         input.code.startsWith(previous.code)
       ) {
         if (input.code !== previous.code) {
-          previous.lines = await appendMarkup(previous, input.code.slice(previous.code.length));
+          previous.lines = await appendCode(previous, input.code.slice(previous.code.length));
           previous.code = input.code;
         }
         return { language, lines: previous.lines };
@@ -61,10 +66,10 @@ export function createCodeHighlighter(detect: LanguageDetector = detectWithMagik
           language,
           lines: [],
           requestedLanguage,
-          stableLines: [""],
+          stableLines: [[]],
           tokenizer,
         };
-      state.lines = await appendMarkup(state, input.code);
+      state.lines = await appendCode(state, input.code);
       streams.set(input.streamId, state);
       return { language, lines: state.lines };
     },
@@ -123,31 +128,31 @@ async function detectWithMagika(code: string) {
   const detector = await loadDetector();
   return detector.identifyBytes(new TextEncoder().encode(code)).output.label;
 }
-async function appendMarkup(state: StreamState, code: string) {
+async function appendCode(state: StreamState, code: string) {
   const { stable, unstable } = await state.tokenizer.enqueue(code);
   appendTokens(state.stableLines, stable);
-  return appendTokens([...state.stableLines], unstable);
-}
-function appendTokens(lines: string[], tokens: ThemedToken[]) {
-  for (const token of tokens) {
-    const pieces = token.content.split("\n");
-    for (const [index, piece] of pieces.entries()) {
-      if (index > 0) {
-        lines.push("");
-      }
-      lines[lines.length - 1] += tokenMarkup(piece, token);
-    }
-  }
+  const lines = [...state.stableLines];
+  lines[lines.length - 1] = [...lines.at(-1)!];
+  appendTokens(lines, unstable);
   return lines;
 }
-function tokenMarkup(content: string, token: ThemedToken) {
-  if (!content) {
-    return "";
+function appendTokens(lines: HighlightToken[][], tokens: ThemedToken[]) {
+  let line = lines.at(-1)!;
+  for (const token of tokens) {
+    const style =
+      token.fontStyle || token.bgColor
+        ? toCamelCaseKeys(getTokenStyleObject(token))
+        : { color: token.color };
+    for (const [index, text] of token.content.split("\n").entries()) {
+      if (index > 0) {
+        line = [];
+        lines.push(line);
+      }
+      if (text) {
+        line.push({ style, text });
+      }
+    }
   }
-  const style = stringifyTokenStyle(getTokenStyleObject(token));
-  return style
-    ? `<span style="${escapeHtml(style)}">${escapeHtml(content)}</span>`
-    : escapeHtml(content);
 }
 function normalizeLanguage(language?: string) {
   return language

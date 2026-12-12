@@ -1,5 +1,5 @@
 import { localize } from "../../i18n";
-import { encodeTranslationLineBreaks } from "./lineBreaks";
+import { encodeTranslationLineBreaks } from "./markers";
 interface BrowserTranslator {
   translate: (text: string, signal?: AbortSignal) => Promise<string | null>;
 }

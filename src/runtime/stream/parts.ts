@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { createReasoningStreamState, type ReasoningStreamState } from "../content";
+import { createReasoningStreamState, type ReasoningStreamState } from "../reasoning";
 type SequentialPartKind = "assistant_reasoning_delta" | "assistant_text_delta";
 interface StreamPartState {
   messageId: string;

@@ -3,6 +3,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import { DomainError, type DomainErrorCode } from "../../failures/domain";
 import { isTerminalErrorSuppressed } from "../../failures/output";
+import { errorMessage } from "../../failures/thrownValues";
 import { localize } from "../../i18n/server";
 import { McpLoadError } from "../../infrastructure/mcp/failures/reportConstruction";
 import type { McpLoadDetails } from "../../infrastructure/mcp/failures/wireFormat";
@@ -87,12 +88,6 @@ function normalizeError(error: unknown) {
     return new HttpError(500, error.message, error.code, error.details);
   }
   return new HttpError(500, errorMessage(error), "INTERNAL_ERROR");
-}
-function errorMessage(error: unknown) {
-  if (error instanceof Error) {
-    return error.message || error.name;
-  }
-  return String(error);
 }
 function httpCode(status: ContentfulStatusCode): ApiErrorCode {
   if (status === 400) {

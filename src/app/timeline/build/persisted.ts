@@ -39,7 +39,7 @@ function prepare(messages: DisplayMessage[]) {
     visible = messages.flatMap((message, index) =>
       message.role === "tool"
         ? []
-        : [{ message, complete: batchLengthAt(messages, index) !== undefined }],
+        : [{ complete: batchLengthAt(messages, index) !== undefined, message }],
     );
   let previous: ReturnType<typeof render> | undefined;
   return (events: DisplayEvent[], links: FileLinkSet[], translations: ReasoningTranslation[]) => {

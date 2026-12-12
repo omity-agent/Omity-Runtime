@@ -1,10 +1,7 @@
-import { commonmarkLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { highlightCode, tags } from "@lezer/highlight";
-import { escape as escapeHtml } from "es-toolkit";
+import { tags } from "@lezer/highlight";
 import { css } from "styled-system/css";
 
-import type { HighlightedCodeResult } from "../HighlightedCode/background/dispatch";
 const title = css({ color: "syntax.title", fontWeight: "bold" }),
   strong = css({ color: "syntax.number", fontWeight: "bold" }),
   emphasis = css({ color: "syntax.keyword", fontStyle: "italic" }),
@@ -30,24 +27,3 @@ const title = css({ color: "syntax.title", fontWeight: "bold" }),
     { class: separator, tag: tags.contentSeparator },
   ]);
 export const markdownSyntax = syntaxHighlighting(markdownHighlight);
-export function highlightMarkdownSource(code: string): HighlightedCodeResult {
-  const lines = [""];
-  highlightCode(
-    code,
-    commonmarkLanguage.parser.parse(code),
-    markdownHighlight,
-    (text, classes) => {
-      const escaped = escapeHtml(text);
-      lines[lines.length - 1] += classes ? `<span class="${classes}">${escaped}</span>` : escaped;
-    },
-    () => {
-      lines.push("");
-    },
-  );
-  return {
-    code,
-    language: "markdown",
-    lines,
-    sourceLines: code.split("\n"),
-  };
-}

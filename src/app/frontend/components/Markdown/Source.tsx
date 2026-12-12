@@ -1,26 +1,20 @@
-import { createContext, Fragment, useMemo } from "react";
+import { createContext, useMemo } from "react";
 
-import { codeLines, HighlightedLine } from "../HighlightedCode/lines";
+import { codeLines, FlowLines } from "../HighlightedCode/lines";
+import { useHighlight } from "../HighlightedCode/useHighlight";
 import { source, sourceCode } from "./proseLayout";
-import { highlightMarkdownSource } from "./syntax";
 export const MarkdownSourceContext = createContext(false);
 export function MarkdownSource({ content }: { content: string }) {
-  const lines = useMemo(() => codeLines(content, []), [content]),
-    highlight = useMemo(() => highlightMarkdownSource(content), [content]);
+  const lines = useMemo(() => codeLines(content), [content]),
+    highlight = useHighlight(content, "markdown");
   return (
     <pre className={source}>
       <code className={sourceCode}>
-        {lines.map((line, index) => (
-          <Fragment key={line.start}>
-            <HighlightedLine
-              appendOnly={false}
-              highlight={highlight}
-              line={line}
-              lineIndex={index}
-            />
-            {index < lines.length - 1 ? "\n" : null}
-          </Fragment>
-        ))}
+        <FlowLines
+          appendOnly={highlight !== undefined && content.startsWith(highlight.code)}
+          lines={lines}
+          highlight={highlight}
+        />
       </code>
     </pre>
   );

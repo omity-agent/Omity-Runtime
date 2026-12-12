@@ -1,5 +1,6 @@
 import { type loadMcpTools, ToolException } from "@langchain/mcp-adapters";
 
+import { errorMessage } from "../../../failures/thrownValues";
 import { localize } from "../../../i18n/server";
 import type { McpOperations } from "../client/protocol";
 type LangChainClient = Parameters<typeof loadMcpTools>[1];
@@ -27,10 +28,4 @@ export function langChainClient(client: McpOperations): LangChainClient {
   };
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- loadMcpTools requires the SDK client type but only uses these MCP operations.
   return adapter as LangChainClient;
-}
-function errorMessage(error: unknown) {
-  if (error instanceof Error) {
-    return error.message || error.name;
-  }
-  return String(error);
 }

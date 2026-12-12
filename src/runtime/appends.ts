@@ -1,4 +1,5 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
+import { isPlainObject } from "es-toolkit";
 
 import { historyInput } from "../agent/graph/historyInput";
 import { localize } from "../i18n/server";
@@ -98,7 +99,7 @@ function blocksAppend(plan: unknown) {
   return (
     plan !== null &&
     plan !== undefined &&
-    (!isRecord(plan) || plan["kind"] !== "agent" || plan["when"] !== "after")
+    (!isPlainObject(plan) || plan["kind"] !== "agent" || plan["when"] !== "after")
   );
 }
 function pendingUserIds(state: BoundaryState) {
@@ -117,7 +118,4 @@ function hasPendingTools(state: BoundaryState) {
     ),
     lastAi = messages.findLast((message) => AIMessage.isInstance(message));
   return Boolean(lastAi?.tool_calls?.some((call) => !call.id || !toolIds.has(call.id)));
-}
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }

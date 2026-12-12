@@ -5,8 +5,8 @@ import { localize } from "../i18n/server";
 import { consumeStepControlRecord } from "../infrastructure/database/records/session/metadata";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
 import type { QueuedInput } from "../types";
+import { messageContentToText } from "./content";
 import type { HostContext } from "./context";
-import { messageContentToText } from "./modelContent";
 export class CanceledRunError extends Error {
   override readonly name = "CanceledRunError";
 }

@@ -6,6 +6,12 @@ export function resolveConfiguredPath(root: string, path: string) {
   const expanded = untildify(path);
   return isAbsolute(expanded) ? resolve(expanded) : resolve(root, expanded);
 }
+export function isWithin(parent: string, path: string) {
+  return !outsideRoot(relative(parent, path));
+}
+function outsideRoot(path: string) {
+  return path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path);
+}
 export function abbreviateHomePath(path: string) {
   if (!isAbsolute(path)) {
     return path;
@@ -14,7 +20,7 @@ export function abbreviateHomePath(path: string) {
   if (fromHome === "") {
     return "~";
   }
-  if (fromHome === ".." || fromHome.startsWith(`..${sep}`) || isAbsolute(fromHome)) {
+  if (outsideRoot(fromHome)) {
     return path;
   }
   return `~/${fromHome.replaceAll("\\", "/")}`;

@@ -9,6 +9,7 @@ import {
   retryableMessages,
   retryableNames,
 } from "../failures/classification";
+import { errorChain, isErrorObject } from "../failures/thrownValues";
 import { localize } from "../i18n/server";
 export class ModelEmptyResponseError extends Error {
   override readonly name = "ModelEmptyResponseError";
@@ -17,60 +18,50 @@ export class ModelEmptyResponseError extends Error {
   }
 }
 export function isRetryableModelError(error: unknown): boolean {
-  const pending = [error],
-    visited = new Set<unknown>();
   let retryable = false;
-  while (pending.length > 0) {
-    const current = pending.pop();
-    if (isNetworkError(current)) {
+  for (const current of errorChain(error, modelErrorFields)) {
+    retryable ||= isNetworkError(current) || current["isRetryable"] === true;
+    const { type } = current;
+    if (typeof type === "string") {
+      if (nonRetryableApiErrorTypes.has(type)) {
+        return false;
+      }
+      if (retryableApiErrorTypes.has(type)) {
+        retryable = true;
+      }
+    }
+    const { name } = current;
+    if (typeof name === "string" && retryableNames.has(name)) {
+      const metadata = isErrorObject(current["details"]) ? current["details"] : current;
+      if (metadata["isRetryable"] === false) {
+        return false;
+      }
       retryable = true;
     }
-    if (isRecord(current) && !visited.has(current)) {
-      visited.add(current);
-      if (current["isRetryable"] === true) {
-        retryable = true;
-      }
-      const { type } = current;
-      if (typeof type === "string") {
-        if (nonRetryableApiErrorTypes.has(type)) {
-          return false;
-        }
-        if (retryableApiErrorTypes.has(type)) {
-          retryable = true;
-        }
-      }
-      const { name } = current;
-      if (typeof name === "string" && retryableNames.has(name)) {
-        const metadata = isRecord(current["details"]) ? current["details"] : current;
-        if (metadata["isRetryable"] === false) {
-          return false;
-        }
-        retryable = true;
-      }
-      const { code } = current;
-      if (typeof code === "string" && (retryableCodes.has(code) || retryableApiCodes.has(code))) {
-        retryable = true;
-      }
-      const { status } = current;
-      if (typeof status === "number" && retryableHttpStatuses.has(status)) {
-        retryable = true;
-      }
-      const { message } = current;
-      if (typeof message === "string" && retryableMessages.has(message)) {
-        retryable = true;
-      }
-      pending.push(
-        current["cause"],
-        current["error"],
-        current["details"],
-        current["data"],
-        current["value"],
-        current["response"],
-        parseResponseBody(current["responseBody"]),
-      );
+    const { code } = current;
+    if (typeof code === "string" && (retryableCodes.has(code) || retryableApiCodes.has(code))) {
+      retryable = true;
+    }
+    const { status } = current;
+    if (typeof status === "number" && retryableHttpStatuses.has(status)) {
+      retryable = true;
+    }
+    const { message } = current;
+    if (typeof message === "string" && retryableMessages.has(message)) {
+      retryable = true;
     }
   }
   return retryable;
+}
+function modelErrorFields(current: Record<string, unknown>) {
+  return [
+    current["error"],
+    current["details"],
+    current["data"],
+    current["value"],
+    current["response"],
+    parseResponseBody(current["responseBody"]),
+  ];
 }
 function parseResponseBody(responseBody: unknown): unknown {
   if (typeof responseBody !== "string" || !responseBody) {
@@ -81,7 +72,4 @@ function parseResponseBody(responseBody: unknown): unknown {
   } catch {
     return undefined;
   }
-}
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }

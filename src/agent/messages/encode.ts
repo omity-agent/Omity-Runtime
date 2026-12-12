@@ -4,10 +4,11 @@ import type { ModelMessage } from "ai";
 import { isPlainObject } from "es-toolkit";
 
 import { localize } from "../../i18n/server";
+import { modelText } from "../../runtime/content";
 import { freeformCallInput } from "../../runtime/freeform";
 import { modelToolOutput } from "../../runtime/multimodal";
 import type { ModelApi } from "../../types";
-import { assistantContent, type ModelAssistantPart, textContent } from "./assistantContent";
+import { assistantContent, type ModelAssistantPart } from "./assistantContent";
 import { isProviderOptions } from "./providerOptions";
 type ModelToolCallPart = Extract<ModelAssistantPart, { type: "tool-call" }>;
 export function toModelMessages(
@@ -16,7 +17,7 @@ export function toModelMessages(
 ): ModelMessage[] {
   return messages.map((message): ModelMessage => {
     if (HumanMessage.isInstance(message)) {
-      return { content: textContent(message.content), role: "user" };
+      return { content: modelText(message.content), role: "user" };
     }
     if (AIMessage.isInstance(message)) {
       return {

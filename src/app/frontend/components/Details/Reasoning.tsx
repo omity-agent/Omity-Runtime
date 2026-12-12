@@ -6,6 +6,7 @@ import { css } from "styled-system/css";
 
 import type { FilePathMatch } from "../../../../fileLinks/types";
 import type { ReasoningTranslation, TimelinePart } from "../../../timeline";
+import { normalizeLineBreaks } from "../../lineBreaks";
 import { MarkdownInline, MarkdownView } from "../Markdown";
 import { Frame } from "./Frame";
 const content = css({
@@ -63,13 +64,10 @@ function ReasoningTitle({ label, reasoning }: { label: string; reasoning: string
   ) : (
     <span className={summary}>
       <span className={summaryText}>
-        <MarkdownInline content={singleLineReasoning(reasoning)} />
+        <MarkdownInline content={normalizeLineBreaks(reasoning, " ")} />
       </span>
     </span>
   );
-}
-function singleLineReasoning(text: string) {
-  return text.replaceAll(/\r\n|[\r\n\u2028\u2029]/g, " ");
 }
 function preferredTranslation(
   part: Extract<TimelinePart, { type: "reasoning" }>,

@@ -57,7 +57,7 @@ export function persistedTimelineMessage(
       ),
       ...message.toolCalls.map((call) => ({
         ...toolPart(call, outputs, lifecycle, fileLinks),
-        batch: { messageId: message.id, complete },
+        batch: { complete, messageId: message.id },
       })),
     ],
   };

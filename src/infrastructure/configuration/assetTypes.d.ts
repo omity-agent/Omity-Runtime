@@ -22,7 +22,11 @@ declare module "#settings/interface/interaction.yaml" {
 declare module "#settings/interface/rendering.yaml" {
   const rendering: {
     code: { bufferSize: number; estimatedLineHeight: number };
-    mermaid: { theme: NonNullable<import("mermaid").MermaidConfig["theme"]> };
+    mermaid: {
+      flowchart: NonNullable<import("mermaid").MermaidConfig["flowchart"]>;
+      minimumScale: number;
+      theme: NonNullable<import("mermaid").MermaidConfig["theme"]>;
+    };
     transcript: { bufferSize: number; followThreshold: number; minimumScrollbarWidthPx: number };
   };
   export default rendering;

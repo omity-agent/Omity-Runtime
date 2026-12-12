@@ -36,11 +36,11 @@ const ioGrid = css({
     gap: "1",
   }),
   tokenCount = css({
-    fontFamily: "mono",
     flexGrow: 1,
-    paddingInlineStart: "1",
+    fontFamily: "mono",
     minWidth: "0",
     overflowWrap: "anywhere",
+    paddingInlineStart: "1",
   }),
   codeBlock = css({
     maxHeight: "toolOutput",
@@ -151,9 +151,9 @@ function Panel({
           {tokens === undefined ? t("tokens.unavailable") : formatTokens(t, tokens)}
         </span>
         <ForkButton source={source} messageId={messageId} />
-        {code !== undefined ? <CopyButton value={code} /> : null}
+        {code === undefined ? null : <CopyButton value={code} />}
       </div>
-      {code !== undefined ? (
+      {code === undefined ? null : (
         <HighlightedCode
           autoFollow={latest}
           className={codeBlock}
@@ -162,7 +162,7 @@ function Panel({
           language={language}
           showCopy={false}
         />
-      ) : null}
+      )}
       {children}
     </section>
   );

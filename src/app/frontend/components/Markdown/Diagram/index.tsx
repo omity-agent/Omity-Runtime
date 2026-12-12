@@ -2,9 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
-import { localize } from "../../i18n";
-import { reportError } from "../../services/errors";
-const image = css({
+import { localize } from "../../../i18n";
+import { reportError } from "../../../services/errors";
+const viewport = css({
+    minWidth: "0",
+    overflowX: "auto",
+    overscrollBehaviorX: "contain",
+    width: "full",
+  }),
+  image = css({
     display: "block",
     height: "auto",
     justifySelf: "start",
@@ -17,6 +23,7 @@ type DiagramLanguage = "mermaid" | "svg";
 interface DiagramResult {
   code: string;
   language: DiagramLanguage;
+  mount?: (host: HTMLDivElement) => () => void;
   image?: { alt?: string; src: string; width?: number; height?: number };
 }
 export function Diagram({ code, language }: { code: string; language: DiagramLanguage }) {
@@ -25,39 +32,44 @@ export function Diagram({ code, language }: { code: string; language: DiagramLan
     label = language === "svg" ? "SVG" : "Mermaid",
     showError = useCallback(() => setResult({ code, language }), [code, language, setResult]);
   useEffect(() => {
-    let cancelled = false;
-    const render = async () => {
-      try {
-        let markup = code;
-        if (language === "mermaid") {
-          const { buildMermaidSvg } = await import("./mermaidSvg");
-          if (cancelled) {
+    const controller = new AbortController(),
+      { signal } = controller,
+      render = async () => {
+        try {
+          if (language === "svg") {
+            setResult({ code, image: svgImage(code), language });
             return;
           }
-          markup = await buildMermaidSvg(code);
+          const { prepareMermaid } = await import("./inlineMermaid"),
+            mount = await prepareMermaid(code, signal);
+          if (!signal.aborted) {
+            setResult({ code, language, mount });
+          }
+        } catch (error: unknown) {
+          if (!signal.aborted) {
+            reportError(error, { language });
+            showError();
+          }
         }
-        if (!cancelled) {
-          setResult({ code, image: svgImage(markup), language });
-        }
-      } catch (error: unknown) {
-        if (!cancelled) {
-          reportError(error, { language });
-          showError();
-        }
-      }
-    };
+      };
     void render();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [code, language, showError]);
   if (result?.code !== code || result.language !== language) {
     return <output className={pendingText}>{t("diagram.rendering", { language: label })}</output>;
   }
-  if (!result.image) {
+  const { mount, image: renderedImage } = result;
+  if (mount) {
+    return (
+      <figure aria-label={t("diagram.label", { language: label })} className={viewport}>
+        <div ref={mount} />
+      </figure>
+    );
+  }
+  if (!renderedImage) {
     return <p className={errorText}>{t("diagram.invalid", { language: label })}</p>;
   }
-  const { alt, height, src, width } = result.image;
+  const { alt, height, src, width } = renderedImage;
   return (
     <img
       alt={alt ?? t("diagram.label", { language: label })}

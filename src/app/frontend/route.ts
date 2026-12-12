@@ -55,8 +55,8 @@ function pageFromHash(hash: string): Page {
       messageId > 0
     ) {
       return {
-        point: { messageId, side: edge ?? "before" },
         kind: "fork",
+        point: { messageId, side: edge ?? "before" },
         sourceSessionId: decodeURIComponent(source),
       };
     }

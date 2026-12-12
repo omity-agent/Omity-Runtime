@@ -39,12 +39,7 @@ function parseMcpContent(
   if (typeof content !== "string") {
     return null;
   }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content) as unknown;
-  } catch {
-    return { isError: false, value: content };
-  }
+  const parsed = parseStructuredString(content);
   if (isContentBlockArray(parsed)) {
     return { isError: false, value: parsed };
   }
@@ -71,7 +66,7 @@ function replaceTextBlocks(blocks: ContentBlock[], replacement: string): Message
 function blockText(block: ContentBlock): string | null {
   return isTextBlock(block) ? block.text : null;
 }
-function isTextBlock(
+export function isTextBlock(
   value: unknown,
 ): value is ContentBlock & { text: string; type: "input_text" | "text" } {
   return (
@@ -85,4 +80,22 @@ export function isContentBlockArray(value: unknown): value is ContentBlock[] {
 }
 function isContentBlock(value: unknown): value is ContentBlock {
   return isRecord(value) && typeof value["type"] === "string";
+}
+
+export function parseStructuredString(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return isStructuredContent(parsed) ? parsed : value;
+  } catch {
+    return value;
+  }
+}
+function isStructuredContent(value: unknown) {
+  return (
+    Array.isArray(value) ||
+    (isRecord(value) && (Array.isArray(value["content"]) || typeof value["type"] === "string"))
+  );
 }

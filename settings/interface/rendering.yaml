@@ -6,4 +6,10 @@ code:
   bufferSize: 192
   estimatedLineHeight: 24
 mermaid:
-  theme: dark
+  theme: base
+  flowchart:
+    minNodeWidth: 80
+    nodeSpacing: 32
+    rankSpacing: 40
+    padding: 12
+  minimumScale: 0.82

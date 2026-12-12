@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import { AIMessage, type BaseMessage, ToolMessage } from "@langchain/core/messages";
 
 import { localize } from "../i18n/server";
-import { contentToText, messageReasoning } from "../runtime/content";
+import { contentToText } from "../runtime/content";
 import { rawFreeformInput } from "../runtime/freeform";
+import { messageReasoning } from "../runtime/reasoning";
 import { formatToolInput } from "./toolInput";
 import type { FileLinkSurface } from "./types";
 interface FileLinkSource {

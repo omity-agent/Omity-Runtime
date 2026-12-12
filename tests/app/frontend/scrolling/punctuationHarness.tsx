@@ -4,11 +4,12 @@ import { createRoot } from "react-dom/client";
 
 import { FileLinkProvider } from "../../../../src/app/frontend/components/FileLink/context";
 import { HighlightedCode } from "../../../../src/app/frontend/components/HighlightedCode";
+import type { HighlightToken } from "../../../../src/app/frontend/components/HighlightedCode/background/tokenization";
 import { HighlightedLine } from "../../../../src/app/frontend/components/HighlightedCode/lines";
 import type { FilePathMatch } from "../../../../src/fileLinks/types";
 interface LinkedFrame {
   code: string;
-  html?: string;
+  tokens?: HighlightToken[];
   language: string;
   matches: FilePathMatch[];
 }
@@ -17,11 +18,11 @@ declare global {
     renderLinkedFrame: (frame: LinkedFrame) => void;
   }
 }
-function LinkedRendering({ code, html, language, matches }: LinkedFrame) {
+function LinkedRendering({ code, tokens, language, matches }: LinkedFrame) {
   const highlight = useMemo(
       () =>
-        html === undefined ? undefined : { code, language, lines: [html], sourceLines: [code] },
-      [code, html, language],
+        tokens === undefined ? undefined : { code, language, lines: [tokens], sourceLines: [code] },
+      [code, tokens, language],
     ),
     line = useMemo(() => ({ end: code.length, matches, start: 0, text: code }), [code, matches]);
   return (
@@ -39,8 +40,10 @@ const container = document.createElement("div"),
   root = createRoot(container);
 container.id = "linked-rendering";
 document.body.append(container);
-globalThis.window.renderLinkedFrame = ({ code, html, language, matches }) => {
+globalThis.window.renderLinkedFrame = ({ code, tokens, language, matches }) => {
   flushSync(() => {
-    root.render(<LinkedRendering code={code} html={html} language={language} matches={matches} />);
+    root.render(
+      <LinkedRendering code={code} tokens={tokens} language={language} matches={matches} />,
+    );
   });
 };

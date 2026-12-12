@@ -12,7 +12,7 @@ import remarkMath from "remark-math";
 import { SKIP, visit } from "unist-util-visit";
 
 import type { FilePathMatch } from "../../../../fileLinks/types";
-import { normalizeCodeMatches, normalizeLineBreaks } from "../FileLink/lineBreaks";
+import { normalizeCodeMatches, normalizeLineBreaks } from "../../lineBreaks";
 import { fileLinkRemark } from "../FileLink/markdown";
 import { region, rendered } from "./proseLayout";
 import { blockComponents, inlineComponents, MarkdownContext, noFileLinks } from "./Renderers";
