@@ -2,6 +2,7 @@ import type { FileLinkAction } from "../../../fileLinks/types";
 import type { ControlCommand, Settings } from "../../../types";
 import type { PendingAttachment } from "../../attachments/contract";
 import { submissionForm } from "../../attachments/submission";
+import type { ForkPoint } from "../../contracts/commands";
 import {
   activatedFileResponseSchema,
   bootstrapResponseSchema,
@@ -176,9 +177,9 @@ export async function answerTool(sessionId: string, toolCallId: string, answer: 
     toolCallResponseSchema,
   );
 }
-export async function materializeFork(sessionId: string, beforeMessageId: number) {
+export async function materializeFork(sessionId: string, point: ForkPoint) {
   return request(
-    sessions.fork.materialize.$post({ ...sessionRequest(sessionId), json: { beforeMessageId } }),
+    sessions.fork.materialize.$post({ ...sessionRequest(sessionId), json: point }),
     sessionResponseSchema,
   );
 }

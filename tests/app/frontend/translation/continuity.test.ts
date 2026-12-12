@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
+import { resolve } from "node:path";
 
 import type { Page } from "playwright";
 
 import type { ReasoningTranslation, TimelineMessage } from "../../../../src/app/timeline";
 import { reasoningTranslationSchema } from "../../../../src/app/timeline/contracts/records";
 import { browserFixture, settleLayout } from "../scrolling/browserSession";
-const session = browserFixture(),
+const session = browserFixture({ entrypoint: resolve(import.meta.dir, "reasoningPage.html") }),
   source = "First thought.",
   grown = `${source} Extra tail.`,
   translated = "已经翻译的思考。";
@@ -23,19 +24,16 @@ function message(id: string, content: string, streaming = true): TimelineMessage
 }
 async function open() {
   const saved: ReasoningTranslation[] = [],
-    page = await session.openFixture(
-      "/tests/app/frontend/translation/reasoningPage.html",
-      async (fixture) => {
-        await fixture.route("**/api/sessions/*/composer-draft", (route) =>
-          route.fulfill({ json: { content: "", revision: 0 } }),
-        );
-        await fixture.route("**/api/sessions/*/reasoning-translation", async (route) => {
-          const result = reasoningTranslationSchema.parse(route.request().postDataJSON());
-          saved.push(result);
-          await route.fulfill({ json: result });
-        });
-      },
-    );
+    page = await session.openFixture("/", async (fixture) => {
+      await fixture.route("**/api/sessions/*/composer-draft", (route) =>
+        route.fulfill({ json: { content: "", revision: 0 } }),
+      );
+      await fixture.route("**/api/sessions/*/reasoning-translation", async (route) => {
+        const result = reasoningTranslationSchema.parse(route.request().postDataJSON());
+        saved.push(result);
+        await route.fulfill({ json: result });
+      });
+    });
   await page.waitForFunction(() => Boolean(globalThis.window.translationScenario));
   return { page, saved };
 }

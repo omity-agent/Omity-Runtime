@@ -38,17 +38,12 @@ export type TimelinePart =
       streaming?: true;
       translations?: ReasoningTranslation[];
     }
-  | {
+  | ({
       type: "tool";
+      batch?: { messageId: number; complete: boolean };
       call: DisplayToolCall;
       key: string;
-      phase: Exclude<ToolCallPhase, "completed">;
-      output?: DisplayToolOutput;
-    }
-  | {
-      type: "tool";
-      call: DisplayToolCall;
-      key: string;
-      output: DisplayToolOutput;
-      phase: "completed";
-    };
+    } & (
+      | { phase: Exclude<ToolCallPhase, "completed">; output?: DisplayToolOutput }
+      | { phase: "completed"; output: DisplayToolOutput }
+    ));

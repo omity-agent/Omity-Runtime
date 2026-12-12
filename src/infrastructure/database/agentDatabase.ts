@@ -54,8 +54,8 @@ export class AgentDatabase extends RecoverableDatabase {
   private readonly fileLinks = new FileLinkIndexer(this.db);
   private readonly queueSubmissions = new InputSubmissionStore(this.db);
   private storageReclaimPending = false;
-  constructor(path: string, root = process.cwd()) {
-    super(openSessionDatabase(path, root));
+  constructor(path: string) {
+    super(openSessionDatabase(path));
   }
   close() {
     closeDatabase(this.db);

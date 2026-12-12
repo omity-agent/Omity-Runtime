@@ -68,7 +68,7 @@ export function usePendingFork({
         sessionId = page.sourceSessionId;
       } else {
         if (sessionId === undefined) {
-          const { session } = await materializeFork(page.sourceSessionId, page.beforeMessageId);
+          const { session } = await materializeFork(page.sourceSessionId, page.point);
           sessionId = session.id;
           sessions.set(key, sessionId);
           addSession(queryClient, session);
@@ -91,11 +91,11 @@ export function usePendingFork({
     }
   }
   return {
-    begin: (sourceSessionId: string, beforeMessageId: number) => {
+    begin: (sourceSessionId: string, point: ForkPage["point"]) => {
       if (!page && !locked.current) {
         materialized.current.clear();
       }
-      navigate(forkPage(sourceSessionId, beforeMessageId), page !== undefined);
+      navigate(forkPage(sourceSessionId, point), page !== undefined);
     },
     busy: page !== undefined && action !== undefined,
     control: (value: PlaybackControl) => run({ kind: "control", value }),

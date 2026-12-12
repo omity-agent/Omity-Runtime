@@ -1,7 +1,6 @@
 import { join, resolve } from "node:path";
 
 import { type Browser, chromium } from "playwright";
-import { createServer } from "vite";
 import { parse } from "yaml";
 import { z } from "zod";
 
@@ -9,7 +8,7 @@ import { i18nReady, localize as translateInterface } from "../../../src/app/fron
 import { forkPage, pagePath, sessionPage } from "../../../src/app/frontend/route";
 import { sourceLanguage } from "../../../src/i18n/locale";
 import { localize } from "../../../src/i18n/server";
-import viteConfig from "../../../vite.config";
+import { serveFrontend } from "../bundle";
 import {
   firstReplyTitle,
   forkMessageId,
@@ -57,7 +56,7 @@ const scenes: Scene[] = [
     {
       heading: firstReplyTitle,
       name: "fork",
-      path: pagePath(forkPage(sampleSessionId, forkMessageId)),
+      path: pagePath(forkPage(sampleSessionId, { messageId: forkMessageId, side: "before" })),
       readyButton: translateInterface("conversation:send"),
     },
     {
@@ -70,27 +69,11 @@ const scenes: Scene[] = [
   ],
   root = resolve(import.meta.dir, "../../.."),
   directory = join(root, "dist", "screenshots"),
-  host = "127.0.0.1",
   { browserChannel, chineseFont, screens } = settingsSchema.parse(
     parse(await Bun.file(join(root, "settings", "screenshots.yaml")).text()),
   );
-await using resources = new AsyncDisposableStack();
-const server = await createServer({
-  ...viteConfig,
-  cacheDir: join(root, "node_modules", ".cache", "screenshots-vite"),
-  configFile: false,
-  envDir: false,
-  logLevel: "warn",
-  optimizeDeps: { rolldownOptions: { checks: { bundlerTimings: false } } },
-  server: { hmr: false, host, port: 0, strictPort: true, watch: null },
-});
-resources.defer(() => server.close());
-await server.listen();
-const address = server.httpServer?.address();
-if (!address || typeof address === "string") {
-  throw new Error(localize("build:screenshots.noServerAddress"));
-}
-const origin = `http://${host}:${address.port.toString()}`;
+using server = await serveFrontend();
+const { origin } = server.url;
 await using chromiumBrowser = await chromium.launch({
   channel: browserChannel,
   ignoreDefaultArgs: ["--hide-scrollbars"],

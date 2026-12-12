@@ -20,12 +20,13 @@ export const block = cva({
     minWidth: "0",
     overflowAnchor: "none",
     paddingBlock: "3",
-    paddingInlineEnd: "12",
+    paddingInlineEnd: "3",
     paddingInlineStart: "3",
     textStyle: "codeBlock",
   },
-  defaultVariants: { layout: "contained" },
+  defaultVariants: { layout: "contained", showCopy: true },
   variants: {
+    showCopy: { true: { paddingInlineEnd: "12" } },
     layout: {
       contained: { maxHeight: "toolOutput", overflow: "auto", whiteSpace: "pre" },
       flow: {

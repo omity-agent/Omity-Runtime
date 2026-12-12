@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import { expect as browserExpect } from "playwright/test";
 
+import { uiBehavior } from "../../../../src/app/frontend/presentation/preferences";
 import { browserFixture } from "../scrolling/browserSession";
 import {
   emitState,
@@ -12,9 +13,12 @@ import {
   setPreparationLayout,
 } from "./preparationBrowser";
 const browser = browserFixture({
-  "interaction.yaml": {
-    recentSessions: fixtureSessions.length,
-    recentWorkspaces: projectPaths.length,
+  files: {
+    [Bun.resolveSync("#settings/interface/interaction.yaml", import.meta.dir)]: Bun.YAML.stringify({
+      ...uiBehavior,
+      recentSessions: fixtureSessions.length,
+      recentWorkspaces: projectPaths.length,
+    }),
   },
 });
 test.each(["wide", "compact"] as const)(

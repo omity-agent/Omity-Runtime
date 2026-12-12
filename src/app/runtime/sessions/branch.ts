@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 
-import { HumanMessage } from "@langchain/core/messages";
+import { HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { and, eq, lt, sql } from "drizzle-orm";
 
 import { DomainError } from "../../../failures/domain";
@@ -21,17 +21,20 @@ import { decodeMessage } from "../../../infrastructure/database/records/transcri
 import { inputs, messages } from "../../../infrastructure/database/schema";
 import { sessionDatabase } from "../../../infrastructure/database/sqlite/connection";
 import { contentToText } from "../../../runtime/content";
+import type { ForkPoint } from "../../contracts/commands";
+import { completedBatchLength } from "../../timeline/tool/batchBoundary";
+import { extractToolActivity } from "../../timeline/tool/extraction";
 const messageJson = sql<string>`${messages.message}`;
 export function forkConversation(
   db: Database,
   {
-    beforeMessageId,
+    point,
     profiles,
     sourceSessionId,
     targetSessionId,
     workspace,
   }: {
-    beforeMessageId: number;
+    point: ForkPoint;
     profiles: string[];
     sourceSessionId: string;
     targetSessionId: string;
@@ -40,21 +43,30 @@ export function forkConversation(
 ) {
   const orm = sessionDatabase(db),
     definition = readDefinitionRecord(db, sourceSessionId),
-    point = readForkPoint(db, sourceSessionId, beforeMessageId),
+    boundary = readForkPoint(db, sourceSessionId, point),
     history = orm
       .select({ createdAt: messages.createdAt, messageJson })
       .from(messages)
-      .where(and(eq(messages.sessionId, sourceSessionId), lt(messages.position, point.position)))
+      .where(and(eq(messages.sessionId, sourceSessionId), lt(messages.position, boundary.end)))
       .orderBy(messages.position)
       .all()
       .map((row) => ({ createdAt: row.createdAt, message: decodeMessage(row.messageJson) }));
+  if (boundary.batch) {
+    const length = completedBatchLength(boundary.batch, (offset) => {
+      const result = history[boundary.start + offset]?.message;
+      return result && ToolMessage.isInstance(result) ? result.tool_call_id : undefined;
+    });
+    if (length === undefined || boundary.start + length !== boundary.end) {
+      throw new DomainError("FORK_POINT_INVALID", localize("application:fork.batchIncomplete"));
+    }
+  }
   createSessionRecord(db, targetSessionId, workspace, profiles, definition, "pause");
   const userMessages = seedBranch(db, targetSessionId, history);
   copyHookUsage(db, sourceSessionId, targetSessionId);
-  writeComposerDraftRecord(db, targetSessionId, point.content, 0);
+  writeComposerDraftRecord(db, targetSessionId, boundary.content, 0);
   return userMessages;
 }
-function readForkPoint(db: Database, sessionId: string, messageId: number) {
+function readForkPoint(db: Database, sessionId: string, { messageId, side }: ForkPoint) {
   if (!Number.isSafeInteger(messageId) || messageId <= 0) {
     throw new Error(
       localize("application:fork.messageIdInvalid", { messageId: messageId.toString() }),
@@ -72,10 +84,22 @@ function readForkPoint(db: Database, sessionId: string, messageId: number) {
     );
   }
   const message = decodeMessage(row.messageJson);
-  if (!HumanMessage.isInstance(message)) {
-    throw new Error(localize("application:fork.userMessageRequired"));
+  if (HumanMessage.isInstance(message) && side === "before") {
+    return { content: contentToText(message.content), end: row.position };
   }
-  return { content: contentToText(message.content), position: row.position };
+  const activity = extractToolActivity(message);
+  if (message.type !== "ai" || activity.toolCalls.length === 0) {
+    throw new DomainError("FORK_POINT_INVALID", localize("application:fork.invalidTarget"));
+  }
+  if (side === "before") {
+    return { content: "", end: row.position };
+  }
+  return {
+    batch: activity,
+    content: "",
+    end: row.position + 1 + (message.tool_calls?.length ?? 0),
+    start: row.position,
+  };
 }
 function seedBranch(
   db: Database,

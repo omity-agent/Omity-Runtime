@@ -74,7 +74,7 @@ async function prepareFork(db: ReturnType<typeof makeDb>, response: AIMessage) {
   const messageId = db.consumeInput("source", required(db.pendingInputs("source")[0]));
   runTransaction(db.db, () =>
     forkConversation(db.db, {
-      beforeMessageId: messageId,
+      point: { messageId, side: "before" },
       profiles: [],
       sourceSessionId: "source",
       targetSessionId: "target",

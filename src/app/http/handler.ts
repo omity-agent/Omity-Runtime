@@ -133,7 +133,7 @@ export function createApi(
       async (c) => {
         const body = c.req.valid("json");
         return c.json({
-          session: await controller.materializeFork(sessionId(c), body.beforeMessageId),
+          session: await controller.materializeFork(sessionId(c), body),
         });
       },
     );

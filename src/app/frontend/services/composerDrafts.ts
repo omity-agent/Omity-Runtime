@@ -1,4 +1,5 @@
 import { localize } from "../i18n";
+import { type ForkPage, pagePath } from "../route";
 import {
   beaconComposerDraft,
   beaconPreparationDraft,
@@ -8,9 +9,7 @@ import {
   savePreparationDraft,
 } from "./client";
 export type ComposerDraftTarget =
-  | { beforeMessageId: number; kind: "fork"; sourceSessionId: string }
-  | { kind: "new" }
-  | { kind: "session"; sessionId: string };
+  ForkPage | { kind: "new" } | { kind: "session"; sessionId: string };
 export async function readComposerDraft(target: ComposerDraftTarget, fallback: string) {
   if (target.kind !== "fork") {
     const draft =
@@ -60,7 +59,7 @@ export function composerDraftKey(target: ComposerDraftTarget) {
     return `session:${target.sessionId}`;
   }
   if (target.kind === "fork") {
-    return `fork:${target.sourceSessionId}:${target.beforeMessageId.toString()}`;
+    return pagePath(target);
   }
   return "new";
 }

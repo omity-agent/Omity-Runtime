@@ -7,7 +7,7 @@ interface FooterSnapshot {
   element: HTMLElement;
   height: number;
 }
-type Geometry = Pick<VirtualizerHandle, "getItemSize" | "scrollSize">;
+type Geometry = Pick<VirtualizerHandle, "getItemSize" | "scrollSize" | "viewportSize">;
 export class ReadingAnchor {
   private readonly following = new BottomFollower();
   private footers: FooterSnapshot[] = [];
@@ -87,7 +87,7 @@ export class ReadingAnchor {
       this.geometry.getItemSize(Number(row.dataset["transcriptIndex"])) ===
         row.getBoundingClientRect().height &&
       this.geometry.scrollSize ===
-        Math.max(this.content.getBoundingClientRect().height, this.viewport.clientHeight)
+        Math.max(this.content.getBoundingClientRect().height, this.geometry.viewportSize)
     );
   }
 }

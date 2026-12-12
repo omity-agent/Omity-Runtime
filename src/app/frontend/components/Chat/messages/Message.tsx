@@ -1,44 +1,30 @@
-import { GitFork } from "lucide-react";
-import { useCallback } from "react";
-import { useTranslation } from "react-i18next";
-
 import type { TimelineMessage } from "../../../../timeline";
-import { reportPromiseErrors } from "../../../services/errors";
 import { Body } from "../../Transcript/Body";
-import { IconButton } from "../../ui";
 import { CopyButton } from "./CopyButton";
+import { ForkButton } from "./ForkButton";
 import { messageRow } from "./messageRow";
 export function Message({
   canFork,
   emphasized,
-  forkDisabled,
   item,
   latestReasoningIndex,
   latestToolIndex,
   onCancelTool,
-  onFork,
   partIndex,
 }: {
   canFork: boolean;
   emphasized: boolean;
-  forkDisabled: boolean;
   item: TimelineMessage;
   latestReasoningIndex?: number;
   latestToolIndex?: number;
   onCancelTool: (toolCallId: string) => Promise<void>;
-  onFork: (messageId: number) => Promise<void>;
   partIndex?: number;
 }) {
-  const { t } = useTranslation("conversation"),
-    { role } = item,
+  const { role } = item,
     first = partIndex === undefined || partIndex === 0,
     last = partIndex === undefined || partIndex === item.parts.length - 1,
     copyable = role === "user" || role === "system",
-    classes = messageRow({ emphasized, pending: role === "user" && item.pending, role }),
-    forkLabel = forkDisabled ? t("pauseBeforeFork") : t("fork"),
-    handleFork = useCallback(() => {
-      reportPromiseErrors(onFork(item.id));
-    }, [item.id, onFork]);
+    classes = messageRow({ emphasized, pending: role === "user" && item.pending, role });
   return (
     <article className={classes.root}>
       <div className={classes.inner} data-last={last}>
@@ -54,16 +40,7 @@ export function Message({
         {first && (canFork || copyable) ? (
           <div className={classes.actions}>
             {canFork ? (
-              <IconButton
-                aria-label={forkLabel}
-                className={classes.action}
-                disabled={forkDisabled}
-                onClick={handleFork}
-                title={forkLabel}
-                visual="ghost"
-              >
-                <GitFork aria-hidden size={14} />
-              </IconButton>
+              <ForkButton className={classes.action} messageId={item.id} source="user" />
             ) : null}
             {copyable ? (
               <CopyButton className={classes.action} value={item.copyContent ?? item.content} />

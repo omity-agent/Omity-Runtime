@@ -1,17 +1,15 @@
-import { Database } from "bun:sqlite";
 import { join } from "node:path";
+
+import { ProxyResolver } from "@vscode/os-proxy-resolver";
 
 import { applicationAssetPath } from "../../../src/infrastructure/applicationAssets";
 import { createSettingsContext } from "../../../src/infrastructure/configuration/settings/context";
 import { bundledYamlPath } from "../../../src/infrastructure/configuration/settings/files";
-import { initializeDatabase } from "../../../src/infrastructure/database/sqlite/initialization";
-using database = new Database(":memory:");
-initializeDatabase(database);
+import { openSessionDatabase } from "../../../src/infrastructure/database/sqlite/connection";
+new ProxyResolver().close();
+using database = openSessionDatabase(":memory:");
 const context = createSettingsContext(),
-  frontend = applicationAssetPath(
-    process.cwd(),
-    "tests/app/frontend/composition/applicationShell.html",
-  );
+  frontend = applicationAssetPath(process.cwd(), "src/app/frontend/index.html");
 console.log(
   JSON.stringify({
     frontend: await Bun.file(frontend).text(),

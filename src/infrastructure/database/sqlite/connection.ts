@@ -6,9 +6,10 @@ import { DrizzleQueryError } from "drizzle-orm";
 import { drizzle, type SQLiteBunDatabase } from "drizzle-orm/bun-sqlite";
 import { z } from "zod";
 
+import initialization from "../../../../dist/database/schema.sql" with { type: "text" };
 import storage from "../../../../settings/runtime/storage.yaml";
 import { localize } from "../../../i18n/server";
-import { initializeDatabase } from "./initialization";
+
 const nonnegativeInteger = z.number().int().nonnegative(),
   { deletion, sqlite } = z
     .object({
@@ -23,11 +24,11 @@ const nonnegativeInteger = z.number().int().nonnegative(),
   busyTimeoutPragma = `PRAGMA busy_timeout = ${sqlite.busyTimeoutMs.toString()}`,
   databases = new WeakMap<Database, SQLiteBunDatabase>(),
   transactions = new WeakMap<Database, ReturnType<typeof createTransaction>>();
-export function openSessionDatabase(path: string, root = process.cwd()) {
+export function openSessionDatabase(path: string) {
   const db = new Database(path, { create: true, strict: true });
   try {
     configureDatabase(db);
-    initializeDatabase(db, root);
+    db.run(initialization);
     return db;
   } catch (error) {
     closeDatabase(db);

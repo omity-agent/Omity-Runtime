@@ -1,5 +1,7 @@
 import { isEqual } from "es-toolkit";
 import { type MouseEvent, startTransition, useCallback, useEffect, useRef, useState } from "react";
+
+import type { ForkPoint } from "../contracts/commands";
 export function navigateLink(
   event: Pick<
     MouseEvent<HTMLAnchorElement>,
@@ -21,7 +23,7 @@ export function navigateLink(
   navigate();
 }
 export interface ForkPage {
-  beforeMessageId: number;
+  point: ForkPoint;
   kind: "fork";
   sourceSessionId: string;
 }
@@ -43,16 +45,17 @@ function pageFromHash(hash: string): Page {
     }
   }
   if (path.startsWith(forkPrefix)) {
-    const [source, messageId, extra] = path.slice(forkPrefix.length).split("/"),
-      beforeMessageId = Number(messageId);
+    const [source, id, edge, extra] = path.slice(forkPrefix.length).split("/"),
+      messageId = Number(id);
     if (
       source &&
+      (edge === undefined || edge === "after") &&
       extra === undefined &&
-      Number.isSafeInteger(beforeMessageId) &&
-      beforeMessageId > 0
+      Number.isSafeInteger(messageId) &&
+      messageId > 0
     ) {
       return {
-        beforeMessageId,
+        point: { messageId, side: edge ?? "before" },
         kind: "fork",
         sourceSessionId: decodeURIComponent(source),
       };
@@ -65,7 +68,7 @@ export function pagePath(page: Page) {
     return "#/new";
   }
   if (page.kind === "fork") {
-    return `#/fork/${encodeURIComponent(page.sourceSessionId)}/${page.beforeMessageId.toString()}`;
+    return `#/fork/${encodeURIComponent(page.sourceSessionId)}/${page.point.messageId.toString()}${page.point.side === "after" ? "/after" : ""}`;
   }
   return `#/sessions/${encodeURIComponent(page.id)}`;
 }
@@ -80,8 +83,8 @@ function writePage(page: Page, replace = false) {
 export function sessionPage(id: string): Page {
   return { id, kind: "session" };
 }
-export function forkPage(sourceSessionId: string, beforeMessageId: number): ForkPage {
-  return { beforeMessageId, kind: "fork", sourceSessionId };
+export function forkPage(sourceSessionId: string, point: ForkPoint): ForkPage {
+  return { kind: "fork", point, sourceSessionId };
 }
 export function transcriptSessionId(
   sessionId: string | undefined,

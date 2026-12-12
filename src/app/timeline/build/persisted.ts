@@ -7,6 +7,7 @@ import type {
 } from "../contracts/projection";
 import { groupAssistantMessages } from "../grouping";
 import { toolCallLifecycle } from "../streamEvents";
+import { batchLengthAt } from "../tool/batchBoundary";
 import { persistedTimelineMessage } from "./message";
 const projections = new WeakMap<DisplayMessage[], ReturnType<typeof prepare>>();
 export function projectPersistedHistory(
@@ -35,7 +36,11 @@ function prepare(messages: DisplayMessage[]) {
       messages.flatMap(({ sourceId }) => (sourceId === undefined ? [] : [sourceId])),
     ),
     inputs = new Set(messages.map(({ inputId }) => inputId)),
-    visible = messages.filter(({ role }) => role !== "tool");
+    visible = messages.flatMap((message, index) =>
+      message.role === "tool"
+        ? []
+        : [{ message, complete: batchLengthAt(messages, index) !== undefined }],
+    );
   let previous: ReturnType<typeof render> | undefined;
   return (events: DisplayEvent[], links: FileLinkSet[], translations: ReasoningTranslation[]) => {
     if (
@@ -56,8 +61,8 @@ function prepare(messages: DisplayMessage[]) {
   ) {
     const lifecycle = toolCallLifecycle(events, outputs),
       history = groupAssistantMessages(
-        visible.map((message) =>
-          persistedTimelineMessage(message, outputs, lifecycle, links, translations),
+        visible.map(({ message, complete }) =>
+          persistedTimelineMessage(message, complete, outputs, lifecycle, links, translations),
         ),
       );
     return { calls, events, history, inputs, lifecycle, links, outputs, sources, translations };

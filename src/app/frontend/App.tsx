@@ -124,13 +124,13 @@ function AuthenticatedApp() {
       setDeletingId,
     ]),
     beginFork = useCallback<ChatPageProps["onFork"]>(
-      (messageId) =>
+      (point) =>
         Promise.try(() => {
           const sourceSessionId = pendingFork?.sourceSessionId ?? activeSession?.id;
           if (!sourceSessionId) {
             return;
           }
-          beginPendingFork(sourceSessionId, messageId);
+          beginPendingFork(sourceSessionId, point);
         }),
       [activeSession, beginPendingFork, pendingFork],
     ),

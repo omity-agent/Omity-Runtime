@@ -10,6 +10,7 @@ import { type AppSettings, type ControlCommand, isRunningStatus } from "../types
 import type { MessageSubmission, SessionSubmission } from "./attachments/contract";
 import { enqueueMessageWithAttachments } from "./attachments/message";
 import { DraftStorage } from "./composition/draftStorage";
+import type { ForkPoint } from "./contracts/commands";
 import { AppEvents } from "./events";
 import { activateFileLink } from "./fileLinks/launch";
 import { controllerSessionInfo, createControllerHosts } from "./hostCoordination";
@@ -150,10 +151,10 @@ export class AppController {
     this.registry.require(sessionId);
     return this.askUser.answer(sessionId, toolCallId, answer);
   }
-  async materializeFork(sessionId: string, beforeMessageId: number) {
+  async materializeFork(sessionId: string, point: ForkPoint) {
     const session = this.registry.require(sessionId),
       id = await materializeAppFork(this.database, {
-        beforeMessageId,
+        point,
         pauseSource: () => this.control(sessionId, "pause"),
         profiles: session.profiles,
         sourceSessionId: sessionId,

@@ -17,8 +17,6 @@ export type {
   DisplayEvent,
   DisplayMessage,
   DisplayQueue,
-  DisplayToolCall,
-  DisplayToolOutput,
   TokenUsage,
   TimelineMessage,
   TimelinePart,

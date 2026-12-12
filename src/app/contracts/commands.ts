@@ -20,8 +20,10 @@ export const fileLinkActionBody = z.strictObject({
   path: z.string().min(1).max(32_767),
 });
 export const forkMaterializationBody = z.strictObject({
-  beforeMessageId: z.number().int().positive(),
+  messageId: z.number().int().positive(),
+  side: z.enum(["before", "after"]),
 });
+export type ForkPoint = z.infer<typeof forkMaterializationBody>;
 export const reasoningTranslationBody = z.strictObject({
   messageId: z.string().min(1).max(1024),
   source: z.string().min(1),

@@ -7,8 +7,9 @@ export interface HighlightedCodeResult extends HighlightResult {
   code: string;
   sourceLines: string[];
 }
+declare const HIGHLIGHT_WORKER_URL: string;
 function connectHighlighter() {
-  const worker = new Worker(new URL("entry.ts", import.meta.url), { type: "module" }),
+  const worker = new Worker(HIGHLIGHT_WORKER_URL, { type: "module" }),
     rpc = highlightChannel(worker),
     close = (error: Error) => {
       rpc.$close(error);

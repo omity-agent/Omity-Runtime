@@ -1,46 +1,18 @@
 import { afterAll, beforeAll } from "bun:test";
-import { resolve as resolvePath } from "node:path";
 
 import { type Browser, chromium, type Page } from "playwright";
-import { createServer } from "vite";
 
-import {
-  createYamlAssets,
-  type YamlAssetOverrides,
-  yamlAssets,
-} from "../../../../scripts/yamlAssets";
-import viteConfig from "../../../../vite.config";
-import {
-  fixtureDependencies,
-  fixtureServer,
-  regressionViewport,
-  scrollingBrowser,
-} from "../../../support/browserOptions";
+import { serveFrontend } from "../../../../scripts/frontend/bundle";
+import { regressionViewport, scrollingBrowser } from "../../../support/browserOptions";
+type FixtureOptions = Parameters<typeof serveFrontend>[0];
 export class BrowserSession {
   private readonly resources = new AsyncDisposableStack();
   private browser?: Browser;
   private origin?: string;
-  constructor(private readonly overrides?: YamlAssetOverrides) {}
+  constructor(private readonly options?: FixtureOptions) {}
   async start() {
-    const server = await createServer({
-      ...viteConfig,
-      cacheDir: resolvePath("node_modules/.cache/scrolling-vite"),
-      configFile: false,
-      logLevel: "error",
-      optimizeDeps: fixtureDependencies,
-      plugins: viteConfig.plugins?.map((plugin) =>
-        plugin === yamlAssets && this.overrides ? createYamlAssets(this.overrides) : plugin,
-      ),
-      root: resolvePath(import.meta.dir, "../../../.."),
-      server: fixtureServer,
-    });
-    this.resources.defer(() => server.close());
-    await server.listen();
-    const address = server.httpServer?.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Scrolling fixture server has no TCP address");
-    }
-    this.origin = `http://${fixtureServer.host}:${address.port.toString()}`;
+    const server = this.resources.use(await serveFrontend(this.options));
+    this.origin = server.url.origin;
     const browser = await chromium.launch({
       ...scrollingBrowser,
       channel: process.env["OMITY_TEST_BROWSER_CHANNEL"],
@@ -49,9 +21,7 @@ export class BrowserSession {
     this.browser = browser;
   }
   async open(mode: string) {
-    const page = await this.openFixture(
-      `/tests/app/frontend/scrolling/streamingPage.html?mode=${mode}`,
-    );
+    const page = await this.openFixture(`/?mode=${mode}`);
     await page.waitForFunction(
       () => Object.hasOwn(globalThis, "scrolling") && document.querySelectorAll("pre").length === 3,
     );
@@ -75,8 +45,8 @@ export class BrowserSession {
     return this.resources.disposeAsync();
   }
 }
-export function browserFixture(overrides?: YamlAssetOverrides) {
-  const session = new BrowserSession(overrides);
+export function browserFixture(options?: FixtureOptions) {
+  const session = new BrowserSession(options);
   beforeAll(() => session.start(), 60_000);
   afterAll(() => session.stop());
   return session;

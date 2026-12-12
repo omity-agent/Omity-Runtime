@@ -6,12 +6,14 @@ import { localize } from "../../i18n/server";
 export function createStaticApp(root: string) {
   const app = new Hono(),
     staticRoot = resolve(root);
-  app.use("*", (c, next) => {
-    c.header("content-security-policy", contentSecurityPolicy);
+  app.use("*", async (c, next) => {
+    await next();
+    const worker = c.req.header("sec-fetch-dest") === "worker";
+    c.header("vary", "Sec-Fetch-Dest");
+    c.header("content-security-policy", worker ? workerPolicy : contentSecurityPolicy);
     c.header("cross-origin-opener-policy", "same-origin");
     c.header("referrer-policy", "no-referrer");
     c.header("x-content-type-options", "nosniff");
-    return next();
   });
   app.get("/assets/*", async (c) => {
     const file = Bun.file(resolveStaticAsset(staticRoot, c.req.path));
@@ -36,6 +38,7 @@ function resolveStaticAsset(root: string, requestPath: string) {
   }
   return resolved;
 }
+const workerPolicy = "default-src 'none'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'";
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'none'",

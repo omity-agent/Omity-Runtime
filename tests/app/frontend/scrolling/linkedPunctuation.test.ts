@@ -1,9 +1,10 @@
 import { afterAll, expect, test } from "bun:test";
+import { resolve } from "node:path";
 
 import { createCodeHighlighter } from "../../../../src/app/frontend/components/HighlightedCode/background/tokenization";
 import type { FilePathMatch } from "../../../../src/fileLinks/types";
 import { browserFixture, settleLayout } from "./browserSession";
-const session = browserFixture(),
+const session = browserFixture({ entrypoint: resolve(import.meta.dir, "streamingPage.html") }),
   paths = [
     String.raw`crates\protocol\src\archive\measure.rs`,
     String.raw`crates\frontend\build_support\emission.rs`,
@@ -22,11 +23,6 @@ test("linked code preserves punctuation through streaming and syntax retokenizat
       diagnostics.push(message.text());
     }
   });
-  await page.addScriptTag({
-    type: "module",
-    url: "/tests/app/frontend/scrolling/punctuationHarness.tsx",
-  });
-  await page.waitForFunction(() => Object.hasOwn(globalThis, "renderLinkedFrame"));
   for (let revision = 0; revision < 12; revision += 1) {
     const code = command + " ".repeat(revision),
       language = revision % 2 === 0 ? "yaml" : "powershell",
@@ -66,11 +62,6 @@ test("file path underlines follow each syntax fragment's text color", async () =
     html =
       '<span style="color: var(--colors-syntax-string)">src/</span>' +
       '<span style="color: var(--colors-syntax-keyword)">feature.ts</span>';
-  await page.addScriptTag({
-    type: "module",
-    url: "/tests/app/frontend/scrolling/punctuationHarness.tsx",
-  });
-  await page.waitForFunction(() => Object.hasOwn(globalThis, "renderLinkedFrame"));
   await page.evaluate((frame) => globalThis.window.renderLinkedFrame(frame), {
     code: path,
     html,

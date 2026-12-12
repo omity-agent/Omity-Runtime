@@ -8,10 +8,7 @@ import { createTestDirectory } from "../../support/artifacts";
 test("AOT executables read embedded settings, schemas and HTML outside the workspace", async () => {
   const directory = createTestDirectory("native-distribution"),
     executable = join(directory, "resource-probe.exe"),
-    frontend = resolve(
-      executableBuild.root,
-      "tests/app/frontend/composition/applicationShell.html",
-    ),
+    frontend = resolve(executableBuild.root, "src/app/frontend/index.html"),
     build = await Bun.build({
       ...executableBuild,
       compile: {

@@ -1,15 +1,14 @@
 import { Wrench } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
 import { formatToolInput } from "../../../../fileLinks/toolInput";
-import {
-  canCancelToolCall,
-  type DisplayToolCall,
-  type DisplayToolOutput,
-  type ToolCallPhase,
-} from "../../../timeline";
+import type { FilePathMatch } from "../../../../fileLinks/types";
+import { canCancelToolCall, type TimelinePart } from "../../../timeline";
 import { formatTokens } from "../../presentation/tokenUnits";
+import { CopyButton } from "../Chat/messages/CopyButton";
+import { ForkButton } from "../Chat/messages/ForkButton";
 import { HighlightedCode } from "../HighlightedCode";
 import { Frame } from "./Frame";
 import { useToolAccessory } from "./ToolAccessory";
@@ -34,9 +33,15 @@ const ioGrid = css({
     color: "fg.muted",
     display: "flex",
     fontSize: "metadata",
-    justifyContent: "space-between",
+    gap: "1",
   }),
-  tokenCount = css({ color: "fg.muted", fontFamily: "mono" }),
+  tokenCount = css({
+    fontFamily: "mono",
+    flexGrow: 1,
+    paddingInlineStart: "1",
+    minWidth: "0",
+    overflowWrap: "anywhere",
+  }),
   codeBlock = css({
     maxHeight: "toolOutput",
     minHeight: "toolOutputMinimum",
@@ -46,19 +51,16 @@ const ioGrid = css({
   imageList = css({ display: "grid", gap: "2" }),
   outputImage = css({ display: "block", height: "auto", maxWidth: "full" });
 export function ToolCall({
-  call,
+  part,
   latest,
   onCancel,
-  output,
-  phase,
 }: {
-  call: DisplayToolCall;
+  part: Extract<TimelinePart, { type: "tool" }>;
   latest: boolean;
   onCancel: (toolCallId: string) => Promise<void>;
-  output?: DisplayToolOutput;
-  phase: ToolCallPhase;
 }) {
   const { t } = useTranslation("conversation"),
+    { batch, call, output, phase } = part,
     cancellable = canCancelToolCall(phase, call.providerExecuted),
     running = phase === "running",
     showOutput = output !== undefined || running,
@@ -83,36 +85,25 @@ export function ToolCall({
       tone="tool"
     >
       <div className={ioGrid}>
-        <section className={ioPanel}>
-          <p className={panelTitle}>
-            <span>{t("input")}</span>
-            <span className={tokenCount}>{formatTokens(t, call.inputTokens)}</span>
-          </p>
-          <HighlightedCode
-            autoFollow={latest}
-            className={codeBlock}
-            code={inputCode}
-            fileLinkMatches={call.fileLinks}
-            language={call.rawInput === undefined ? "yaml" : "plaintext"}
-          />
-        </section>
+        <Panel
+          source="input"
+          messageId={batch?.messageId}
+          tokens={call.inputTokens}
+          latest={latest}
+          code={inputCode}
+          fileLinks={call.fileLinks}
+          language={call.rawInput === undefined ? "yaml" : "plaintext"}
+        />
         {showOutput ? (
-          <section className={ioPanel}>
-            <p className={panelTitle}>
-              <span>{t("output")}</span>
-              <span className={tokenCount}>
-                {output ? formatTokens(t, output.outputTokens ?? 0) : t("tokens.unavailable")}
-              </span>
-            </p>
-            {showOutputCode ? (
-              <HighlightedCode
-                autoFollow={latest}
-                className={codeBlock}
-                code={output?.content ?? ""}
-                fileLinkMatches={output?.fileLinks}
-                language={call.providerExecuted ? "yaml" : undefined}
-              />
-            ) : null}
+          <Panel
+            source="output"
+            messageId={batch?.complete ? batch.messageId : undefined}
+            tokens={output ? (output.outputTokens ?? 0) : undefined}
+            latest={latest}
+            code={showOutputCode ? (output?.content ?? "") : undefined}
+            fileLinks={output?.fileLinks}
+            language={call.providerExecuted ? "yaml" : undefined}
+          >
             {output && output.images.length > 0 ? (
               <div className={imageList}>
                 {output.images.map((image, index) => (
@@ -125,9 +116,54 @@ export function ToolCall({
                 ))}
               </div>
             ) : null}
-          </section>
+          </Panel>
         ) : null}
       </div>
     </Frame>
+  );
+}
+
+function Panel({
+  children,
+  code,
+  fileLinks,
+  language,
+  latest,
+  messageId,
+  source,
+  tokens,
+}: {
+  children?: ReactNode;
+  code?: string;
+  fileLinks?: FilePathMatch[];
+  language?: string;
+  latest: boolean;
+  messageId?: number;
+  source: "input" | "output";
+  tokens?: number;
+}) {
+  const { t } = useTranslation("conversation");
+  return (
+    <section className={ioPanel}>
+      <div className={panelTitle}>
+        <span>{t(source)}</span>
+        <span className={tokenCount}>
+          {tokens === undefined ? t("tokens.unavailable") : formatTokens(t, tokens)}
+        </span>
+        <ForkButton source={source} messageId={messageId} />
+        {code !== undefined ? <CopyButton value={code} /> : null}
+      </div>
+      {code !== undefined ? (
+        <HighlightedCode
+          autoFollow={latest}
+          className={codeBlock}
+          code={code}
+          fileLinkMatches={fileLinks}
+          language={language}
+          showCopy={false}
+        />
+      ) : null}
+      {children}
+    </section>
   );
 }

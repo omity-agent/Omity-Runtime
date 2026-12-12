@@ -68,95 +68,92 @@ export async function openPreparation(
   let draft: { content: string | null; revision: number } = { content: null, revision: 0 },
     composer: typeof draft = { content: null, revision: 0 };
   const errors: string[] = [],
-    page = await browser.openFixture(
-      "/tests/app/frontend/composition/applicationShell.html",
-      async (fixture) => {
-        await setPreparationLayout(fixture, "wide");
-        fixture.on("pageerror", (error) => errors.push(error.message));
-        await fixture.addInitScript(() => {
-          Object.defineProperty(globalThis, "EventSource", {
-            value: class extends EventTarget {
-              constructor(url: string) {
-                super();
-                if (url.endsWith("/state") || url.endsWith("/content")) {
-                  this.addEventListener = globalThis.addEventListener.bind(globalThis);
-                }
+    page = await browser.openFixture("/", async (fixture) => {
+      await setPreparationLayout(fixture, "wide");
+      fixture.on("pageerror", (error) => errors.push(error.message));
+      await fixture.addInitScript(() => {
+        Object.defineProperty(globalThis, "EventSource", {
+          value: class extends EventTarget {
+            constructor(url: string) {
+              super();
+              if (url.endsWith("/state") || url.endsWith("/content")) {
+                this.addEventListener = globalThis.addEventListener.bind(globalThis);
               }
-              close() {}
-            },
-          });
-        });
-        await fixture.route("**/api/**", (route) => {
-          const url = new URL(route.request().url()),
-            path = url.pathname
-              .slice(url.pathname.indexOf("/api/"))
-              .replace(/\/sessions\/[^/]+/u, "/sessions/:id"),
-            alternate = url.searchParams.has("profile"),
-            responses: Record<string, unknown> = {
-              "/api/access": {
-                authenticated: true,
-                configured: true,
-                credentialCount: 1,
-                local: true,
-                publicOrigin: "https://example.com",
-              },
-              "/api/bootstrap": {
-                attachments,
-                cwd: projectPaths[0],
-                frontend: {
-                  ...frontend,
-                  reasoningTranslation: { ...frontend.reasoningTranslation, enabled: false },
-                  transcriptSnapshotThrottleMs: 20,
-                },
-                profiles: { available: ["alternate", "limited"] },
-                sessions: fixtureSessions,
-              },
-              "/api/session-options": {
-                builtInTools: [{ enable: true, id: "choice", name: "ask_choices" }],
-                hooks: [
-                  { enable: !alternate, id: "shared-hook" },
-                  ...(url.searchParams.get("profile") === "limited"
-                    ? []
-                    : [{ enable: false, id: "optional-hook" }]),
-                ],
-                mcpServers: [{ enable: !alternate, id: "shared-server" }],
-                model: alternate ? "alternate-model" : "default-model",
-                prompts: [{ enable: true, id: "policy.md" }],
-                reasoningEffort: alternate ? "medium" : "high",
-                skills: [{ description: "Review a draft", enable: false, id: "review-draft" }],
-                verbosity: alternate ? "low" : "medium",
-              },
-              "/api/session-preparation": draft,
-              "/api/sessions/:id/composer-draft": composer,
-              "/api/sessions/:id/predictions": { predictions: suggestions.predictions ?? [] },
-              "/api/sessions/:id/transcript": emptyTranscript,
-              "/api/user-messages": {
-                messages: (suggestions.messages ?? []).map((content, createdAt) => ({
-                  content,
-                  createdAt,
-                })),
-              },
-            },
-            json = responses[path];
-          if (path === "/api/session-preparation" && route.request().method() !== "GET") {
-            const next = composerDraftBody.parse(route.request().postDataJSON());
-            if (next.revision > draft.revision) {
-              draft = next;
             }
-            return route.fulfill({ json: { revision: draft.revision } });
-          }
-          if (path.endsWith("/composer-draft") && route.request().method() !== "GET") {
-            composer = composerDraftBody.parse(route.request().postDataJSON());
-            return route.fulfill({ json: { revision: composer.revision } });
-          }
-          if (json === undefined) {
-            errors.push(`Unexpected API request: ${path}`);
-            return route.fulfill({ body: path, status: 500 });
-          }
-          return route.fulfill({ json });
+            close() {}
+          },
         });
-      },
-    );
+      });
+      await fixture.route("**/api/**", (route) => {
+        const url = new URL(route.request().url()),
+          path = url.pathname
+            .slice(url.pathname.indexOf("/api/"))
+            .replace(/\/sessions\/[^/]+/u, "/sessions/:id"),
+          alternate = url.searchParams.has("profile"),
+          responses: Record<string, unknown> = {
+            "/api/access": {
+              authenticated: true,
+              configured: true,
+              credentialCount: 1,
+              local: true,
+              publicOrigin: "https://example.com",
+            },
+            "/api/bootstrap": {
+              attachments,
+              cwd: projectPaths[0],
+              frontend: {
+                ...frontend,
+                reasoningTranslation: { ...frontend.reasoningTranslation, enabled: false },
+                transcriptSnapshotThrottleMs: 20,
+              },
+              profiles: { available: ["alternate", "limited"] },
+              sessions: fixtureSessions,
+            },
+            "/api/session-options": {
+              builtInTools: [{ enable: true, id: "choice", name: "ask_choices" }],
+              hooks: [
+                { enable: !alternate, id: "shared-hook" },
+                ...(url.searchParams.get("profile") === "limited"
+                  ? []
+                  : [{ enable: false, id: "optional-hook" }]),
+              ],
+              mcpServers: [{ enable: !alternate, id: "shared-server" }],
+              model: alternate ? "alternate-model" : "default-model",
+              prompts: [{ enable: true, id: "policy.md" }],
+              reasoningEffort: alternate ? "medium" : "high",
+              skills: [{ description: "Review a draft", enable: false, id: "review-draft" }],
+              verbosity: alternate ? "low" : "medium",
+            },
+            "/api/session-preparation": draft,
+            "/api/sessions/:id/composer-draft": composer,
+            "/api/sessions/:id/predictions": { predictions: suggestions.predictions ?? [] },
+            "/api/sessions/:id/transcript": emptyTranscript,
+            "/api/user-messages": {
+              messages: (suggestions.messages ?? []).map((content, createdAt) => ({
+                content,
+                createdAt,
+              })),
+            },
+          },
+          json = responses[path];
+        if (path === "/api/session-preparation" && route.request().method() !== "GET") {
+          const next = composerDraftBody.parse(route.request().postDataJSON());
+          if (next.revision > draft.revision) {
+            draft = next;
+          }
+          return route.fulfill({ json: { revision: draft.revision } });
+        }
+        if (path.endsWith("/composer-draft") && route.request().method() !== "GET") {
+          composer = composerDraftBody.parse(route.request().postDataJSON());
+          return route.fulfill({ json: { revision: composer.revision } });
+        }
+        if (json === undefined) {
+          errors.push(`Unexpected API request: ${path}`);
+          return route.fulfill({ body: path, status: 500 });
+        }
+        return route.fulfill({ json });
+      });
+    });
   await page.locator('input[name="model"]').waitFor();
   await emitState(page, "restore", { sessions: fixtureSessions });
   return { errors, page };

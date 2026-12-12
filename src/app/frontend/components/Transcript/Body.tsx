@@ -42,12 +42,10 @@ export function Body({
     }
     return (
       <ToolCall
-        call={part.call}
+        part={part}
         key={`${part.key}-${latest ? "latest" : "settled"}`}
         latest={latest}
         onCancel={onCancelTool}
-        output={part.output}
-        phase={part.phase}
       />
     );
   });

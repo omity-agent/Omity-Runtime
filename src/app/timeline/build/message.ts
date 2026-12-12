@@ -15,6 +15,7 @@ type ToolLifecycle = Map<
 >;
 export function persistedTimelineMessage(
   message: DisplayMessage,
+  complete: boolean,
   outputs: Map<string, DisplayToolOutput>,
   lifecycle: ToolLifecycle,
   fileLinks: FileLinkSet[],
@@ -54,7 +55,10 @@ export function persistedTimelineMessage(
             ]
           : [],
       ),
-      ...message.toolCalls.map((call) => toolPart(call, outputs, lifecycle, fileLinks)),
+      ...message.toolCalls.map((call) => ({
+        ...toolPart(call, outputs, lifecycle, fileLinks),
+        batch: { messageId: message.id, complete },
+      })),
     ],
   };
 }

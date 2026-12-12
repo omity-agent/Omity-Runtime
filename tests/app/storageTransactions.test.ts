@@ -36,7 +36,7 @@ test("fork initialization releases its reservation when the fork point is missin
   database.createSession("source", workspace);
   await rejects(
     materializeAppFork(database, {
-      beforeMessageId: 1,
+      point: { messageId: 1, side: "before" },
       pauseSource: () => Promise.resolve(),
       profiles: [],
       sourceSessionId: "source",
@@ -145,13 +145,13 @@ test("appending queued inputs preserves archive files and reuses missing sequenc
 });
 function prepareInitialization(source: AgentDatabase, mode: (typeof operations)[number]) {
   createSessionStorage(source, "source", workspace, [], history, "fork draft");
-  const beforeMessageId = source.consumeInput("source", required(source.nextInput("source")));
+  const messageId = source.consumeInput("source", required(source.nextInput("source")));
   return () => {
     if (mode === "create") {
       createSessionStorage(source, "target", workspace, [], history, "fork draft");
     } else {
       forkSessionStorage(source, {
-        beforeMessageId,
+        point: { messageId, side: "before" },
         profiles: [],
         sourceSessionId: "source",
         targetSessionId: "target",

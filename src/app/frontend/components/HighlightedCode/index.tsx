@@ -26,6 +26,7 @@ function HighlightedCodeView({
   fileLinkMatches = noFileLinks,
   language,
   layout = "contained",
+  showCopy = true,
 }: {
   autoFollow?: boolean;
   className?: string;
@@ -33,6 +34,7 @@ function HighlightedCodeView({
   fileLinkMatches?: FilePathMatch[];
   language?: string;
   layout?: "contained" | "flow";
+  showCopy?: boolean;
 }) {
   const { t } = useTranslation("conversation"),
     normalized = normalizeCodeMatches(code, fileLinkMatches),
@@ -50,10 +52,10 @@ function HighlightedCodeView({
     });
   return (
     <div className={container}>
-      <CopyButton className={copyButton} value={code} />
+      {showCopy ? <CopyButton className={copyButton} value={code} /> : null}
       <pre
         aria-label={layout === "contained" ? t("codeBlock") : undefined}
-        className={cx(block({ layout }), className)}
+        className={cx(block({ layout, showCopy }), className)}
         ref={blockRef}
         onScroll={onScroll}
         role={layout === "contained" ? "region" : undefined}

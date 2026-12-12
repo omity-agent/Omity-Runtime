@@ -1,27 +1,32 @@
-import type { TimelineMessage } from "../../../timeline";
+import { useMemo } from "react";
+
+import type { ForkPoint } from "../../../contracts/commands";
+import { projectPersistedHistory } from "../../../timeline/build/persisted";
+import { batchLengthAt } from "../../../timeline/tool/batchBoundary";
 import { composerDraftKey, type ComposerDraftTarget } from "../composerDrafts";
-import { optimisticTimelineMessage, type OptimisticUser } from "./optimistic";
+import { optimisticTimelineMessage } from "./optimistic";
 import { usePendingFork } from "./pendingFork";
 import { useSessionTranscript } from "./query";
+import type { TranscriptData } from "./reconciliation";
 import { useUserMessageSubmissions } from "./submissions";
+
 function previewFork(
-  view: TimelineMessage[],
-  beforeMessageId: number,
-  pendingMessage: OptimisticUser | null,
+  { messages, fileLinks, reasoningTranslations }: TranscriptData,
+  { messageId, side }: ForkPoint,
 ) {
-  const index = view.findIndex(
-    (message) => message.id === beforeMessageId && message.role === "user",
+  const index = messages.findIndex((message) => message.id === messageId),
+    message = messages[index],
+    length = side === "before" ? 0 : batchLengthAt(messages, index);
+  if (!message || length === undefined) {
+    return { draft: undefined, view: [] };
+  }
+  const { history } = projectPersistedHistory(
+    messages.slice(0, index + length),
+    [],
+    fileLinks,
+    reasoningTranslations,
   );
-  return {
-    draft: index === -1 ? undefined : view[index]?.content,
-    view:
-      index === -1
-        ? []
-        : [
-            ...view.slice(0, index),
-            ...(pendingMessage ? [optimisticTimelineMessage(pendingMessage)] : []),
-          ],
-  };
+  return { draft: message.role === "user" ? message.content : "", view: history };
 }
 export function useForkableTranscript({
   activeSessionId,
@@ -48,8 +53,10 @@ export function useForkableTranscript({
       page,
       submit: submissions.send,
     }),
-    pendingPreview = page
-      ? previewFork(submissions.view, page.beforeMessageId, flow.pendingMessage)
-      : undefined;
+    preview = useMemo(() => page && previewFork(transcript, page.point), [page, transcript]),
+    pendingPreview =
+      preview && flow.pendingMessage
+        ? { ...preview, view: [...preview.view, optimisticTimelineMessage(flow.pendingMessage)] }
+        : preview;
   return { busy, draftTarget, flow, pendingPreview, submissions };
 }

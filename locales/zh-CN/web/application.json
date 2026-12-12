@@ -2,7 +2,8 @@
   "fork": {
     "messageIdInvalid": "Fork 消息 ID 无效：{{messageId}}",
     "messageMissing": "Fork 消息不存在：{{messageId}}",
-    "userMessageRequired": "只能从用户消息创建 Fork",
+    "invalidTarget": "此消息不支持在所选位置创建 Fork",
+    "batchIncomplete": "本批工具结果尚未完整保存，无法创建 Fork",
     "userInputMissing": "Fork 历史缺少用户输入",
     "messageInvalid": "消息记录无效"
   },

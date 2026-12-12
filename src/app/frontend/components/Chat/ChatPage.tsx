@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { isRunningStatus, type PlaybackControl, type SessionStatus } from "../../../../types";
 import type { AttachmentSettings, PendingAttachment } from "../../../attachments/contract";
+import type { ForkPoint } from "../../../contracts/commands";
 import type { InitialSessionState } from "../../../initialState";
 import type { TimelineMessage } from "../../../timeline";
 import type { FrontendSettings } from "../../services/client";
@@ -79,7 +80,7 @@ export function ChatPage({
   onAnswer: (callId: string, answer: AskUserAnswer) => Promise<void>;
   onControl: (control: PlaybackControl) => Promise<void>;
   onDelete?: () => Promise<void>;
-  onFork: (messageId: number) => Promise<void>;
+  onFork: (point: ForkPoint) => Promise<void>;
   onPickWorkspace: () => Promise<string | null>;
   onProfileChange: (profile?: string) => void;
 }) {

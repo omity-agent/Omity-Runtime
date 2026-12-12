@@ -1,8 +1,8 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  "entry": ["scripts/**/*.ts", "tests/**/*.{ts,tsx}"],
+  "entry": ["src/app/frontend/index.html", "scripts/**/*.ts", "tests/**/*.{ts,tsx}"],
   "ignoreBinaries": ["lint"],
-  "ignoreDependencies": ["@pandacss/eslint-plugin", "@tanstack/eslint-plugin-query", "drizzle-kit"],
+  "ignoreDependencies": ["@pandacss/eslint-plugin", "@tanstack/eslint-plugin-query"],
   "includeEntryExports": true,
   "ignoreExportsUsedInFile": false,
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "tests/**/*.{ts,tsx}", "*.config.ts"]

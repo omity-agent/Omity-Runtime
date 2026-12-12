@@ -1,6 +1,7 @@
 import { ShikiStreamTokenizer } from "@shikijs/stream";
-import { escape as escapeHtml } from "es-toolkit";
-import { Magika } from "magika";
+import wasmURL from "@yorganci/magika-burn/magika_bg.wasm" with { type: "file" };
+import init, { MagikaModel } from "@yorganci/magika-burn/web";
+import { escape as escapeHtml, once } from "es-toolkit";
 import { type BundledLanguage, bundledLanguages, createHighlighter, type Highlighter } from "shiki";
 import { getTokenStyleObject, stringifyTokenStyle, type ThemedToken } from "shiki/core";
 
@@ -30,8 +31,7 @@ const languageAliases: Record<string, BundledLanguage> = {
   hpp: "cpp",
   objectivec: "objective-c",
 };
-let detectorPromise: Promise<Magika> | undefined,
-  highlighterPromise: Promise<Highlighter> | undefined;
+let highlighterPromise: Promise<Highlighter> | undefined;
 export function createCodeHighlighter(detect: LanguageDetector = detectWithMagika) {
   const streams = new Map<string, StreamState>();
   return {
@@ -115,14 +115,13 @@ async function loadHighlighter(language: BundledLanguage | "text") {
   }
   return highlighter;
 }
+const loadDetector = once(async () => {
+  await init({ module_or_path: wasmURL });
+  return new MagikaModel();
+});
 async function detectWithMagika(code: string) {
-  const modelBaseURL = new URL("/assets/magika/", globalThis.location.href),
-    detector = await (detectorPromise ??= Magika.create({
-      modelConfigURL: new URL("config.min.json", modelBaseURL).href,
-      modelURL: new URL("model.json", modelBaseURL).href,
-    })),
-    result = await detector.identifyBytes(new TextEncoder().encode(code));
-  return result.prediction.output.label;
+  const detector = await loadDetector();
+  return detector.identifyBytes(new TextEncoder().encode(code)).output.label;
 }
 async function appendMarkup(state: StreamState, code: string) {
   const { stable, unstable } = await state.tokenizer.enqueue(code);

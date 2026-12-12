@@ -3,8 +3,7 @@
     "transcriptRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}"
   },
   "sqlite": {
-    "rootDeletionRejected": "拒绝删除磁盘根目录：{{path}}",
-    "initializationScriptUnsupported": "SQLite 数据库不支持初始化脚本执行"
+    "rootDeletionRejected": "拒绝删除磁盘根目录：{{path}}"
   },
   "session": {
     "hookMissing": "Hook 不存在：{{hookId}}",

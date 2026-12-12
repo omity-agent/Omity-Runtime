@@ -1,3 +1,12 @@
+declare module "*.sql" {
+  const sql: string;
+  export default sql;
+}
+declare module "*.wasm" {
+  const url: string;
+  export default url;
+}
+declare module "*.css" {}
 declare module "#settings/interface/interaction.yaml" {
   const preferences: {
     confirmWindowMs: number;
