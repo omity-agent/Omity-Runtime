@@ -133,9 +133,9 @@ test("compact layout keeps setup, navigation and message preview controls usable
       '~~~svg\n<svg viewBox="0 0 20 20"><rect width="20" height="20" fill="#7ac"/></svg>\n~~~',
       "```mermaid\nflowchart RL\n  A[Start] --> B[Process] --> C[Review] --> D[Finish]\n```",
     ].join("\n\n"),
-    image = page.getByRole("img", { name: "SVG 图表" }),
+    svg = page.getByRole("figure", { name: "SVG 图表" }),
     mermaid = page.getByRole("figure", { name: "Mermaid 图表" }),
-    diagrams = image.or(mermaid);
+    diagrams = svg.or(mermaid);
   await page.route("**/api/sessions/working/transcript", (route) =>
     route.fulfill({
       json: {
@@ -156,7 +156,7 @@ test("compact layout keeps setup, navigation and message preview controls usable
   );
   await history.getByRole("link", { name: "Working" }).click();
   await browserExpect(diagrams).toHaveCount(2, { timeout: 15_000 });
-  await image.evaluate((img: HTMLImageElement) => img.decode());
+  await browserExpect(svg.locator("svg > rect")).toBeVisible();
   const chart = mermaid.locator("svg"),
     start = chart.getByText("Start", { exact: true }),
     finish = chart.getByText("Finish", { exact: true });
