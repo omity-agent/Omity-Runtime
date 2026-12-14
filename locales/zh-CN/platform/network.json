@@ -3,6 +3,7 @@
   "cloudflareCookieScopeInvalid": "Codex 收到无效作用域的 Cloudflare Cookie，已忽略",
   "codex": {
     "sessionMissing": "未找到 Codex OAuth 会话",
+    "retryVersionLookup": "无法从 npm 获取 Codex 版本，{{delayMs}} 毫秒后重试",
     "latestVersionFetchFailed": "从 npm 获取 Codex 最新版本失败：HTTP {{status}}"
   },
   "outbound": {

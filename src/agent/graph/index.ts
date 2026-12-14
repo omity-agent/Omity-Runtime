@@ -54,7 +54,6 @@ const AgentState = Annotation.Root({
 type GraphState = typeof AgentState.State;
 interface GraphOptions {
   checkpointer?: BaseCheckpointSaver;
-  codexVersion?: string;
   hooks: HookRuntime;
   model?: LanguageModel;
   settings: Settings;
@@ -68,7 +67,7 @@ export function buildGraph(
   toolDefinitions: ModelToolDefinition[],
   database: Database,
   hooks: HookRuntime,
-  options: Pick<GraphOptions, "codexVersion" | "toolExecutions"> = {},
+  options: Pick<GraphOptions, "toolExecutions"> = {},
 ) {
   return createAgentGraph({
     checkpointer: new BunSqliteSaver(database),
@@ -82,7 +81,7 @@ export function buildGraph(
 export function createAgentGraph(options: GraphOptions) {
   const freeform = options.hooks.freeformToolParameters,
     freeformToolNames = new Set(freeform.keys()),
-    model = options.model ?? buildAiModel(options.settings, options.codexVersion),
+    model = options.model ?? buildAiModel(options.settings),
     definitions = options.toolDefinitions ?? modelToolDefinitions(options.tools, freeform),
     modelTools = aiModelTools(definitions, modelApi(options.settings)),
     invokeTool = createToolInvoker(options.tools, {

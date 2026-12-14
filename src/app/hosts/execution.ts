@@ -12,7 +12,6 @@ import { loadSettings } from "../../infrastructure/configuration/settings/load";
 import { readDefinitionRecord } from "../../infrastructure/database/records/session/metadata";
 import { restoreSessionOverrides } from "../../infrastructure/database/session/sessionDefinition";
 import { Logger } from "../../infrastructure/logging/logger";
-import { fetchLatestCodexVersion } from "../../infrastructure/openai/codexVersion";
 import type { HostContext } from "../../runtime/context";
 import { hostLoop } from "../../runtime/loop";
 import type { AppMcp } from "../runtime/resources/toolPool";
@@ -42,7 +41,6 @@ export async function runSessionHost({
       workspace,
       settingsContext,
     ),
-    codexVersion = settings.model.adapter === "codex" ? await fetchLatestCodexVersion() : undefined,
     loadedTools = await mcp.loadSession(sessionId, profiles, definition.prefix.tools, cwd),
     { dir: session } = resolveSessionPaths(sessionId),
     logger = new Logger(settings.logging.level),
@@ -58,7 +56,6 @@ export async function runSessionHost({
       session,
     ),
     graph = buildGraph(settings, tools, definition.prefix.tools.tools, db.db, hooks, {
-      codexVersion,
       toolExecutions,
     });
   runtime.controller.signal.throwIfAborted();

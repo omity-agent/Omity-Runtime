@@ -8,19 +8,19 @@ import { conversationHeaders } from "../../infrastructure/openai/conversationHea
 import { createCodexConnection } from "../../infrastructure/openai/oauthConnection";
 import type { ModelApi, ModelSettings, Settings } from "../../types";
 import { restrictedModelFetch, sdkGenerationOptions } from "./restrictedFetch";
-export function buildAiModel(settings: Settings, codexVersion?: string) {
-  return buildConfiguredAiModel(settings.model, codexVersion);
+export function buildAiModel(settings: Settings) {
+  return buildConfiguredAiModel(settings.model);
 }
-export function buildConfiguredAiModel(model: ModelSettings, codexVersion?: string) {
+export function buildConfiguredAiModel(model: ModelSettings) {
   const api = configuredModelApi(model);
   if (api === "messages") {
-    return createAnthropic(providerOptions(model, codexVersion))(model.model);
+    return createAnthropic(providerOptions(model))(model.model);
   }
   if (api === "interactions" || api === "generate-content") {
-    const provider = createGoogle(providerOptions(model, codexVersion));
+    const provider = createGoogle(providerOptions(model));
     return api === "interactions" ? provider.interactions(model.model) : provider(model.model);
   }
-  const provider = createOpenAI(providerOptions(model, codexVersion));
+  const provider = createOpenAI(providerOptions(model));
   return api === "completions" ? provider.chat(model.model) : provider.responses(model.model);
 }
 export function conversationRequestOptions(
@@ -120,9 +120,9 @@ function configuredModelApi(model: ModelSettings): ModelApi {
     }
   }
 }
-function providerOptions(model: ModelSettings, codexVersion?: string) {
+function providerOptions(model: ModelSettings) {
   if (model.adapter === "codex") {
-    const connection = createCodexConnection({ codexVersion });
+    const connection = createCodexConnection({ retryDelayMs: model.retryDelayMs });
     return {
       apiKey: connection.apiKey,
       baseURL: connection.baseURL,

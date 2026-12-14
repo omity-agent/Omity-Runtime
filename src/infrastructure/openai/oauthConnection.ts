@@ -13,10 +13,11 @@ import { createCodexVersionResolver } from "./codexVersion";
 import { codexProtocol } from "./protocol";
 interface CodexConnectionOptions extends Pick<LocalOpenAIOAuthOptions, "authFilePath" | "fetch"> {
   cookieStore?: CloudflareCookieStore;
-  codexVersion?: string;
   credentials?: OpenAIOAuth;
 }
-export function createCodexConnection(options: CodexConnectionOptions = {}) {
+export function createCodexConnection(
+  options: CodexConnectionOptions & ({ codexVersion: string } | { retryDelayMs: number }),
+) {
   const credentials =
       options.credentials ??
       openaiCredentials({
@@ -24,18 +25,16 @@ export function createCodexConnection(options: CodexConnectionOptions = {}) {
         fetch: options.fetch ?? fetchWithExplicitHeaders,
       }),
     cookieStore = options.cookieStore ?? sharedCloudflareStore,
-    resolveVersion = createCodexVersionResolver(options.codexVersion);
+    resolveVersion = createCodexVersionResolver(options);
   let pending: Promise<OpenAIOAuthSession | null> | undefined;
   return {
     apiKey: "codex-oauth",
     baseURL: DEFAULT_CODEX_BASE_URL,
-    websocket: async () => {
-      const [session, version] = await Promise.all([
-          (pending ??= credentials.getSession().finally(() => {
-            pending = undefined;
-          })),
-          resolveVersion(),
-        ]),
+    websocket: async (request?: Request) => {
+      const version = await resolveVersion(request?.signal),
+        session = await (pending ??= credentials.getSession().finally(() => {
+          pending = undefined;
+        })),
         url = `${DEFAULT_CODEX_BASE_URL}/responses`,
         cookies = cookieStore.cookies(url);
       if (!session) {
