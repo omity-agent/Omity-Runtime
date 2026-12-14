@@ -102,7 +102,10 @@ function readForkPoint(db: Database, sessionId: string, { messageId, side }: For
     throw new DomainError("FORK_POINT_INVALID", localize("application:fork.invalidTarget"));
   }
   if (side === "before") {
-    return { content: "", end: row.position };
+    if (!message.tool_calls?.length) {
+      throw new DomainError("FORK_POINT_INVALID", localize("application:fork.invalidTarget"));
+    }
+    return { content: "", end: row.position + 1 };
   }
   return {
     batch: activity,

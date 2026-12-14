@@ -15,7 +15,14 @@ function previewFork(
 ) {
   const index = messages.findIndex((message) => message.id === messageId),
     message = messages[index],
-    length = side === "before" ? 0 : batchLengthAt(messages, index);
+    length =
+      side === "after"
+        ? batchLengthAt(messages, index)
+        : message?.role === "user"
+          ? 0
+          : message?.toolCalls.some((call) => !call.providerExecuted)
+            ? 1
+            : undefined;
   if (!message || length === undefined) {
     return { draft: undefined, view: [] };
   }

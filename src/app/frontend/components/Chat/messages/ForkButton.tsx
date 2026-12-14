@@ -14,8 +14,10 @@ export function ForkButton({
   className,
   messageId,
   source,
+  providerExecuted = false,
 }: {
   className?: string;
+  providerExecuted?: boolean;
   messageId?: number;
   source: "user" | "input" | "output";
 }) {
@@ -37,16 +39,18 @@ export function ForkButton({
         : source === "input"
           ? t("forkBeforeTools")
           : t("forkAfterTools"),
-    title = actions.forkDisabled
-      ? t("pauseBeforeFork")
-      : messageId === undefined
-        ? t("forkNotReady")
-        : label;
+    title = providerExecuted
+      ? t("forkProviderExecuted")
+      : actions.forkDisabled
+        ? t("pauseBeforeFork")
+        : messageId === undefined
+          ? t("forkNotReady")
+          : label;
   return (
     <IconButton
       aria-label={label}
       className={className}
-      disabled={actions.forkDisabled || messageId === undefined}
+      disabled={providerExecuted || actions.forkDisabled || messageId === undefined}
       onClick={handleFork}
       title={title}
       type="button"

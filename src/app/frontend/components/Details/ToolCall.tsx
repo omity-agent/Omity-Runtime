@@ -82,6 +82,7 @@ export function ToolCall({
       <div className={ioGrid}>
         <Panel
           source="input"
+          providerExecuted={call.providerExecuted}
           messageId={batch?.messageId}
           tokens={call.inputTokens}
           latest={latest}
@@ -111,6 +112,7 @@ function Panel({
   latest,
   messageId,
   source,
+  providerExecuted,
   tokens,
 }: {
   content?: string | ToolOutputSnapshot["parts"];
@@ -119,6 +121,7 @@ function Panel({
   latest: boolean;
   messageId?: number;
   source: "input" | "output";
+  providerExecuted?: boolean;
   tokens?: number;
 }) {
   const { t } = useTranslation("conversation"),
@@ -130,7 +133,7 @@ function Panel({
         <span className={tokenCount}>
           {tokens === undefined ? t("tokens.unavailable") : formatTokens(t, tokens)}
         </span>
-        <ForkButton source={source} messageId={messageId} />
+        <ForkButton source={source} providerExecuted={providerExecuted} messageId={messageId} />
         {text === undefined ? null : <CopyButton value={text} />}
       </div>
       {blocks.map((part) =>

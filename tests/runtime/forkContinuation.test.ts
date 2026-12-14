@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { streamAiModel } from "../../src/agent/model/request";
 import { forkConversation } from "../../src/app/runtime/sessions/branch";
+import { transcriptMessageRows } from "../../src/infrastructure/database/projections/transcriptRows";
 import {
   readComposerDraftRecord,
   writeComposerDraftRecord,
@@ -57,13 +58,16 @@ test("fork resumes pending tools before requesting the model", async () => {
       schema: z.object({}),
     },
   );
-  await prepareFork(
-    target,
-    new AIMessage({
-      content: "",
-      tool_calls: [{ args: {}, id: "echo-call", name: "echo" }],
-    }),
-  );
+  target.resetSession("source", workspace, [], emptySessionDefinition());
+  target.appendUser("source", "first user");
+  target.consumeInput("source", required(target.nextInput("source")));
+  await target.syncHistory("source", [
+    ...target.history("source"),
+    new AIMessage({ content: "", tool_calls: [{ args: {}, id: "echo-call", name: "echo" }] }),
+    new ToolMessage({ content: "original", tool_call_id: "echo-call" }),
+  ]);
+  branch(target, "source", "target", required(transcriptMessageRows(target.db, "source")[1]).id);
+  expect(target.history("target").map((message) => message.type)).toEqual(["human", "ai"]);
   using fixture = agentFixture({ db: target, tools: [echo] });
   target.setControl("target", "running");
   await processInput(fixture.context, required(target.nextInput("target")));
@@ -106,12 +110,16 @@ async function prepareFork(
   await db.syncHistory("source", [...db.history("source"), response]);
   branch(db, "source", "target");
 }
-function branch(db: ReturnType<typeof makeDb>, sourceSessionId: string, targetSessionId: string) {
-  db.appendUser(sourceSessionId, "deleted fork message");
-  const messageId = db.consumeInput(
-    sourceSessionId,
-    required(db.pendingInputs(sourceSessionId)[0]),
-  );
+function branch(
+  db: ReturnType<typeof makeDb>,
+  sourceSessionId: string,
+  targetSessionId: string,
+  toolMessageId?: number,
+) {
+  if (toolMessageId === undefined) db.appendUser(sourceSessionId, "deleted fork message");
+  const messageId =
+    toolMessageId ??
+    db.consumeInput(sourceSessionId, required(db.pendingInputs(sourceSessionId)[0]));
   runTransaction(db.db, () =>
     forkConversation(db.db, {
       point: { messageId, side: "before" },
