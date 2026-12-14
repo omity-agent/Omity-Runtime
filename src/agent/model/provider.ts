@@ -24,7 +24,7 @@ export function buildConfiguredAiModel(model: ModelSettings) {
   return api === "completions" ? provider.chat(model.model) : provider.responses(model.model);
 }
 export function conversationRequestOptions(
-  model: ModelSettings,
+  model: Settings["model"],
   sessionId: string,
   turnId?: string,
 ): {
@@ -39,7 +39,7 @@ export function conversationRequestOptions(
   const openai = {
     ...sdkGenerationOptions(model),
     forceReasoning: model.reasoning_effort !== undefined,
-    promptCacheKey: sessionId,
+    promptCacheKey: model.promptCacheKey ?? sessionId,
     store: false,
   };
   return api === "completions"

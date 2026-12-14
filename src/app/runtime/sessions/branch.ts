@@ -60,7 +60,17 @@ export function forkConversation(
       throw new DomainError("FORK_POINT_INVALID", localize("application:fork.batchIncomplete"));
     }
   }
-  createSessionRecord(db, targetSessionId, workspace, profiles, definition, "pause");
+  createSessionRecord(
+    db,
+    targetSessionId,
+    workspace,
+    profiles,
+    {
+      ...definition,
+      inheritedPromptCacheKey: definition.inheritedPromptCacheKey ?? sourceSessionId,
+    },
+    "pause",
+  );
   const userMessages = seedBranch(db, targetSessionId, history);
   copyHookUsage(db, sourceSessionId, targetSessionId);
   writeComposerDraftRecord(db, targetSessionId, boundary.content, 0);

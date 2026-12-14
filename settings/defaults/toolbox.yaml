@@ -4,12 +4,12 @@ toolboxes:
     enabled: true
     defer_loading: false # 延迟向模型加载工具定义；启用时自动添加服务端工具搜索。
     name: ask_user__choice
-    description: "不可以主动推荐特定选项。"
+    description: "不应主动推荐特定选项。"
     parameters:
       multiple:
-        description: ""
+        description: "不应把多个“是或否”类型的的问题写成一个多选题"
       options:
-        description: "选项应只包含单个决策，不可以把一连串决策绑定在一起。"
+        description: "选项应只包含单个决策，不应把一连串决策绑定在一起"
         itemDescription: ""
         minLength: 1 # 每个选项的最小字符串长度。
         minItems: 2
@@ -20,7 +20,7 @@ toolboxes:
     enabled: true
     defer_loading: false
     name: ask_user__open_ended
-    description: "如果有多个问题，必须分别调用该工具，而不是写进单个 question。"
+    description: "如果有多个问题，应分别调用该工具，而不是写进单个 question"
     parameters:
       question:
         description: ""

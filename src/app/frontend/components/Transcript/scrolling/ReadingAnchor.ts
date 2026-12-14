@@ -1,6 +1,7 @@
 import type { VirtualizerHandle } from "virtua";
 
 import { localize } from "../../../i18n";
+import { transcriptWindow } from "../../../presentation/preferences";
 import { BottomFollower } from "./BottomFollower";
 interface FooterSnapshot {
   bottom: number;
@@ -19,6 +20,7 @@ export class ReadingAnchor {
     private readonly geometry: Geometry,
     private readonly details: Iterable<HTMLElement>,
     private readonly onLayout: () => void,
+    private readonly onJump: () => void,
   ) {
     this.previousTop = viewport.scrollTop;
   }
@@ -62,7 +64,11 @@ export class ReadingAnchor {
         viewport.scrollTop += delta;
       }
     } else {
+      const top = viewport.scrollTop;
       this.following.align(viewport);
+      if (viewport.scrollTop - top > transcriptWindow.bufferSize) {
+        this.onJump();
+      }
     }
     this.pending = undefined;
     this.capture();

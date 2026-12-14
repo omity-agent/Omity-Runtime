@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import type { VirtualizerHandle } from "virtua";
 
 import { localize } from "../../../i18n";
@@ -28,8 +29,18 @@ export function useTranscriptScroll({
       throw new Error(localize("diagnostics:transcript.scrollContainerMissing"));
     }
     let disposed = false;
-    const layout = new ReadingAnchor(element, content, handle, details.current, () =>
-        notify(handle),
+    const layout = new ReadingAnchor(
+        element,
+        content,
+        handle,
+        details.current,
+        () => notify(handle),
+        () =>
+          queueMicrotask(() => {
+            if (!disposed && handle.scrollOffset !== element.scrollTop) {
+              flushSync(() => element.dispatchEvent(new Event("scroll")));
+            }
+          }),
       ),
       resize = () => {
         notify(handle);

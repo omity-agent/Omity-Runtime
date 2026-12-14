@@ -22,8 +22,8 @@ export function createCodexVersionResolver(
     for (;;) {
       signal?.throwIfAborted();
       const lookup = (pending ??= {
-        signal,
         result: fetchLatestCodexVersion(fetcher, options.retryDelayMs, signal),
+        signal,
       });
       try {
         return await raceSignal(lookup.result, signal);

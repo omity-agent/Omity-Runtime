@@ -21,7 +21,7 @@ type FrozenModel<T> = T extends ModelSettings
 export type ModelPrefixSettings = FrozenModel<ModelSettings>;
 export type Settings = ParsedMain &
   Pick<AgentSettings, "toolExecution" | "toolOutput"> & {
-    model: ModelSettings;
+    model: ModelSettings & { promptCacheKey?: string };
     hooks: HookRule[];
     agent: {
       recursionLimit: number;

@@ -77,12 +77,14 @@ export async function prepareMermaid(code: string, signal: AbortSignal) {
       layouts.push(await renderLayout(source, container));
     }
     return (host: HTMLDivElement) => {
+      let displayed: SVGSVGElement | undefined;
       const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" }),
         display = () => {
           const available = host.clientWidth,
             { root } = layouts.reduce((a, b) => preferredLayout(a, b, available));
-          if (shadow.firstChild !== root) {
-            shadow.replaceChildren(root);
+          if (displayed !== root) {
+            shadow.replaceChildren(root.cloneNode(true));
+            displayed = root;
           }
         },
         observer = new ResizeObserver(display);

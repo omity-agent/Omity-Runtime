@@ -1,18 +1,27 @@
 import { afterEach, expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 
+import { streamAiModel } from "../../src/agent/model/request";
 import { forkConversation } from "../../src/app/runtime/sessions/branch";
 import {
   readComposerDraftRecord,
   writeComposerDraftRecord,
 } from "../../src/infrastructure/database/records/session/composerDrafts";
+import { readDefinitionRecord } from "../../src/infrastructure/database/records/session/metadata";
+import {
+  emptySessionDefinition,
+  refreshSessionDefinition,
+  restoreSessionOverrides,
+} from "../../src/infrastructure/database/session/sessionDefinition";
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
 import { processInput } from "../../src/runtime/consumeInputs";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../support/database";
 import { agentFixture } from "./support/agentFixture";
+import { modelEndpoint } from "./support/modelEndpoint";
 afterEach(cleanupDatabaseDirs);
 test.each(["", "unsent draft"])(
   "fork continues without submitting the composer: %j",
@@ -65,19 +74,50 @@ test("fork resumes pending tools before requesting the model", async () => {
     target.history("target").filter((message) => ToolMessage.isInstance(message)),
   ).toHaveLength(1);
 });
-async function prepareFork(db: ReturnType<typeof makeDb>, response: AIMessage) {
-  db.resetSession("source", workspace);
+test("nested forks share the original prompt cache key on the wire", async () => {
+  using db = makeDb();
+  await using endpoint = modelEndpoint("responses-sse", "test", []);
+  const definition = refreshSessionDefinition(endpoint.settings, emptySessionDefinition());
+  await prepareFork(db, new AIMessage("answer"), definition);
+  branch(db, "target", "nested");
+  for (const sessionId of ["source", "target", "nested"]) {
+    const settings = restoreSessionOverrides(
+      endpoint.settings,
+      readDefinitionRecord(db.db, sessionId),
+    );
+    await rejects(
+      streamAiModel({ messages: db.history(sessionId), sessionId, settings, tools: {} }),
+    );
+  }
+  expect(endpoint.requests.map(({ body }) => body["prompt_cache_key"])).toEqual([
+    "source",
+    "source",
+    "source",
+  ]);
+});
+async function prepareFork(
+  db: ReturnType<typeof makeDb>,
+  response: AIMessage,
+  definition = emptySessionDefinition(),
+) {
+  db.resetSession("source", workspace, [], definition);
   db.appendUser("source", "first user");
   db.consumeInput("source", required(db.nextInput("source")));
   await db.syncHistory("source", [...db.history("source"), response]);
-  db.appendUser("source", "deleted fork message");
-  const messageId = db.consumeInput("source", required(db.pendingInputs("source")[0]));
+  branch(db, "source", "target");
+}
+function branch(db: ReturnType<typeof makeDb>, sourceSessionId: string, targetSessionId: string) {
+  db.appendUser(sourceSessionId, "deleted fork message");
+  const messageId = db.consumeInput(
+    sourceSessionId,
+    required(db.pendingInputs(sourceSessionId)[0]),
+  );
   runTransaction(db.db, () =>
     forkConversation(db.db, {
       point: { messageId, side: "before" },
       profiles: [],
-      sourceSessionId: "source",
-      targetSessionId: "target",
+      sourceSessionId,
+      targetSessionId,
       workspace,
     }),
   );

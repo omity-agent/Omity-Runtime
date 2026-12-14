@@ -9,6 +9,7 @@ import {
   snapshotMcpTools,
 } from "../../mcp/tools/definitions";
 export interface SessionDefinition {
+  inheritedPromptCacheKey?: string;
   hookOverrides?: Record<string, boolean>;
   prefix: {
     model: ModelPrefixSettings | null;
@@ -68,7 +69,10 @@ export function restoreSessionOverrides(
       ...rule,
       enable: overrides.get(rule.id) ?? rule.enable,
     })),
-    model: restoreSessionModel(settings.model, definition.prefix.model),
+    model: {
+      ...restoreSessionModel(settings.model, definition.prefix.model),
+      promptCacheKey: definition.inheritedPromptCacheKey,
+    },
   };
 }
 export function refreshSessionDefinition(
@@ -76,6 +80,7 @@ export function refreshSessionDefinition(
   definition: SessionDefinition,
 ): SessionDefinition {
   return {
+    inheritedPromptCacheKey: definition.inheritedPromptCacheKey,
     prefix: {
       model: snapshotModel(settings.model),
       systemPrompt: settings.agent.systemPrompt,

@@ -10,7 +10,7 @@ export function createQueryClient() {
     },
     queryCache: new QueryCache({
       onError: (error, query) => {
-        reportError(error, { queryKey: query.queryKey });
+        reportError(error, { queryKey: query.meta?.["diagnosticKey"] ?? query.queryKey });
       },
     }),
   });

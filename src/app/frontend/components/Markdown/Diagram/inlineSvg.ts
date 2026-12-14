@@ -19,9 +19,9 @@ export function prepareSvg(code: string) {
     }),
     root = fragment?.firstElementChild;
   if (!(root instanceof SVGSVGElement)) {
-    throw new Error(localize("diagnostics:markdown.svgInvalid"));
+    throw new TypeError(localize("diagnostics:markdown.svgInvalid"));
   }
-  for (const element of root.querySelectorAll("[href], [xlink\\:href]")) {
+  for (const element of root.querySelectorAll(String.raw`[href], [xlink\:href]`)) {
     for (const name of ["href", "xlink:href"]) {
       if (!element.getAttribute(name)?.startsWith("#")) {
         element.removeAttribute(name);
@@ -40,7 +40,7 @@ export function prepareSvg(code: string) {
   root.style.userSelect = "text";
   return (host: HTMLDivElement) => {
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-    shadow.replaceChildren(root);
-    return () => root.remove();
+    shadow.replaceChildren(root.cloneNode(true));
+    return () => shadow.replaceChildren();
   };
 }

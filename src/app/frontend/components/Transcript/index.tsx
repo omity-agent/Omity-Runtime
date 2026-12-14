@@ -25,7 +25,7 @@ const viewport = css(stableScrollbar, {
     overscrollBehavior: "contain",
     position: "relative",
   }),
-  content = css({ minWidth: "0", position: "relative", width: "full" });
+  content = css({ minWidth: "0", overflow: "clip", position: "relative", width: "full" });
 export function Transcript({
   allowFork,
   forkDisabled,
