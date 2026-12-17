@@ -45,7 +45,22 @@ export function captureError(error: unknown): ErrorDetails {
   if (!(error instanceof Error)) {
     return errorDetailsSchema.parse(describeThrownValue(error, serialized));
   }
-  return errorDetailsSchema.parse(adaptSerializedError(isRecord(serialized) ? serialized : {}));
+  const captured = errorDetailsSchema.parse(
+      adaptSerializedError(isRecord(serialized) ? serialized : {}),
+    ),
+    { cause } = captured,
+    status = captured.details?.["statusCode"];
+  if (
+    captured.name === "AI_APICallError" &&
+    typeof status === "number" &&
+    status >= 200 &&
+    status < 300 &&
+    (cause?.name === "AI_APICallError" || cause?.name === "ResponsesWebsocketError") &&
+    cause.message.trim()
+  ) {
+    captured.message = cause.message;
+  }
+  return captured;
 }
 export function summarizeError(error: ErrorDetails): ErrorSummary {
   const root = summarizeLevel(error),

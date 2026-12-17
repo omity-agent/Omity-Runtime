@@ -116,7 +116,9 @@ function branch(
   targetSessionId: string,
   toolMessageId?: number,
 ) {
-  if (toolMessageId === undefined) db.appendUser(sourceSessionId, "deleted fork message");
+  if (toolMessageId === undefined) {
+    db.appendUser(sourceSessionId, "deleted fork message");
+  }
   const messageId =
     toolMessageId ??
     db.consumeInput(sourceSessionId, required(db.pendingInputs(sourceSessionId)[0]));

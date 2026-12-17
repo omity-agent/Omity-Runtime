@@ -10,7 +10,7 @@ prompts:
   - ripgrep.md
 
 toolOutput:
-  maxTokens: 15000
+  maxTokens: 10000
 
 toolExecution:
   parallel: true

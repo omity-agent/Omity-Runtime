@@ -169,6 +169,8 @@ test.each(websocketFailures)("handles $name through the model graph", async (fai
   if (failure.message === undefined) {
     expect(cause).not.toHaveProperty("message");
   } else {
+    expect(error.message).toBe(failure.message);
+    expect(summary.message).toBe(failure.message);
     expect(cause.message).toBe(failure.message);
   }
 });
