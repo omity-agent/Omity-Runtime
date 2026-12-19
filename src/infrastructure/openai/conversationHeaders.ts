@@ -1,6 +1,14 @@
-export function conversationHeaders(sessionId: string, turnId?: string) {
+export function conversationHeaders({
+  promptCacheKey,
+  sessionId,
+  turnId,
+}: {
+  promptCacheKey: string;
+  sessionId: string;
+  turnId?: string;
+}) {
   return {
-    "session-id": sessionId,
+    "session-id": promptCacheKey,
     "thread-id": sessionId,
     "x-client-request-id": sessionId,
     "x-codex-window-id": sessionId,

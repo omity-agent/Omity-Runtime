@@ -78,27 +78,38 @@ test("fork resumes pending tools before requesting the model", async () => {
     target.history("target").filter((message) => ToolMessage.isInstance(message)),
   ).toHaveLength(1);
 });
-test("nested forks share the original prompt cache key on the wire", async () => {
-  using db = makeDb();
-  await using endpoint = modelEndpoint("responses-sse", "test", []);
-  const definition = refreshSessionDefinition(endpoint.settings, emptySessionDefinition());
-  await prepareFork(db, new AIMessage("answer"), definition);
-  branch(db, "target", "nested");
-  for (const sessionId of ["source", "target", "nested"]) {
-    const settings = restoreSessionOverrides(
-      endpoint.settings,
-      readDefinitionRecord(db.db, sessionId),
-    );
-    await rejects(
-      streamAiModel({ messages: db.history(sessionId), sessionId, settings, tools: {} }),
-    );
-  }
-  expect(endpoint.requests.map(({ body }) => body["prompt_cache_key"])).toEqual([
-    "source",
-    "source",
-    "source",
-  ]);
-});
+test.each(["responses-sse", "codex"] as const)(
+  "nested forks share cache routing over %s",
+  async (adapter) => {
+    using db = makeDb();
+    await using endpoint = modelEndpoint("responses-sse", "test", []);
+    const definition = refreshSessionDefinition(endpoint.settings, emptySessionDefinition());
+    if (adapter === "codex") definition.prefix.model = { adapter, model: "test" };
+    await prepareFork(db, new AIMessage("answer"), definition);
+    branch(db, "target", "nested");
+    for (const sessionId of ["source", "target", "nested"]) {
+      const settings = restoreSessionOverrides(
+        endpoint.settings,
+        readDefinitionRecord(db.db, sessionId),
+      );
+      await rejects(
+        streamAiModel({
+          model: endpoint.model,
+          messages: db.history(sessionId),
+          sessionId,
+          settings,
+          tools: {},
+        }),
+      );
+      const request = required(endpoint.requests.shift());
+      expect(request.body["prompt_cache_key"]).toBe("source");
+      if (adapter === "codex") {
+        expect(request.headers.get("session-id")).toBe("source");
+        expect(request.headers.get("thread-id")).toBe(sessionId);
+      }
+    }
+  },
+);
 async function prepareFork(
   db: ReturnType<typeof makeDb>,
   response: AIMessage,

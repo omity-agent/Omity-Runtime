@@ -36,16 +36,19 @@ export function conversationRequestOptions(
   if (api === "messages" || api === "interactions" || api === "generate-content") {
     return structuredRequestOptions(model);
   }
-  const openai = {
-    ...sdkGenerationOptions(model),
-    forceReasoning: model.reasoning_effort !== undefined,
-    promptCacheKey: model.promptCacheKey ?? sessionId,
-    store: false,
-  };
+  const promptCacheKey = model.promptCacheKey ?? sessionId,
+    openai = {
+      ...sdkGenerationOptions(model),
+      forceReasoning: model.reasoning_effort !== undefined,
+      promptCacheKey,
+      store: false,
+    };
   return api === "completions"
     ? { providerOptions: { openai } }
     : {
-        ...(model.adapter === "codex" ? { headers: conversationHeaders(sessionId, turnId) } : {}),
+        ...(model.adapter === "codex"
+          ? { headers: conversationHeaders({ promptCacheKey, sessionId, turnId }) }
+          : {}),
         providerOptions: {
           openai: {
             ...openai,
