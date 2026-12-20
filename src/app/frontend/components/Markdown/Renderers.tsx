@@ -16,7 +16,7 @@ import { HighlightedCode } from "../HighlightedCode";
 import { Code } from "../ui";
 import { Diagram } from "./Diagram";
 import { markupComponents } from "./Markup";
-import { tableScroll } from "./proseLayout";
+import { horizontalScroll } from "./proseLayout";
 interface MarkdownRenderContext {
   fileLinks: FilePathMatch[];
   source: string;
@@ -107,7 +107,7 @@ function MarkdownPre({ children, node }: ComponentProps<"pre"> & ExtraProps) {
   return children;
 }
 function MarkdownTable(props: ComponentProps<"table"> & ExtraProps) {
-  return <div className={tableScroll}>{createElement(markupComponents.table, props)}</div>;
+  return <div className={horizontalScroll}>{createElement(markupComponents.table, props)}</div>;
 }
 function useMarkdownRenderContext() {
   const context = useContext(MarkdownContext);

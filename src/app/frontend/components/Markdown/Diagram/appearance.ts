@@ -13,12 +13,6 @@ export const appearance = {
   fontFamily: token.var("fonts.body"),
   look: "classic",
   theme: rendering.mermaid.theme,
-  themeCSS: `
-    .node rect.basic, .cluster rect, rect.actor { rx: ${token.var("radii.md")}; }
-    .edgeLabel rect { opacity: 1; }
-    .edgeLabel .label text { fill: ${token.var("colors.fg.muted")}; }
-    ::selection { background: ${token.var("colors.bg.selection")}; }
-  `,
   themeVariables: {
     actorLineColor: muted,
     arrowheadColor: muted,
@@ -43,3 +37,10 @@ export const appearance = {
     useGradient: false,
   },
 } satisfies MermaidConfig;
+export const diagramStyles = new CSSStyleSheet();
+diagramStyles.replaceSync(`
+  .node > rect, .cluster > rect, rect.actor { rx: ${token.var("radii.md")}; }
+  .edgeLabel rect { opacity: 1; }
+  .edgeLabel text { fill: ${token.var("colors.fg.muted")}; }
+  ::selection { background: ${token.var("colors.bg.selection")}; }
+`);

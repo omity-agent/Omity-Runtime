@@ -1,6 +1,8 @@
 import { type ComponentProps, createElement } from "react";
 import type { Components, ExtraProps } from "react-markdown";
 import { css, cx, sva } from "styled-system/css";
+
+import { horizontalScroll } from "./proseLayout";
 const classes = sva({
     base: {
       cell: {
@@ -55,12 +57,6 @@ const classes = sva({
   }),
   ordered = css({ listStyleType: "decimal" }),
   minorHeading = cx(classes.heading, css({ "--heading-size": "{fontSizes.editor}" })),
-  math = css({
-    maxWidth: "full",
-    overflowX: "auto",
-    overflowY: "hidden",
-    overscrollBehaviorX: "contain",
-  }),
   checkboxSpace = css({ display: "inline-flex", paddingInlineEnd: "2", verticalAlign: "middle" });
 function element<Tag extends keyof Components>(tag: Tag, className: string) {
   return function MarkupElement({
@@ -86,11 +82,14 @@ export const markupComponents = {
   li: element("li", classes.item),
   ol: element("ol", cx(classes.list, ordered)),
   p: element("p", classes.paragraph),
-  span: ({ node: _node, className, ...props }) =>
-    createElement("span", {
-      ...props,
-      className: cx(className, className?.split(" ").includes("katex-display") && math),
-    }),
+  span: ({ node: _node, ...props }) => {
+    const span = createElement("span", props);
+    return props.className?.split(" ").includes("katex-display") ? (
+      <span className={horizontalScroll}>{span}</span>
+    ) : (
+      span
+    );
+  },
   table: element("table", classes.table),
   td: element("td", classes.cell),
   th: element("th", cx(classes.cell, classes.headerCell)),

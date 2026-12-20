@@ -1,41 +1,29 @@
 import purify from "dompurify";
-import mermaid from "mermaid";
+import { initialize, render } from "mermaid";
 import { nanoid } from "nanoid";
-import { css } from "styled-system/css";
 
 import rendering from "#settings/interface/rendering.yaml";
 
 import { localize } from "../../../i18n";
-import { appearance } from "./appearance";
+import { appearance, diagramStyles } from "./appearance";
 import { layoutSources } from "./directions";
-const staging = css({
-  height: "0",
-  overflow: "hidden",
-  position: "fixed",
-  visibility: "hidden",
-  width: "0",
-});
-mermaid.initialize({
-  htmlLabels: false,
+initialize({
   secure: [
     "arrowMarkerAbsolute",
-    "htmlLabels",
-    "dompurifyConfig",
     "maxEdges",
     "maxTextSize",
     "secure",
     "securityLevel",
     "startOnLoad",
     "suppressErrorRendering",
-    "themeCSS",
   ],
   securityLevel: "strict",
   startOnLoad: false,
   suppressErrorRendering: true,
   ...appearance,
 });
-async function renderLayout(source: string, container: HTMLElement) {
-  const { svg } = await mermaid.render(`omity-diagram-${nanoid()}`, source, container),
+async function renderLayout(source: string) {
+  const { svg } = await render(`omity-diagram-${nanoid()}`, source),
     fragment = purify.sanitize(svg, {
       ADD_TAGS: ["foreignObject"],
       HTML_INTEGRATION_POINTS: { foreignobject: true },
@@ -66,33 +54,26 @@ function preferredLayout(first: Layout, second: Layout, available: number) {
   return first.width <= second.width ? first : second;
 }
 export async function prepareMermaid(code: string, signal: AbortSignal) {
-  const container = document.createElement("div");
-  container.className = staging;
-  container.setAttribute("aria-hidden", "true");
-  document.body.append(container);
-  try {
-    const layouts: Layout[] = [];
-    for (const source of layoutSources(code)) {
-      signal.throwIfAborted();
-      layouts.push(await renderLayout(source, container));
-    }
-    return (host: HTMLDivElement) => {
-      let displayed: SVGSVGElement | undefined;
-      const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" }),
-        display = () => {
-          const available = host.clientWidth,
-            { root } = layouts.reduce((a, b) => preferredLayout(a, b, available));
-          if (displayed !== root) {
-            shadow.replaceChildren(root.cloneNode(true));
-            displayed = root;
-          }
-        },
-        observer = new ResizeObserver(display);
-      display();
-      observer.observe(host);
-      return () => observer.disconnect();
-    };
-  } finally {
-    container.remove();
+  const layouts: Layout[] = [];
+  for (const source of layoutSources(code)) {
+    signal.throwIfAborted();
+    layouts.push(await renderLayout(source));
   }
+  return (host: HTMLDivElement) => {
+    let displayed: SVGSVGElement | undefined;
+    const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" }),
+      display = () => {
+        const available = host.clientWidth,
+          { root } = layouts.reduce((a, b) => preferredLayout(a, b, available));
+        if (displayed !== root) {
+          shadow.replaceChildren(root.cloneNode(true));
+          displayed = root;
+        }
+      },
+      observer = new ResizeObserver(display);
+    shadow.adoptedStyleSheets = [diagramStyles];
+    display();
+    observer.observe(host);
+    return () => observer.disconnect();
+  };
 }

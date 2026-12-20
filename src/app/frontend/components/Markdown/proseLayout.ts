@@ -9,7 +9,8 @@ export const rendered = stack({
   minWidth: "0",
   width: "full",
 });
-export const tableScroll = css({
+export const horizontalScroll = css({
+  display: "block",
   maxWidth: "full",
   overflowX: "auto",
   overscrollBehaviorX: "contain",

@@ -84,7 +84,9 @@ test.each(["responses-sse", "codex"] as const)(
     using db = makeDb();
     await using endpoint = modelEndpoint("responses-sse", "test", []);
     const definition = refreshSessionDefinition(endpoint.settings, emptySessionDefinition());
-    if (adapter === "codex") definition.prefix.model = { adapter, model: "test" };
+    if (adapter === "codex") {
+      definition.prefix.model = { adapter, model: "test" };
+    }
     await prepareFork(db, new AIMessage("answer"), definition);
     branch(db, "target", "nested");
     for (const sessionId of ["source", "target", "nested"]) {
@@ -94,8 +96,8 @@ test.each(["responses-sse", "codex"] as const)(
       );
       await rejects(
         streamAiModel({
-          model: endpoint.model,
           messages: db.history(sessionId),
+          model: endpoint.model,
           sessionId,
           settings,
           tools: {},
