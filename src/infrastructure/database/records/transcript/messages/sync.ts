@@ -10,7 +10,6 @@ import { finishToolStreams } from "../toolCompletion";
 import { messageInputId, storeMessage, storePreparedMessage } from "./history";
 import { decodeMessage, messageTokenCount, serializeMessage } from "./serialization";
 import { messageMutations, pruneUnreferencedMessages } from "./writing";
-
 export function syncHistoryRecord(
   db: Database,
   sessionId: string,

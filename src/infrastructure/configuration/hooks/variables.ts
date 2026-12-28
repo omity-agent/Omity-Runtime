@@ -6,7 +6,7 @@ import { localize } from "../../../i18n/server";
 import { resolvePlaceholders } from "../placeholders";
 interface HookVariables {
   cwd: string;
-  session?: string;
+  temp?: string;
   toolOutputs: readonly HookToolOutput[];
 }
 type ToolOutputField = "output" | "structuredOutput";
@@ -26,7 +26,7 @@ export function resolveHookInput(
 ) {
   return resolvePlaceholders(input, {
     dynamic: (name) => hookVariableValue(name, variables),
-    session: { cwd: variables.cwd, session: variables.session },
+    session: { cwd: variables.cwd, temp: variables.temp },
     source: localize("hooks:variables.inputLabel", { hookId: id }),
   });
 }

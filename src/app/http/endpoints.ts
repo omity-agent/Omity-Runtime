@@ -5,7 +5,6 @@ import type { ClientIdentity } from "../access/network";
 import { type AccessService, accessSessionCookie } from "../access/service";
 import { errorResponse } from "./errors";
 import { limitedBody, readForm, readJson, validate } from "./input/request";
-
 export type HttpSettings = Pick<Settings, "attachments" | "server">;
 interface Endpoint<Input> {
   (request: Bun.BunRequest, server: Bun.Server<unknown>): Promise<Response>;
@@ -17,14 +16,12 @@ type Action = (
   body: Request | Response,
 ) => unknown;
 type Submission<T> = (value: T, request: Bun.BunRequest, client: ClientIdentity) => unknown;
-
 export function createEndpoints(
   access: AccessService,
   settings: HttpSettings,
   scope: "private" | "public",
 ) {
   const { requestBodyLimitBytes } = settings.server;
-
   function endpoint<Input = undefined>(action: Action, attachment = false): Endpoint<Input> {
     return async (request, server) => {
       let response: Response;

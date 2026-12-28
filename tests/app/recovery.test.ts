@@ -5,20 +5,21 @@ import { join } from "node:path";
 
 import { AppController } from "../../src/app/controller";
 import { emptySessionDefinition } from "../../src/domain/session/snapshot";
-import { sessionPaths } from "../../src/infrastructure/configuration/sessionPaths";
 import { settingsProfileNames } from "../../src/infrastructure/configuration/settings/context";
-import { userDataDirectory } from "../../src/infrastructure/configuration/settings/environment";
+import { databasePath } from "../../src/infrastructure/configuration/storagePaths";
 import { AgentDatabase } from "../../src/infrastructure/database/agentDatabase";
 import { createTestDirectory } from "../support/artifacts";
 import { containingText } from "../support/asymmetric";
 import { writeTestConfiguration } from "../support/configuration";
 import { required, runOf } from "../support/database";
+import { scopedEnvironment } from "../support/scopedEnvironment";
+let environment: DisposableStack;
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) {
     rmSync(root, { force: true, recursive: true });
   }
-  rmSync(join(userDataDirectory(), "sessions"), { force: true, recursive: true });
+  environment.dispose();
 });
 test.each(["running", "pending"])("app startup pauses an orphaned %s run", async (initial) => {
   const fixture = interruptedSession(initial, initial === "running"),
@@ -73,10 +74,11 @@ test("resume reloads the current MCP configuration", async () => {
 function interruptedSession(sessionId: string, consume = true) {
   const root = createTestDirectory("app-recovery");
   roots.push(root);
+  environment = scopedEnvironment({ OMITY_HOME: root });
   const configuration = writeTestConfiguration(root),
     workspace = join(root, "workspace");
   mkdirSync(workspace);
-  const db = new AgentDatabase(sessionPaths(sessionId).dbPath),
+  const db = new AgentDatabase(databasePath()),
     definition = emptySessionDefinition();
   definition.prefix.model = {
     adapter: "completions",

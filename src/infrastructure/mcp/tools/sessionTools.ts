@@ -8,12 +8,12 @@ export interface LoadedMcp {
   configuration: McpConfiguration;
   close: () => Promise<void>;
   freeformToolParameters: ReadonlyMap<string, string>;
-  modelTools: (session: Required<SessionPlaceholders>) => ReturnType<typeof sessionModelTools>;
+  modelTools: (session: SessionPlaceholders) => ReturnType<typeof sessionModelTools>;
   tools: RuntimeTool[];
 }
 export function snapshotMcpTools(
   mcp: LoadedMcp,
-  session: { cwd: string; session: string },
+  session: SessionPlaceholders,
   serverOverrides?: Record<string, boolean>,
 ): McpToolSnapshot {
   const tools = mcp.modelTools(session);

@@ -1,10 +1,16 @@
+import type { Database } from "bun:sqlite";
 import filesystem from "node:fs/promises";
 import { join } from "node:path";
 
 import { localize } from "../../i18n/server";
-import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
-export async function clearAgentTemporaryFiles(sessionId: string) {
-  const { tempDir } = resolveSessionPaths(sessionId),
+import {
+  ensureTempDirectory,
+  tempDirectory,
+} from "../../infrastructure/configuration/storagePaths";
+import { referencedFolders } from "../../infrastructure/database/session/folders";
+export async function clearAgentTemporaryFiles(db: Database, key: string) {
+  const tempDir = tempDirectory(key),
+    protectedPaths = new Set<string>(),
     skipped: string[] = [],
     warn = (path: string, error: unknown) => {
       skipped.push(path);
@@ -15,6 +21,9 @@ export async function clearAgentTemporaryFiles(sessionId: string) {
         const entry = await filesystem.lstat(path);
         if (entry.isDirectory() && !entry.isSymbolicLink()) {
           if (!(await clearDirectory(path))) {
+            return false;
+          }
+          if (protectedPaths.has(path)) {
             return false;
           }
           await filesystem.rmdir(path);
@@ -38,10 +47,8 @@ export async function clearAgentTemporaryFiles(sessionId: string) {
       return complete;
     };
   try {
-    await filesystem.mkdir(tempDir, { recursive: true });
-    const root = await filesystem.lstat(tempDir);
-    if (root.isSymbolicLink() || !root.isDirectory()) {
-      throw new Error(localize("application:runtime.directoryMustBeReal"));
+    for (const { path } of referencedFolders(db, key).all()) {
+      protectedPaths.add(ensureTempDirectory(path));
     }
     await clearDirectory(tempDir);
   } catch (error) {

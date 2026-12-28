@@ -21,7 +21,7 @@ test.each([1, 4])(
           "--eval",
           `import { PredictionService } from "./src/app/prediction/service.ts";
          import { AgentDatabase } from "./src/infrastructure/database/agentDatabase.ts";
-         using database = new AgentDatabase(${JSON.stringify(value.paths.dbPath)});
+         using database = new AgentDatabase(${JSON.stringify(value.dbPath)});
          console.log(JSON.stringify(await new PredictionService(database.db, () => (${JSON.stringify(settings.prediction)})).get(${JSON.stringify(sessionId)})));`,
         ],
         { cwd: process.cwd(), env: { ...process.env }, stderr: "pipe", stdout: "pipe" },

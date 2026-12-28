@@ -4,7 +4,6 @@ import { requestControlRecord } from "../../../infrastructure/database/records/e
 import type { AppHosts } from "../../hosts";
 import type { ObservedSessions } from "../../observedSessions";
 import type { AppRegistry } from "../../registry";
-import { deleteStoredSession } from "./persistence";
 export class SessionLifecycle {
   constructor(
     readonly database: AgentDatabase,
@@ -12,7 +11,6 @@ export class SessionLifecycle {
     readonly hosts: AppHosts,
     readonly views: ObservedSessions,
   ) {}
-
   start(sessionId: string) {
     const { workspace } = this.registry.require(sessionId);
     this.hosts.clearError(sessionId);
@@ -57,7 +55,7 @@ export class SessionLifecycle {
         this.registry.children(sessionId).map((child) => this.deleteSession(child.id)),
       );
       try {
-        deleteStoredSession(this.database, sessionId);
+        this.database.deleteSession(sessionId);
       } finally {
         if (!this.database.hasSession(sessionId)) {
           this.hosts.clearError(sessionId);

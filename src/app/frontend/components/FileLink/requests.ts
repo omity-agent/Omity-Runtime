@@ -4,7 +4,6 @@ import { type FileLinkAction, filePathMatchSchema } from "../../../../contracts/
 import { activatedFileResponseSchema } from "../../../../contracts/results";
 import { transcriptWindow } from "../../presentation/preferences";
 import { request } from "../../services/httpTransport";
-
 const matchesSchema = filePathMatchSchema.array();
 export const probeFileLinks = limitAsync(
   async (sessionId: string, text: string, signal: AbortSignal) => {

@@ -1,16 +1,16 @@
 import { Buffer } from "node:buffer";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { ToolMessage } from "../../domain/conversation/messages";
 import { outputParts } from "../../domain/conversation/toolContent";
 import { outputTokenCount } from "../../domain/tools/multimodal";
 import { localize } from "../../i18n/server";
-import { resolveSessionPaths } from "../configuration/sessionPaths";
+import { ensureTempDirectory } from "../configuration/storagePaths";
 import { reserveDirectory, writeUniqueFile } from "../exclusiveCreation";
 interface LargeToolOutputOptions {
   maxTokens: number;
-  sessionId: string;
+  tempKey: string;
 }
 export async function redirectLargeToolOutput(
   message: ToolMessage,
@@ -21,18 +21,17 @@ export async function redirectLargeToolOutput(
   if (tokens <= options.maxTokens) {
     return message;
   }
-  const path = await writeLargeToolOutput(parts, options.sessionId);
+  const path = await writeLargeToolOutput(parts, options.tempKey);
   return {
     ...message,
     content: localize("runtime:output.tooLarge", { count: tokens, path }),
     largeOutputTokens: tokens,
   };
 }
-async function writeLargeToolOutput(parts: ReturnType<typeof outputParts>, sessionId: string) {
-  const root = join(resolveSessionPaths(sessionId).dir, "large_output"),
+async function writeLargeToolOutput(parts: ReturnType<typeof outputParts>, tempKey: string) {
+  const root = ensureTempDirectory(`${tempKey}/large_output`),
     first = parts[0];
   if (parts.length === 1 && first?.type === "text") {
-    await mkdir(root, { recursive: true });
     return writeUniqueFile(root, ".txt", first.text);
   }
   const directory = join(root, await reserveDirectory(root)),

@@ -1,11 +1,9 @@
 import { z } from "zod";
 
 import { localize } from "../../../i18n/server";
-import { safeId } from "../../../infrastructure/configuration/sessionPaths";
+import { safeId } from "../../../infrastructure/configuration/storagePaths";
 import { HttpError } from "../errors";
-
 const jsonContentType = /^application\/(?:[a-z.-]+\+)?json(?:;\s*[a-z0-9-]+=[^;]+)*$/iu;
-
 export async function limitedBody(request: Request, maxBytes: number, attachment: boolean) {
   function checkSize(size: number) {
     if (size > maxBytes) {
@@ -34,7 +32,6 @@ export async function limitedBody(request: Request, maxBytes: number, attachment
   }
   return new Response(buffer.end(), { headers });
 }
-
 export async function readJson(body: Request | Response): Promise<unknown> {
   if (!jsonContentType.test(body.headers.get("content-type") ?? "")) {
     throw invalidBody();
@@ -45,7 +42,6 @@ export async function readJson(body: Request | Response): Promise<unknown> {
     throw invalidBody();
   }
 }
-
 export async function readForm(body: Request | Response) {
   let form: FormData;
   try {
@@ -55,11 +51,9 @@ export async function readForm(body: Request | Response) {
   }
   return uniqueFields(form);
 }
-
 function invalidBody() {
   return new HttpError(400, localize("http:request.invalidBody"));
 }
-
 export function uniqueFields(fields: FormData | URLSearchParams) {
   const result = new Map<string, FormDataEntryValue>();
   for (const [key, value] of fields) {
@@ -70,7 +64,6 @@ export function uniqueFields(fields: FormData | URLSearchParams) {
   }
   return Object.fromEntries(result);
 }
-
 export function validate<T>(schema: z.ZodType<T>, input: unknown) {
   const result = schema.safeParse(input);
   if (!result.success) {
@@ -83,7 +76,6 @@ export function validate<T>(schema: z.ZodType<T>, input: unknown) {
   }
   return result.data;
 }
-
 export function sessionId(request: Bun.BunRequest) {
   const value = request.params["sessionId"];
   if (value === undefined) {
@@ -95,7 +87,6 @@ export function sessionId(request: Bun.BunRequest) {
     throw new HttpError(400, error instanceof Error ? error.message : String(error));
   }
 }
-
 export function readRevision(raw: string | null) {
   if (raw === null) {
     return undefined;

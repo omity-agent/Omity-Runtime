@@ -16,7 +16,6 @@ async function createExclusive<T>(create: (id: string) => Promise<T>) {
   }
 }
 export async function reserveDirectory(parent: string) {
-  await mkdir(parent, { recursive: true });
   const { id } = await createExclusive((name) => mkdir(join(parent, name)));
   return id;
 }

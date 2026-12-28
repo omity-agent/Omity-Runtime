@@ -4,21 +4,18 @@ import { type FilePathMatch, relativeMatch } from "../../../../contracts/fileLin
 import { reportError } from "../../services/errors";
 import { SessionContext } from "./context";
 import { probeFileLinks } from "./requests";
-
 interface Source {
   sessionId: string;
   text: string;
 }
 type Result = Source & { matches: FilePathMatch[] };
 type Pending = Source & { controller: AbortController };
-
 function applies(source: Source, sessionId: string | undefined, text: string) {
   return (
     source.sessionId === sessionId &&
     (source.text === text || (/[\r\n]$/u.test(source.text) && text.startsWith(source.text)))
   );
 }
-
 export function useFileLinks(content: string, streaming = false) {
   const sessionId = useContext(SessionContext),
     text = streaming
@@ -53,7 +50,7 @@ export function useFileLinks(content: string, streaming = false) {
       let matches = prefix?.matches ?? [];
       try {
         const found = await probeFileLinks(source.sessionId, text.slice(offset), signal);
-        if (found.length) {
+        if (found.length > 0) {
           matches = [...matches, ...found.map((match) => relativeMatch(match, -offset))];
         }
       } catch (error) {

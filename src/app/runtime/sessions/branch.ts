@@ -25,6 +25,7 @@ import {
 import { storeMessage } from "../../../infrastructure/database/records/transcript/messages/history";
 import { decodeMessage } from "../../../infrastructure/database/records/transcript/messages/serialization";
 import { hookUsage, inputs, messages } from "../../../infrastructure/database/schema";
+import { readTempKey } from "../../../infrastructure/database/session/folders";
 import { sessionDatabase } from "../../../infrastructure/database/sqlite/connection";
 import { extractToolActivity } from "../../transcript/toolActivity";
 const messageJson = sql<string>`${messages.message}`;
@@ -82,6 +83,7 @@ export function forkConversation(
       inheritedPromptCacheKey: definition.inheritedPromptCacheKey ?? sourceId,
     },
     "pause",
+    readTempKey(db, sourceId),
   );
   if (usage.length > 0) {
     sessionDatabase(db)
@@ -92,7 +94,7 @@ export function forkConversation(
   if (!child) {
     writeComposerDraftRecord(db, targetId, boundary.content, 0);
   }
-  return seedBranch(db, targetId, history, child ? "done" : "paused");
+  seedBranch(db, targetId, history, child ? "done" : "paused");
 }
 function historyPrefix(db: Database, sourceSessionId: string, end: number) {
   return sessionDatabase(db)
@@ -106,7 +108,6 @@ function historyPrefix(db: Database, sourceSessionId: string, end: number) {
       message: decodeMessage(row.messageJson, row.sourceId),
     }));
 }
-
 function readForkPoint(db: Database, sessionId: string, { messageId, side }: ForkPoint) {
   if (!Number.isSafeInteger(messageId) || messageId <= 0) {
     throw new Error(
@@ -167,8 +168,7 @@ function seedBranch(
         sessionId,
       })
       .returning({ id: inputs.id })
-      .get().id,
-    userMessages: string[] = [];
+      .get().id;
   for (const [position, { createdAt, message }] of history.entries()) {
     const continuation = position === lastUserIndex,
       id = continuation ? inputMessageId(sessionId, inputId) : randomUUID();
@@ -180,10 +180,6 @@ function seedBranch(
       continuation ? inputId : undefined,
       createdAt,
     );
-    if (message.role === "user") {
-      userMessages.push(message.content);
-    }
   }
   touchSessionRecord(db, sessionId, 0);
-  return userMessages;
 }

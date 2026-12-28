@@ -63,8 +63,17 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
     profiles: readonly string[] = [],
     definition: SessionDefinition = emptySessionDefinition(),
     initialControl: Control = "running",
+    tempKey?: string,
   ) {
-    createSessionRecord(this.db, sessionId, workspace, profiles, definition, initialControl);
+    createSessionRecord(
+      this.db,
+      sessionId,
+      workspace,
+      profiles,
+      definition,
+      initialControl,
+      tempKey,
+    );
   }
   hasSession(sessionId: string) {
     return hasSessionRecord(this.db, sessionId);

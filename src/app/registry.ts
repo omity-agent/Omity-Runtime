@@ -1,9 +1,7 @@
 import type { Database } from "bun:sqlite";
-import { existsSync } from "node:fs";
 
 import { claimShortId } from "../domain/session/shortId";
 import { sessionNotFound } from "../failures/rejections";
-import { resolveSessionPaths } from "../infrastructure/configuration/sessionPaths";
 import { sessionOverviewRows } from "../infrastructure/database/projections/sessionOverview";
 import { deriveSessionTitle } from "../infrastructure/database/records/transcript/messages/deriveTitle";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
@@ -16,11 +14,7 @@ export class AppRegistry {
   constructor(readonly db: Database) {}
   reload() {
     const { db } = this,
-      sessions = runTransaction(db, () =>
-        sessionOverviewRows(db)
-          .filter((row) => existsSync(resolveSessionPaths(row.id).dir))
-          .map((row) => toSession(db, row)),
-      );
+      sessions = runTransaction(db, () => sessionOverviewRows(db).map((row) => toSession(db, row)));
     this.sessions.clear();
     for (const session of sessions) {
       this.sessions.set(session.id, session);

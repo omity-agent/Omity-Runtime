@@ -1,7 +1,5 @@
 import type { Database } from "bun:sqlite";
 
-import { resolveSessionPaths } from "../../../configuration/sessionPaths";
-import { UserMessageArchive } from "../../session/archive";
 import { runTransaction } from "../../sqlite/connection";
 import { clearComposerDraftRecord } from "../session/composerDrafts";
 import { requireSessionRecord, touchSessionRecord } from "../session/metadata";
@@ -19,8 +17,7 @@ export class InputSubmissionStore {
     content: string,
     submission?: { draftRevision: number; submissionId: string },
   ) {
-    using rollback = new DisposableStack();
-    const inputId = runTransaction(
+    return runTransaction(
       this.db,
       () => {
         requireSessionRecord(this.db, sessionId);
@@ -28,15 +25,10 @@ export class InputSubmissionStore {
         if (submission) {
           clearComposerDraftRecord(this.db, sessionId, submission.draftRevision);
         }
-        const archive = new UserMessageArchive(resolveSessionPaths(sessionId).userMessagesDir),
-          saved = archive.append(content);
-        rollback.defer(() => archive.remove(saved));
         touchSessionRecord(this.db, sessionId);
         return id;
       },
       "immediate",
     );
-    rollback.move();
-    return inputId;
   }
 }

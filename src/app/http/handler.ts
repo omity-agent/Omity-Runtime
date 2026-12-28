@@ -22,9 +22,7 @@ import { createEndpoints, type HttpSettings } from "./endpoints";
 import { HttpError } from "./errors";
 import { messageForm, sessionForm } from "./input/multipart";
 import { readRevision, sessionId, uniqueFields, validate } from "./input/request";
-
 export type ApiRoutes = Omit<ReturnType<typeof createApi>, "/api" | "/api/*">;
-
 export function createApi(
   controller: AppController,
   settings: HttpSettings,
@@ -43,7 +41,6 @@ export function createApi(
         localize("http:request.apiUnknown", { path: new URL(request.url).pathname }),
       );
     });
-
   return {
     ...accessRoutes(access, settings),
     "/api": notFound,
@@ -147,7 +144,6 @@ export function createApi(
     },
   };
 }
-
 function transcriptResponse(request: Request, value: unknown) {
   const response = Response.json(value, { headers: { vary: "Accept-Encoding" } }),
     negotiator = new Negotiator({

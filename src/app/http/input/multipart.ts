@@ -7,7 +7,6 @@ import {
   sessionSubmissionSchema,
 } from "../../../contracts/composition/submission";
 import { localize } from "../../../i18n/server";
-
 const attachmentsSchema = z.array(
   z.tuple([
     z.string().regex(/^file:[0-9a-z]{8}$/u),

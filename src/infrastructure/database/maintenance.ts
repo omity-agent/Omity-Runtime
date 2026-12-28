@@ -6,7 +6,8 @@ import type { SessionDefinition } from "../../domain/session/snapshot";
 import { localize } from "../../i18n/server";
 import { createSessionRecord, touchSessionRecord } from "./records/session/metadata";
 import { sessions } from "./schema";
-import { runTransaction, sessionDatabase } from "./sqlite/connection";
+import { readTempKey, releaseTempFolder } from "./session/folders";
+import { afterCommit, runTransaction, sessionDatabase } from "./sqlite/connection";
 export function resetSessionStorage(
   db: Database,
   sessionId: string,
@@ -35,6 +36,7 @@ function replaceSessionStorage(
       .from(sessions)
       .where(eq(sessions.id, sessionId))
       .get(),
+    tempKey = previous ? readTempKey(db, sessionId) : undefined,
     previousRevision = previous?.revision ?? -1;
   if (!Number.isSafeInteger(previousRevision) || previousRevision >= Number.MAX_SAFE_INTEGER) {
     throw new Error(localize("database:maintenance.transcriptRevisionExhausted", { sessionId }));
@@ -46,6 +48,8 @@ function replaceSessionStorage(
     workspace,
     previous?.profiles ?? profiles,
     previous?.definition ?? initialDefinition,
+    "running",
+    tempKey,
   );
   if (previous) {
     orm
@@ -58,6 +62,8 @@ function replaceSessionStorage(
 }
 export function deleteSessionStorage(db: Database, sessionId: string) {
   runTransaction(db, () => {
+    const key = readTempKey(db, sessionId);
     sessionDatabase(db).delete(sessions).where(eq(sessions.id, sessionId)).run();
+    afterCommit(db, () => releaseTempFolder(db, key));
   });
 }

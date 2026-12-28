@@ -12,7 +12,7 @@ const embeddedPlaceholder = /\$\{(?<name>[^}]+)\}/g,
   exactPlaceholder = /^\$\{(?<name>[^}]+)\}$/;
 export interface SessionPlaceholders {
   cwd?: string;
-  session?: string;
+  temp?: string;
 }
 interface PlaceholderResolution {
   matched: boolean;
@@ -122,7 +122,7 @@ function resolveVariable(name: string, options: PlaceholderOptions): Placeholder
   if (name === "appData") {
     return { matched: true, value: formatResolvedPath(appDataRoot(), options) };
   }
-  if (name === "cwd" || name === "session") {
+  if (name === "cwd" || name === "temp") {
     const value = options.session?.[name];
     if (value !== undefined) {
       return { matched: true, value: formatResolvedPath(value, options) };

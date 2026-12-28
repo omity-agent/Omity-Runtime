@@ -26,7 +26,6 @@ export function storeSessionProfile(
     settings = loadSettings(root, {
       cwd: session.workspace,
       prompt: { kind: "profile", selection: previous.promptSelection },
-      sessionId: session.id,
       settingsContext,
     }),
     definition = refreshSessionDefinition(settings, previous);

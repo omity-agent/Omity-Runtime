@@ -16,7 +16,6 @@ type RequestOptions<Path extends ApiPath> = {
     headers?: HeadersInit;
     query?: URLSearchParams;
   };
-
 export function apiPath(path: ApiPath, sessionId?: string) {
   return `.${sessionId === undefined ? path : path.replace(":sessionId", encodeURIComponent(sessionId))}`;
 }

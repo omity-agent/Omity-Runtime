@@ -8,7 +8,6 @@ import { recordHookToolStarted, recordToolStarted } from "../stream/invocations"
 import { recordModelStreamPart } from "../stream/model";
 import { TextStreamWriter } from "../stream/textWriter";
 import { modelResult, toolResults } from "./actions";
-
 type Operation = Extract<RunCursor, { kind: "model" | "hook" | "tools" }>;
 export async function performOperation(
   ctx: HostContext,
@@ -27,7 +26,6 @@ export async function performOperation(
   } catch (error) {
     ctx.db.discardStreamSegment(inputId, after);
     ctx.observer?.changed?.(ctx.sessionId);
-
     if (!execution.interrupted()) {
       throw error;
     }

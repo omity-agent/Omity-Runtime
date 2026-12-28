@@ -25,7 +25,7 @@ export function configureFreeformMcpTools(tools: RuntimeTool[], names: string[])
     parameters,
   };
 }
-export function sessionModelTools(tools: RuntimeTool[], session: Required<SessionPlaceholders>) {
+export function sessionModelTools(tools: RuntimeTool[], session: SessionPlaceholders) {
   return tools.map((tool) => {
     if (!hasSessionDescription(tool)) {
       return tool;
@@ -63,12 +63,9 @@ function singleStringParameter(tool: RuntimeTool) {
   }
   return parameter;
 }
-function resolveDescription(
-  description: string,
-  name: string,
-  session: Required<SessionPlaceholders>,
-) {
+function resolveDescription(description: string, name: string, session: SessionPlaceholders) {
   const resolved = resolvePlaceholders(description, {
+    deferSession: true,
     session,
     source: localize("mcp:freeform.descriptionLabel", { toolName: name }),
   });

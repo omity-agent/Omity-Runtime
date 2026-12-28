@@ -6,7 +6,6 @@ import { fixtureTools } from "../support/builtins";
 import { writeFixtureYaml } from "../support/configuration";
 import { liveApplication } from "./http/liveApplication";
 import { delegate, subagent } from "./workerFixture";
-
 test.each(["pause", "force_pause"] as const)(
   "delegation isolates tools, resumes the same child, and cascades %s and deletion",
   async (pause) => {

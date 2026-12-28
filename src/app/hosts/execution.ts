@@ -1,15 +1,19 @@
 import type { ToolExecutions } from "../../agent/cancellations";
 import { restoreSessionOverrides } from "../../domain/session/snapshot";
 import { localize } from "../../i18n/server";
-import { normalizeWorkspacePath } from "../../infrastructure/configuration/configuredPath";
-import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
+import {
+  abbreviateHomePath,
+  normalizeWorkspacePath,
+} from "../../infrastructure/configuration/configuredPath";
 import {
   selectSettingsProfiles,
   type SettingsContext,
 } from "../../infrastructure/configuration/settings/context";
 import { loadSettings } from "../../infrastructure/configuration/settings/load";
+import { ensureTempDirectory } from "../../infrastructure/configuration/storagePaths";
 import type { AgentDatabase } from "../../infrastructure/database/agentDatabase";
 import { readDefinitionRecord } from "../../infrastructure/database/records/session/metadata";
+import { readTempKey } from "../../infrastructure/database/session/folders";
 import { Logger } from "../../infrastructure/logging/logger";
 import type { HostContext } from "../../runtime/context";
 import { hostLoop } from "../../runtime/loop";
@@ -33,22 +37,20 @@ export async function runSessionHost({
   toolExecutions: ToolExecutions;
   workspace: string;
 }) {
-  const { cwd, definition, profiles, settings } = loadSessionRuntime(
+  const { cwd, definition, profiles, settings, temp, tempKey } = loadSessionRuntime(
       db,
       sessionId,
       workspace,
       settingsContext,
     ),
     loadedTools = await mcp.loadSession(sessionId, profiles, definition.prefix.tools, cwd),
-    { dir: session } = resolveSessionPaths(sessionId),
     logger = new Logger(settings.logging.level),
-    tools = loadedTools.modelTools({ cwd, session }),
+    tools = loadedTools.modelTools({ cwd, temp }),
     available = new Set(["agent", ...tools.map((tool) => tool.name)]),
     agent = createAgent({
       cwd,
       freeformToolParameters: loadedTools.freeformToolParameters,
       logger,
-      session,
       sessionId,
       settings: definition.delegation
         ? {
@@ -58,6 +60,7 @@ export async function runSessionHost({
             ),
           }
         : settings,
+      tempKey,
       toolDefinitions: definition.prefix.tools.tools,
       toolExecutions,
       tools,
@@ -75,18 +78,27 @@ export function loadSessionRuntime(
   const { root } = baseContext,
     cwd = normalizeWorkspacePath(workspace, root),
     profiles = db.profiles(sessionId),
+    tempKey = readTempKey(db.db, sessionId),
+    temp = ensureTempDirectory(tempKey),
     definition = readDefinitionRecord(db.db, sessionId),
-    settingsContext = selectSettingsProfiles(baseContext, profiles),
+    { prefix } = definition,
+    toolPath = temp.replaceAll("\\", "/"),
+    promptPath = abbreviateHomePath(temp).replaceAll("\\", "/");
+  prefix.systemPrompt = prefix.systemPrompt.replaceAll("${temp}", () => promptPath);
+  for (const tool of prefix.tools.tools) {
+    tool.description = tool.description.replaceAll("${temp}", () => toolPath);
+  }
+  const settingsContext = selectSettingsProfiles(baseContext, profiles),
     settings = restoreSessionOverrides(
       loadSettings(root, {
         cwd,
         prompt: { content: definition.prefix.systemPrompt, kind: "snapshot" },
-        sessionId,
         settingsContext,
+        temp,
       }),
       definition,
     );
-  return { cwd, definition, profiles, settings };
+  return { cwd, definition, profiles, settings, temp, tempKey };
 }
 export async function stopAtRecoveryBoundary({ done, force }: RunningHost, timeoutMs: number) {
   const deadline = Promise.withResolvers<false>(),

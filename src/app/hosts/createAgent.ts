@@ -9,6 +9,7 @@ import type { RuntimeTool } from "../../domain/tools/contract";
 import { type ModelToolDefinition, modelToolDefinitions } from "../../domain/tools/definitions";
 import { HookRuntime } from "../../hooks/runtime";
 import { resolveHookInput } from "../../infrastructure/configuration/hooks/variables";
+import { tempDirectory } from "../../infrastructure/configuration/storagePaths";
 import { buildAiModel, modelApi } from "../../infrastructure/model/provider";
 import { streamAiModel } from "../../infrastructure/model/request";
 import { aiModelTools } from "../../infrastructure/model/tools";
@@ -17,7 +18,7 @@ export function createAgent({
   cwd,
   freeformToolParameters = new Map<string, string>(),
   logger,
-  session,
+  tempKey,
   sessionId,
   model,
   settings,
@@ -28,7 +29,7 @@ export function createAgent({
   cwd: string;
   freeformToolParameters?: ReadonlyMap<string, string>;
   logger: RunLogger;
-  session?: string;
+  tempKey: string;
   sessionId: string;
   model?: LanguageModel;
   settings: Settings;
@@ -36,10 +37,11 @@ export function createAgent({
   toolExecutions?: ToolExecutions;
   tools: RuntimeTool[];
 }): Agent {
-  const hooks = new HookRuntime(
+  const temp = tempDirectory(tempKey),
+    hooks = new HookRuntime(
       settings.hooks,
       tools,
-      (rule, toolOutputs) => resolveHookInput(rule, { cwd, session, toolOutputs }),
+      (rule, toolOutputs) => resolveHookInput(rule, { cwd, temp, toolOutputs }),
       logger,
       sessionId,
       freeformToolParameters,
@@ -53,7 +55,7 @@ export function createAgent({
     invokeTool: createToolInvoker(tools, {
       freeformToolParameters,
       prepareOutput: (message) =>
-        redirectLargeToolOutput(message, { maxTokens: settings.toolOutput.maxTokens, sessionId }),
+        redirectLargeToolOutput(message, { maxTokens: settings.toolOutput.maxTokens, tempKey }),
       sessionId,
       toolExecutions,
     }),

@@ -1,5 +1,4 @@
-import { mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 
 import {
   attachmentIds,
@@ -11,12 +10,12 @@ import {
 import { type PendingAttachment } from "../../contracts/composition/submission";
 import { DomainError } from "../../failures/domain";
 import { serverI18n } from "../../i18n/server";
-import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
+import { ensureTempDirectory } from "../../infrastructure/configuration/storagePaths";
 import { writeUniqueFile } from "../../infrastructure/exclusiveCreation";
 const t = serverI18n.getFixedT(null, "attachments");
 export async function withSavedAttachments<Result>(
   settings: AttachmentSettings,
-  sessionId: string,
+  tempKey: string,
   contents: readonly string[],
   attachments: PendingAttachment[],
   consume: (rewrite: (content: string) => string) => Result | Promise<Result>,
@@ -26,15 +25,14 @@ export async function withSavedAttachments<Result>(
     selected = attachments.filter(({ id }) => referenced.has(id)),
     paths = new Map<string, string>();
   validateSelected(selected, referenced, settings);
-  const directory = join(resolveSessionPaths(sessionId).dir, "attachments");
   if (selected.length > 0) {
-    await mkdir(directory, { recursive: true });
-  }
-  for (const { id, file } of selected) {
-    const bytes = new Uint8Array(await file.arrayBuffer()),
-      path = await writeUniqueFile(directory, fileSuffix(file.name), bytes);
-    rollback.defer(() => rm(path, { force: true }));
-    paths.set(id, path);
+    const directory = ensureTempDirectory(`${tempKey}/attachments`);
+    for (const { id, file } of selected) {
+      const bytes = new Uint8Array(await file.arrayBuffer()),
+        path = await writeUniqueFile(directory, fileSuffix(file.name), bytes);
+      rollback.defer(() => rm(path, { force: true }));
+      paths.set(id, path);
+    }
   }
   const result = await consume((content) =>
     replaceAttachmentPlaceholders(content, (id) => {

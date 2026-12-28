@@ -18,9 +18,7 @@ import type {
   SubagentRequest,
 } from "../../../infrastructure/toolbox/loadBuiltIns";
 import type { SessionLifecycle } from "./lifecycle";
-import { createSessionStorage } from "./persistence";
-import { withReservedSession } from "./provision";
-
+import { createSessionStorage, withReservedSession } from "./persistence";
 export async function runSubagent(
   sessions: SessionLifecycle,
   { id, prompt }: SubagentRequest,
@@ -39,22 +37,27 @@ export async function runSubagent(
   }
   const sessionId =
     child?.id ??
-    (await withReservedSession((target, rollback) => {
-      signal.throwIfAborted();
-      const definition = childDefinition(database, context, registry.allocateChildId(parentId));
-      createSessionStorage(
-        database,
-        target,
-        parent.workspace,
-        parent.profiles,
-        [],
-        prompt,
-        definition,
-      );
-      rollback.defer(() => database.deleteSession(target));
-      views.add(target, false);
-      return Promise.resolve(target);
-    }));
+    (await withReservedSession(
+      database,
+      (target, tempKey, rollback) => {
+        signal.throwIfAborted();
+        const definition = childDefinition(database, context, registry.allocateChildId(parentId));
+        createSessionStorage(
+          database,
+          target,
+          tempKey,
+          parent.workspace,
+          parent.profiles,
+          [],
+          prompt,
+          definition,
+        );
+        rollback.defer(() => database.deleteSession(target));
+        views.add(target, false);
+        return Promise.resolve(target);
+      },
+      parent.tempKey,
+    ));
   if (child && child.callId !== callId) {
     const definition = childDefinition(database, context, child.logicalId!),
       submit = () =>

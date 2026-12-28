@@ -44,7 +44,7 @@ test("session MCP pipelines overlap while preserving tool order and reusing the 
       await fixture.mcp.loadSession(
         "parallel-session",
         fixture.profiles,
-        snapshotMcpTools(loaded, { cwd: fixture.root, session: fixture.root }),
+        snapshotMcpTools(loaded, { cwd: fixture.root }),
         fixture.root,
       ),
     ).toBe(loaded);

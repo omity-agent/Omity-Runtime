@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { ToolExecutions } from "../../../src/agent/cancellations";
 import { createAgent } from "../../../src/app/hosts/createAgent";
+import { createShortId } from "../../../src/domain/session/shortId";
 import type { HookRule } from "../../../src/domain/settings/hookPolicy";
 import { defineTool, type RuntimeTool, type ToolContext } from "../../../src/domain/tools/contract";
 import { Logger } from "../../../src/infrastructure/logging/logger";
@@ -45,6 +46,7 @@ export function agentFixture({
       model,
       sessionId,
       settings,
+      tempKey: createShortId(),
       toolExecutions: executions,
       tools,
     }),

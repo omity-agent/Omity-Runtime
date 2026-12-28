@@ -19,7 +19,6 @@ test("HTTP shutdown closes pending reads from an active event stream", async () 
     outcome?.status === "rejected" || (outcome?.status === "fulfilled" && outcome.value.done),
   ).toBe(true);
 });
-
 test("content SSE replays missed deltas before resuming the live session", async () => {
   const ready = Promise.withResolvers<void>(),
     finish = Promise.withResolvers<void>();
@@ -55,11 +54,10 @@ test("content SSE replays missed deltas before resuming the live session", async
     finish.resolve();
   }
 });
-
 test("file links reflect the current session workspace without revising the transcript", async () => {
   await using app = liveApplication();
   const name = "lib/notes.ts",
-    text = "前言\r\n" + name,
+    text = `前言\r\n${name}`,
     { id } = await app.createSession({ message: text }),
     endpoint = `${app.url}/api/sessions/${id}/file-links/probe`,
     probe = async (): Promise<unknown> => (await fetch(endpoint, json({ text }))).json();
@@ -69,7 +67,7 @@ test("file links reflect the current session workspace without revising the tran
   const path = join(app.root, name);
   await Bun.write(path, "export {};");
   expect(await probe()).toMatchObject([
-    { kind: "file", path, position: { start: text.indexOf(name), end: text.length } },
+    { kind: "file", path, position: { end: text.length, start: text.indexOf(name) } },
   ]);
   expect(app.controller.transcript(id).transcriptRevision).toBe(revision);
   expect((await fetch(endpoint, json({ text, workspace: app.root }))).status).toBe(400);

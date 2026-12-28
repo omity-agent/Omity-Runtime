@@ -29,7 +29,6 @@ export type { SessionInfo } from "../../../contracts/events";
 export type FrontendSettings = BootstrapResponse["frontend"];
 const composerPath = "/api/sessions/:sessionId/composer-draft",
   preparationPath = "/api/session-preparation";
-
 export async function bootstrap(signal?: AbortSignal) {
   return request("/api/bootstrap", bootstrapResponseSchema, { method: "GET", signal });
 }

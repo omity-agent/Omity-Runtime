@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { and, eq, isNotNull, max, sql } from "drizzle-orm";
 
 import { settingsProfileNamesSchema } from "../../configuration/settings/context";
-import { messages, sessions } from "../schema";
+import { folderReferences, messages, sessions } from "../schema";
 import { activeRuns, runs } from "../schema/execution";
 import { sessionDatabase } from "../sqlite/connection";
 const statements = new WeakMap<Database, ReturnType<typeof prepareOverviews>>();
@@ -33,6 +33,7 @@ function prepareOverviews(db: Database) {
       parentId: sql<string | null>`json_extract(${sessions.definition}, '$.delegation.parentId')`,
       profiles: sessions.profiles,
       runStatus: runs.status,
+      tempKey: folderReferences.path,
       updatedAt:
         sql`max(${sessions.updatedAt}, coalesce((${latestMessage}), ${sessions.updatedAt}))`.mapWith(
           Number,
@@ -43,6 +44,7 @@ function prepareOverviews(db: Database) {
       orm
         .select(fields)
         .from(sessions)
+        .innerJoin(folderReferences, eq(folderReferences.sessionId, sessions.id))
         .leftJoin(runs, and(eq(runs.sessionId, sessions.id), activeRuns()));
   return {
     all: select().prepare(),

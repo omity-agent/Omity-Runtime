@@ -1,5 +1,4 @@
 import { encode } from "eventsource-encoder";
-
 export interface OutboundEvent {
   data: unknown;
   event: string;
@@ -7,7 +6,6 @@ export interface OutboundEvent {
 }
 type EventWriter = (event: OutboundEvent) => void;
 const encoder = new TextEncoder();
-
 export function eventStream(request: Request, subscribe: (write: EventWriter) => () => void) {
   let unsubscribe: () => void;
   const events = new ReadableStream<OutboundEvent>({

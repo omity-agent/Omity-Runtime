@@ -9,6 +9,7 @@ export function createSessionWithAttachments(options: {
   settings: Settings;
   database: AgentDatabase;
   sessionId: string;
+  tempKey: string;
   workspace: string;
   profiles: string[];
   definition: SessionDefinition;
@@ -18,13 +19,14 @@ export function createSessionWithAttachments(options: {
 }) {
   return withSavedAttachments(
     options.settings.attachments,
-    options.sessionId,
+    options.tempKey,
     initialAttachmentTexts(options.history, options.message),
     options.attachments,
     (rewrite) =>
       createSessionStorage(
         options.database,
         options.sessionId,
+        options.tempKey,
         options.workspace,
         options.profiles,
         options.history.map(({ assistant, user }) => ({

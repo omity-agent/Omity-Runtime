@@ -26,7 +26,7 @@ function catalogFixture() {
   async function freeze(overrides?: Record<string, boolean>) {
     const initial = await load(overrides);
     try {
-      return snapshotMcpTools(initial, { cwd: root, session: root }, overrides);
+      return snapshotMcpTools(initial, { cwd: root }, overrides);
     } finally {
       await initial.close();
     }

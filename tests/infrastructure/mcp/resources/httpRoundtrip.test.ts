@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 
 import { toolMessage } from "../../../../src/domain/conversation/messages";
+import { createShortId } from "../../../../src/domain/session/shortId";
 import { createSettingsContext } from "../../../../src/infrastructure/configuration/settings/context";
 import { Logger } from "../../../../src/infrastructure/logging/logger";
 import { McpClientPool } from "../../../../src/infrastructure/mcp/client/pool";
@@ -73,7 +74,7 @@ test.each(["modern", "legacy"] as const)(
       expect(result.content).toMatchObject(blocks.map(normalizeImage));
       const saved = await redirectLargeToolOutput(
           toolMessage(context.callId, tools[0]!.name, result.content),
-          { maxTokens: 1, sessionId: era },
+          { maxTokens: 1, tempKey: createShortId() },
         ),
         path = z.string().parse(saved.content).split("\n").at(-1)!;
       expect(await Bun.file(path).text()).toBe("before![](./1.png)between![](./2.png)after");

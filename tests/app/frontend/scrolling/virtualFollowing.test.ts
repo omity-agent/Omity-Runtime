@@ -121,20 +121,20 @@ test("tool images fit the transcript and open at natural size without moving it"
   await using page = await session.open("images");
   const images = page.locator("button img");
   for (const viewportWidth of [1440, 820]) {
-    await page.setViewportSize({ width: viewportWidth, height: 900 });
+    await page.setViewportSize({ height: 900, width: viewportWidth });
     await settleLayout(page);
     const [wide, small, tall, portrait] = await page.evaluate(async () =>
       Promise.all(
         [...document.querySelectorAll<HTMLImageElement>("button img")].map(async (image) => {
           await image.decode();
           const { width, height, top } = image.getBoundingClientRect();
-          return { width, height, top, panel: image.closest("section")!.clientWidth };
+          return { height, panel: image.closest("section")!.clientWidth, top, width };
         }),
       ),
     );
     expect(wide!.width).toBeCloseTo(wide!.panel, 0);
     expect(wide!.width / wide!.height).toBeCloseTo(8 / 3);
-    expect(small).toMatchObject({ width: 32, height: 24 });
+    expect(small).toMatchObject({ height: 24, width: 32 });
     expect(tall!.height).toBeLessThan(600);
     expect(tall!.height / tall!.width).toBeCloseTo(5);
     expect(tall!.top).toBe(small!.top);
@@ -148,7 +148,7 @@ test("tool images fit the transcript and open at natural size without moving it"
   await preview.waitFor();
   expect(await preview.evaluate((node) => node.clientHeight)).toBeLessThanOrEqual(900);
   await dialog.getByRole("button").first().click();
-  expect(await preview.boundingBox()).toMatchObject({ width: 600, height: 3000 });
+  expect(await preview.boundingBox()).toMatchObject({ height: 3000, width: 600 });
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
   expect(await timeline.evaluate((node) => node.scrollTop)).toBeCloseTo(position, 0);

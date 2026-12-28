@@ -1,7 +1,6 @@
 import { join, resolve } from "node:path";
 
 import { isWithin } from "../../infrastructure/configuration/configuredPath";
-
 export function staticHandler(root: string) {
   const assets = resolve(root, "assets"),
     index = join(root, "index.html");
@@ -43,7 +42,6 @@ export function staticHandler(root: string) {
     return new Response(request.method === "HEAD" ? null : file, { headers });
   };
 }
-
 const workerPolicy = "default-src 'none'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'",
   contentSecurityPolicy = [
     "default-src 'self'",

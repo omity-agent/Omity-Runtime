@@ -7,11 +7,9 @@ import { localize } from "../../i18n/server";
 import { accessChallengeCookie, type AccessService, accessSessionCookie } from "../access/service";
 import { createEndpoints, type HttpSettings } from "./endpoints";
 import { HttpError } from "./errors";
-
 export function accessRoutes(access: AccessService, settings: HttpSettings) {
   const { json, route } = createEndpoints(access, settings, "public"),
     { route: authenticated } = createEndpoints(access, settings, "private");
-
   function startChallenge(cookies: Bun.CookieMap, id: string) {
     setCookie(cookies, accessChallengeCookie, id, access.challengeTtlMs);
   }
@@ -68,7 +66,6 @@ export function accessRoutes(access: AccessService, settings: HttpSettings) {
     },
   };
 }
-
 function challengeCookie(cookies: Bun.CookieMap) {
   const challenge = cookies.get(accessChallengeCookie);
   if (!challenge) {
@@ -76,7 +73,6 @@ function challengeCookie(cookies: Bun.CookieMap) {
   }
   return challenge;
 }
-
 function setCookie(cookies: Bun.CookieMap, name: string, value: string, ttlMs: number) {
   cookies.set(name, value, {
     httpOnly: true,

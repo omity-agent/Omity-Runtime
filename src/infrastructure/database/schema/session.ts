@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import type { Control } from "../../../domain/session/control";
 import type { SessionDefinition } from "../../../domain/session/snapshot";
@@ -58,4 +58,19 @@ export const hookUsage = sqliteTable(
     usedCount: integer("used_count").notNull(),
   },
   (table) => [uniqueIndex("hook_usage_identity").on(table.sessionId, table.hookId)],
+);
+export const temporaryFolders = sqliteTable("temporary_folders", {
+  path: text().primaryKey(),
+});
+export const folderReferences = sqliteTable(
+  "folder_references",
+  {
+    path: text()
+      .notNull()
+      .references(() => temporaryFolders.path),
+    sessionId: text("session_id")
+      .primaryKey()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("folder_references_path").on(table.path)],
 );

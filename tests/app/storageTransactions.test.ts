@@ -1,153 +1,114 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { createSessionWithAttachments } from "../../src/app/attachments/session";
 import { AppRegistry } from "../../src/app/registry";
-import { prepareBranch } from "../../src/app/runtime/sessions/branch";
-import {
-  createSessionStorage,
-  forkSessionStorage,
-} from "../../src/app/runtime/sessions/persistence";
 import { materializeAppFork } from "../../src/app/runtime/sessions/provision";
-import { contentToText } from "../../src/domain/conversation/content";
-import { emptySessionDefinition } from "../../src/domain/session/snapshot";
-import { databasePath, sessionPaths } from "../../src/infrastructure/configuration/sessionPaths";
-import { AgentDatabase } from "../../src/infrastructure/database/agentDatabase";
-import { createTestDirectory } from "../support/artifacts";
-import { testSettings } from "../support/configuration";
-import { required, workspace } from "../support/database";
-import { scopedEnvironment } from "../support/scopedEnvironment";
-const history = [
-    { assistant: "first answer", user: "first user" },
-    { assistant: "second answer", user: "second user" },
-  ],
-  operations = ["create", "fork"] as const;
-let environment: DisposableStack, home: string;
-beforeEach(() => {
-  home = createTestDirectory("storage-transactions");
-  environment = scopedEnvironment({ OMITY_HOME: home });
-});
-afterEach(() => {
-  environment.dispose();
-  rmSync(home, { force: true, recursive: true });
-});
-test("fork initialization releases its reservation when the fork point is missing", async () => {
-  const paths = sessionPaths("source");
-  using database = new AgentDatabase(paths.dbPath);
-  database.createSession("source", workspace);
+import { abbreviateHomePath } from "../../src/infrastructure/configuration/configuredPath";
+import { tempDirectory } from "../../src/infrastructure/configuration/storagePaths";
+import { readTempKey, reserveTempFolder } from "../../src/infrastructure/database/session/folders";
+import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
+import { writeFixtureYaml } from "../support/configuration";
+import { liveApplication } from "./http/liveApplication";
+import { delegate, subagent } from "./workerFixture";
+test("a fork keeps shared attachments until the last committed deletion", async () => {
+  await using app = liveApplication();
+  const { controller } = app,
+    { database } = controller,
+    { db } = database,
+    message = "read {{file:a1b2c3d4:notes.txt}}",
+    submission = {
+      attachments: [{ file: new File(["attachment"], "notes.txt"), id: "a1b2c3d4" }],
+      history: [{ assistant: "received", user: message }],
+      message,
+      workspace: app.root,
+    };
+  await rejects(controller.createSession({ ...submission, attachments: [] }));
+  expect(readdirSync(join(app.root, "home", "temp"))).toEqual([]);
+  const source = (await controller.createSession(submission)).session.id;
+  await app.waitForRun(source);
+  const directory = tempDirectory(readTempKey(db, source)),
+    messages = controller.transcript(source).messages.filter((item) => item.role === "user"),
+    point = { messageId: messages[1]!.id, side: "before" as const },
+    path = messages[0]!.content.slice("read ".length);
+  expect(dirname(directory)).toBe(join(app.root, "home", "temp"));
+  expect(messages[1]!.content).toBe(messages[0]!.content);
+  expect(readdirSync(directory)).toEqual(["attachments"]);
+  expect(readdirSync(join(directory, "attachments"))).toHaveLength(1);
+  const registry = new AppRegistry(db);
   await rejects(
-    materializeAppFork(
-      database,
-      new AppRegistry(database.db),
-      "source",
-      { messageId: 1, side: "before" },
-      () => Promise.resolve(),
-    ),
+    materializeAppFork(database, registry, source, point, () => Promise.reject(new Error("pause"))),
   );
-  expect(readdirSync(dirname(paths.dir))).toEqual(["source"]);
+  registry.reload();
+  expect(registry.list()).toHaveLength(1);
+  const copy = (await controller.materializeFork(source, point)).session.id;
+  expect(readTempKey(db, copy)).toBe(readTempKey(db, source));
+  await controller.deleteSession(source);
+  expect(() =>
+    runTransaction(db, () => {
+      database.deleteSession(copy);
+      throw new Error("rollback");
+    }),
+  ).toThrow("rollback");
+  expect(readFileSync(path, "utf8")).toBe("attachment");
+  await controller.deleteSession(copy);
+  expect(existsSync(directory)).toBe(false);
+  expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
 });
-test.each(operations)(
-  "%s rolls back database records when message files cannot be written",
-  (mode) => {
-    using db = new AgentDatabase(databasePath());
-    const initialize = prepareInitialization(db, mode),
-      paths = sessionPaths("target");
-    mkdirSync(paths.userMessagesDir);
-    writeFileSync(join(paths.userMessagesDir, "1.txt"), "blocked");
-    expect(initialize).toThrow("EEXIST");
-    expect(db.hasSession("target")).toBe(false);
-    expect(existsSync(paths.dir)).toBe(false);
-    for (const table of ["runs", "inputs", "messages", "composer_drafts"]) {
-      expect(db.db.query(`SELECT * FROM ${table} WHERE session_id = ?`).all("target")).toEqual([]);
-    }
-    initialize();
-    expect(db.hasSession("target")).toBe(true);
-    expect(db.history("target").map(({ content }) => contentToText(content))).toEqual([
-      "first user",
-      "first answer",
-      "second user",
-      "second answer",
-    ]);
-    expect(readFileSync(join(paths.userMessagesDir, "0.txt"), "utf8")).toBe("first user");
-    expect(readFileSync(join(paths.userMessagesDir, "1.txt"), "utf8")).toBe("second user");
-    expect(db.db.query("PRAGMA foreign_key_check").all()).toEqual([]);
-  },
-);
-test.each(operations)("%s preserves an existing destination on a session conflict", (mode) => {
-  using db = new AgentDatabase(databasePath());
-  const initialize = prepareInitialization(db, mode);
-  createSessionStorage(db, "target", workspace, [], [], "existing message");
-  const paths = sessionPaths("target");
-  expect(initialize).toThrow();
-  expect(existsSync(paths.dir)).toBe(true);
-  expect(readFileSync(join(paths.userMessagesDir, "0.txt"), "utf8")).toBe("existing message");
-  expect(db.nextInput("target")?.content).toBe("existing message");
-  expect(db.hasSession("source")).toBe(true);
-});
-test("attachment initialization only discards its own files on a session conflict", async () => {
-  using db = new AgentDatabase(databasePath());
-  createSessionStorage(db, "target", workspace, [], [], "existing message");
-  await rejects(submitAttachment(db, false));
-  const paths = sessionPaths("target");
-  expect(db.hasSession("target")).toBe(true);
-  expect(db.nextInput("target")?.content).toBe("existing message");
-  expect(readFileSync(join(paths.userMessagesDir, "0.txt"), "utf8")).toBe("existing message");
-  expect(readdirSync(join(paths.dir, "attachments"))).toEqual([]);
-});
-test("an attachment shared by initial history and the pending message is written once", async () => {
-  using db = new AgentDatabase(databasePath());
-  await submitAttachment(db, true);
-  const paths = sessionPaths("target"),
-    first = contentToText(required(db.history("target")[0]).content);
-  expect(db.nextInput("target")?.content).toBe(first);
-  expect(readFileSync(first.slice("read ".length), "utf8")).toBe("attachment");
-  expect(readdirSync(join(paths.dir, "attachments"))).toHaveLength(1);
-});
-test("appending queued inputs preserves archive files and reuses missing sequence numbers", () => {
-  using db = new AgentDatabase(databasePath());
-  createSessionStorage(db, "target", workspace, [], history, "pending message");
-  const paths = sessionPaths("target");
-  db.appendUser("target", "appended message");
-  expect(readFileSync(join(paths.userMessagesDir, "0.txt"), "utf8")).toBe("first user");
-  expect(readFileSync(join(paths.userMessagesDir, "3.txt"), "utf8")).toBe("appended message");
-  rmSync(join(paths.userMessagesDir, "1.txt"));
-  db.appendUser("target", "fills archive hole");
-  expect(readFileSync(join(paths.userMessagesDir, "1.txt"), "utf8")).toBe("fills archive hole");
-  expect(readFileSync(join(paths.userMessagesDir, "2.txt"), "utf8")).toBe("pending message");
-  expect(readFileSync(join(paths.userMessagesDir, "3.txt"), "utf8")).toBe("appended message");
-  expect(db.pendingInputs("target").map(({ content }) => content)).toEqual([
-    "pending message",
-    "appended message",
-    "fills archive hole",
-  ]);
-});
-function prepareInitialization(source: AgentDatabase, mode: (typeof operations)[number]) {
-  createSessionStorage(source, "source", workspace, [], history, "fork draft");
-  const messageId = source.consumeInput("source", required(source.nextInput("source")));
-  return () => {
-    if (mode === "create") {
-      createSessionStorage(source, "target", workspace, [], history, "fork draft");
-    } else {
-      forkSessionStorage(
-        source,
-        prepareBranch(source.db, "source", "target", { messageId, side: "before" }),
-      );
-    }
-  };
-}
-function submitAttachment(database: AgentDatabase, includeHistory: boolean) {
-  const message = "read {{file:a1b2c3d4:notes.txt}}";
-  return createSessionWithAttachments({
-    attachments: [{ file: new File(["attachment"], "notes.txt"), id: "a1b2c3d4" }],
-    database,
-    definition: emptySessionDefinition(),
-    history: includeHistory ? [{ assistant: "received", user: message }] : [],
-    message,
-    profiles: [],
-    sessionId: "target",
-    settings: testSettings(),
-    workspace,
+test("nested folders are shared by cloned children and kept empty by manual cleanup", async () => {
+  let turn = 0;
+  await using app = liveApplication({
+    beforeReply: () => Promise.resolve(++turn === 1 ? delegate("first", "work") : undefined),
   });
-}
+  const { controller, profileDirectory } = app,
+    { db } = controller.database,
+    prompts = join(profileDirectory, "prompts");
+  mkdirSync(prompts, { recursive: true });
+  writeFileSync(join(prompts, "temp.md"), "${temp}");
+  writeFixtureYaml(profileDirectory, "agent", { prompts: ["temp.md"], skills: { enabled: false } });
+  writeFixtureYaml(profileDirectory, "toolbox", { toolboxes: { subagent } });
+  const { id } = await app.createSession();
+  await app.waitForRun(id);
+  const child = (parentId: string) =>
+      controller.sessions().find((item) => item.parentId === parentId)!.id,
+    directory = (session: string) => tempDirectory(readTempKey(db, session)),
+    root = directory(id),
+    nested = directory(child(id)),
+    messageId = controller.transcript(id).messages.find((item) => item.role === "assistant")!.id,
+    copy = (await controller.materializeFork(id, { messageId, side: "after" })).session.id;
+  expect(dirname(nested)).toBe(root);
+  expect(JSON.stringify(app.requests[1])).toContain(
+    abbreviateHomePath(nested).replaceAll("\\", "/"),
+  );
+  expect(directory(child(copy))).toBe(nested);
+  writeFileSync(join(nested, "scratch"), "child");
+  writeFileSync(join(root, "scratch"), "parent");
+  await controller.deleteSession(id);
+  expect(readFileSync(join(nested, "scratch"), "utf8")).toBe("child");
+  expect(await controller.clearTemporaryFiles(copy)).toEqual({ skipped: [] });
+  expect(readdirSync(nested)).toEqual([]);
+  expect(readdirSync(root)).toHaveLength(1);
+  await controller.deleteSession(child(copy));
+  expect(existsSync(nested)).toBe(false);
+  expect(existsSync(root)).toBe(true);
+  await controller.deleteSession(copy);
+  expect(existsSync(root)).toBe(false);
+});
+test("registry restoration is independent of disk contents and stale reservations are reclaimed", async () => {
+  await using app = liveApplication();
+  const { id } = await app.createSession();
+  await app.waitForRun(id);
+  const { db } = app.controller.database,
+    registry = new AppRegistry(db),
+    key = readTempKey(db, id);
+  rmSync(tempDirectory(key), { recursive: true });
+  registry.reload();
+  expect(registry.require(id).tempKey).toBe(key);
+  await app.controller.clearTemporaryFiles(id);
+  const orphan = tempDirectory(reserveTempFolder(db, key));
+  await app.controller.close();
+  expect(existsSync(orphan)).toBe(false);
+  const path = tempDirectory(key);
+  expect(existsSync(path)).toBe(true);
+});

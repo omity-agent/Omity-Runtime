@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { raceSignal } from "race-signal";
 
-import { sessionPaths } from "../../../src/infrastructure/configuration/sessionPaths";
+import { tempDirectory } from "../../../src/infrastructure/configuration/storagePaths";
+import { readTempKey } from "../../../src/infrastructure/database/session/folders";
 import { liveApplication } from "./liveApplication";
 test("temporary file cleanup preserves an in-flight model request and rejects unknown sessions", async () => {
   const requested = Promise.withResolvers<void>(),
@@ -16,7 +17,7 @@ test("temporary file cleanup preserves an in-flight model request and rejects un
     },
   });
   const { id } = await app.createSession(),
-    { tempDir } = sessionPaths(id),
+    tempDir = tempDirectory(readTempKey(app.controller.database.db, id)),
     clean = (session: string) =>
       fetch(`${app.url}/api/sessions/${session}/temporary-files`, { method: "DELETE" });
   try {

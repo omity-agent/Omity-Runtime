@@ -1,30 +1,22 @@
-import { resolve } from "node:path";
-
 import type { ForkPoint } from "../../../contracts/commands";
 import type { SessionSubmission } from "../../../contracts/composition/submission";
 import { createSessionDefinition } from "../../../domain/session/snapshot";
 import { normalizeWorkspacePath } from "../../../infrastructure/configuration/configuredPath";
-import { resolveSessionPaths } from "../../../infrastructure/configuration/sessionPaths";
 import {
   prioritizeSettingsProfile,
   type SettingsContext,
   settingsProfileNames,
 } from "../../../infrastructure/configuration/settings/context";
-import { userDataDirectory } from "../../../infrastructure/configuration/settings/environment";
 import { loadSettings } from "../../../infrastructure/configuration/settings/load";
 import type { AgentDatabase } from "../../../infrastructure/database/agentDatabase";
-import {
-  removeDatabaseDirectory,
-  runTransaction,
-} from "../../../infrastructure/database/sqlite/connection";
-import { reserveDirectory } from "../../../infrastructure/exclusiveCreation";
+import { runTransaction } from "../../../infrastructure/database/sqlite/connection";
 import { snapshotMcpTools } from "../../../infrastructure/mcp/tools/sessionTools";
 import { createSessionWithAttachments } from "../../attachments/session";
 import { clearPreparationDraft } from "../../composition/draftStorage";
 import type { AppRegistry } from "../../registry";
 import type { AppMcp } from "../resources/toolPool";
-import { prepareBranch } from "./branch";
-import { deleteStoredSession, forkSessionStorage } from "./persistence";
+import { forkConversation, prepareBranch } from "./branch";
+import { allocateSessionId, withReservedSession } from "./persistence";
 export function provisionAppSession({
   baseContext,
   database,
@@ -41,12 +33,11 @@ export function provisionAppSession({
   const settingsContext = prioritizeSettingsProfile(baseContext, submission.profile),
     profiles = settingsProfileNames(settingsContext),
     workspace = normalizeWorkspacePath(submission.workspace, root);
-  return withReservedSession(async (sessionId, rollback) => {
+  return withReservedSession(database, async (sessionId, tempKey, rollback) => {
     const { builtInOverrides, hookOverrides, mcpOverrides, model, promptSelection } = submission,
       configured = loadSettings(root, {
         cwd: workspace,
         prompt: { kind: "submission", selection: promptSelection },
-        sessionId,
         settingsContext,
       }),
       settings = {
@@ -66,11 +57,7 @@ export function provisionAppSession({
     rollback.defer(() => mcp.discardSession(sessionId));
     const definition = createSessionDefinition(
       settings,
-      snapshotMcpTools(
-        tools,
-        { cwd: workspace, session: resolveSessionPaths(sessionId).dir },
-        mcpOverrides,
-      ),
+      snapshotMcpTools(tools, { cwd: workspace }, mcpOverrides),
       { hooks: hookOverrides, promptSelection },
     );
     await createSessionWithAttachments({
@@ -82,9 +69,10 @@ export function provisionAppSession({
       profiles,
       sessionId,
       settings,
+      tempKey,
       workspace,
     });
-    rollback.defer(() => deleteStoredSession(database, sessionId));
+    rollback.defer(() => database.deleteSession(sessionId));
     if (submission.draftRevision !== undefined) {
       clearPreparationDraft(database.db, submission.draftRevision);
     }
@@ -99,41 +87,25 @@ export async function materializeAppFork(
   pauseSource: () => Promise<unknown>,
 ) {
   await using rollback = new AsyncDisposableStack();
-  const reserve = () => reserveSession(rollback),
-    branches = [prepareBranch(database.db, sourceId, await reserve(), point)];
-  for (const branch of branches) {
-    for (const child of branch.children.values()) {
-      const source = registry.requireChild(branch.sourceId, child.logicalId);
-      branches.push(prepareBranch(database.db, source.id, await reserve(), child));
-    }
-  }
-  runTransaction(
+  const ids = runTransaction(
     database.db,
     () => {
+      const branches = [prepareBranch(database.db, sourceId, allocateSessionId(database), point)];
       for (const branch of branches) {
-        forkSessionStorage(database, branch);
+        forkConversation(database.db, branch);
+        for (const child of branch.children.values()) {
+          const source = registry.requireChild(branch.sourceId, child.logicalId);
+          branches.push(prepareBranch(database.db, source.id, allocateSessionId(database), child));
+        }
       }
+      return branches.map(({ targetId }) => targetId);
     },
     "immediate",
   );
-  for (const { targetId } of branches) {
-    rollback.defer(() => database.deleteSession(targetId));
+  for (const id of ids) {
+    rollback.defer(() => database.deleteSession(id));
   }
   await pauseSource();
   rollback.move();
-  return branches.map((branch) => branch.targetId);
-}
-export async function withReservedSession<Result>(
-  initialize: (sessionId: string, rollback: AsyncDisposableStack) => Promise<Result>,
-) {
-  await using rollback = new AsyncDisposableStack();
-  const sessionId = await reserveSession(rollback),
-    result = await initialize(sessionId, rollback);
-  rollback.move();
-  return result;
-}
-async function reserveSession(rollback: AsyncDisposableStack) {
-  const sessionId = await reserveDirectory(resolve(userDataDirectory(), "sessions"));
-  rollback.defer(() => removeDatabaseDirectory(resolveSessionPaths(sessionId).dir));
-  return sessionId;
+  return ids;
 }

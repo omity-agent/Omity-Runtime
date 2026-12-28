@@ -4,11 +4,11 @@ import { raceSignal } from "race-signal";
 
 import { AppController } from "../../src/app/controller";
 import { snapshotModel } from "../../src/domain/session/snapshot";
-import { sessionPaths } from "../../src/infrastructure/configuration/sessionPaths";
 import {
   type SettingsContext,
   settingsProfileNames,
 } from "../../src/infrastructure/configuration/settings/context";
+import { databasePath } from "../../src/infrastructure/configuration/storagePaths";
 import { AgentDatabase } from "../../src/infrastructure/database/agentDatabase";
 import type { TypicalHistory } from "./historyFixture";
 import { RoundtripCapture } from "./timing/roundtripCapture";
@@ -21,8 +21,7 @@ export async function measureApplication(
 ) {
   const sessionId = "typical-latency",
     signal = AbortSignal.timeout(profile.timeoutMs),
-    paths = sessionPaths(sessionId),
-    db = new AgentDatabase(paths.dbPath),
+    db = new AgentDatabase(databasePath()),
     { model } = profile;
   try {
     db.createSession(

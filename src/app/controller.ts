@@ -8,6 +8,7 @@ import { type AppSettings } from "../domain/settings/definition";
 import { sessionProfileBusy } from "../failures/rejections";
 import type { SettingsContext } from "../infrastructure/configuration/settings/context";
 import type { AgentDatabase } from "../infrastructure/database/agentDatabase";
+import { reclaimOrphanFolders } from "../infrastructure/database/session/folders";
 import { AskUserRuntime } from "../infrastructure/toolbox/runtime";
 import { enqueueMessageWithAttachments } from "./attachments/message";
 import { DraftStorage } from "./composition/draftStorage";
@@ -79,7 +80,14 @@ export class AppController {
     });
     this.lifecycle = new SessionLifecycle(this.database, this.registry, this.hosts, this.views);
   }
-  close = once(() => closeControllerResources(this.prediction, this.hosts, this.database));
+  close = once(() =>
+    closeControllerResources(
+      this.prediction,
+      this.hosts,
+      { close: () => reclaimOrphanFolders(this.database.db) },
+      this.database,
+    ),
+  );
   bootstrap() {
     return bootstrapPayload(
       this.appRoot,
@@ -131,7 +139,7 @@ export class AppController {
     const session = this.registry.require(sessionId),
       result = await enqueueMessageWithAttachments(
         this.settings.attachments,
-        sessionId,
+        session.tempKey,
         submission,
         async (content, revision, submissionId) => {
           await this.hosts.ensure(sessionId, session.workspace);
@@ -174,8 +182,7 @@ export class AppController {
     return { deleted: sessionId, stateId: this.events.stateId };
   }
   clearTemporaryFiles(sessionId: string) {
-    this.registry.require(sessionId);
-    return clearAgentTemporaryFiles(sessionId);
+    return clearAgentTemporaryFiles(this.database.db, this.registry.require(sessionId).tempKey);
   }
   transcript(sessionId: string, base?: number) {
     return this.registry.read(sessionId, (db) => loadTranscript(db, sessionId, base));

@@ -33,7 +33,6 @@ export function reconcileToolStreams(
 export class ToolCallIndex {
   private readonly positions = new Map<string, DisplayToolCall>();
   private readonly identities = new Map<string, DisplayToolCall>();
-
   add(call: DisplayToolCall) {
     if (call.messageId !== undefined) {
       this.positions.set(displayToolCallKey(call), call);
@@ -42,7 +41,6 @@ export class ToolCallIndex {
       this.identities.set(call.id, call);
     }
   }
-
   has(call: DisplayToolCall) {
     const positioned =
         call.messageId === undefined ? undefined : this.positions.get(displayToolCallKey(call)),

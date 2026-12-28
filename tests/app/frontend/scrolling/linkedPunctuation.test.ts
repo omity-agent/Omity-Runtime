@@ -92,7 +92,6 @@ test("file path underlines follow each syntax fragment's text color", async () =
     expect(fragment.underline).toBe(fragment.color);
   }
 }, 30_000);
-
 test("link probes follow complete lines, not obsolete or unfinished text", async () => {
   await using page = await session.open("append");
   const release = Promise.withResolvers<void>(),
@@ -107,9 +106,11 @@ test("link probes follow complete lines, not obsolete or unfinished text", async
     const { text } = fileLinkProbeBody.parse(route.request().postDataJSON()),
       path = text.trim();
     requests.push(text);
-    if (path === "old.ts") await release.promise;
+    if (path === "old.ts") {
+      await release.promise;
+    }
     await route.fulfill({
-      json: [{ kind: "file", path, position: { start: 0, end: path.length } }],
+      json: [{ kind: "file", path, position: { end: path.length, start: 0 } }],
     });
   });
   try {

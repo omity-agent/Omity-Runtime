@@ -11,6 +11,7 @@ import {
 import { sessionConflict, sessionNotFound } from "../../../../failures/rejections";
 import { localize } from "../../../../i18n/server";
 import { inputs, sessions } from "../../schema";
+import { attachFolder } from "../../session/folders";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { appendCheckpoint } from "../transcript/journal";
 const statements = new WeakMap<Database, ReturnType<typeof prepareSessionStatements>>();
@@ -21,26 +22,30 @@ export function createSessionRecord(
   profiles: readonly string[],
   definition: SessionDefinition = emptySessionDefinition(),
   initialControl: Control = "running",
+  tempKey?: string,
 ) {
-  const now = Math.floor(Date.now() / 1000),
-    inserted = sessionDatabase(db)
-      .insert(sessions)
-      .values({
-        control: initialControl,
-        createdAt: now,
-        definition,
-        id: sessionId,
-        profiles: [...profiles],
-        transcriptRevision: 0,
-        updatedAt: now,
-        workspace,
-      })
-      .onConflictDoNothing({ target: sessions.id })
-      .returning({ id: sessions.id })
-      .all();
-  if (inserted.length === 0) {
-    throw sessionConflict(sessionId);
-  }
+  runTransaction(db, () => {
+    const now = Math.floor(Date.now() / 1000),
+      inserted = sessionDatabase(db)
+        .insert(sessions)
+        .values({
+          control: initialControl,
+          createdAt: now,
+          definition,
+          id: sessionId,
+          profiles: [...profiles],
+          transcriptRevision: 0,
+          updatedAt: now,
+          workspace,
+        })
+        .onConflictDoNothing({ target: sessions.id })
+        .returning({ id: sessions.id })
+        .all();
+    if (inserted.length === 0) {
+      throw sessionConflict(sessionId);
+    }
+    attachFolder(db, sessionId, tempKey);
+  });
 }
 export function hasSessionRecord(db: Database, sessionId: string) {
   return Boolean(queries(db).id.get({ sessionId }));

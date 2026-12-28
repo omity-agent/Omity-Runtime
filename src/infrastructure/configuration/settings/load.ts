@@ -16,14 +16,13 @@ import { normalizeWorkspacePath, resolveConfiguredPath } from "../configuredPath
 import { loadConfiguredHookRules } from "../hooks/rules";
 import { readSettingsText } from "../placeholders";
 import { composeSystemPrompt, type PromptComposition } from "../prompts/compose";
-import { safeId } from "../sessionPaths";
 import { createSettingsContext, type SettingsContext } from "./context";
 import { userDataDirectory } from "./environment";
 import { requireLayeredSettingsYaml, resolveLayeredSettingsText } from "./files";
 interface LoadSettingsOptions {
   cwd?: string;
   prompt?: PromptComposition | { content: string; kind: "snapshot" };
-  sessionId?: string;
+  temp?: string;
   settingsContext?: SettingsContext;
   userSettingsDir?: string;
 }
@@ -35,12 +34,9 @@ export function loadSettings(root = process.cwd(), options: LoadSettingsOptions 
     main = loadMainSettings(context, model),
     agent = loadAgentSettings(context),
     storageDirectory = userDataDirectory(),
-    session = options.sessionId
-      ? resolve(storageDirectory, "sessions", safeId(options.sessionId))
-      : undefined,
     placeholders = {
       deferSession: true,
-      session: { cwd, session },
+      session: { cwd, temp: options.temp },
     };
   mkdirSync(storageDirectory, { recursive: true });
   return {

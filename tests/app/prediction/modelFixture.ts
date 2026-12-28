@@ -8,7 +8,7 @@ import {
   toolMessage,
   userMessage,
 } from "../../../src/domain/conversation/messages";
-import { sessionPaths } from "../../../src/infrastructure/configuration/sessionPaths";
+import { databasePath } from "../../../src/infrastructure/configuration/storagePaths";
 import { AgentDatabase } from "../../../src/infrastructure/database/agentDatabase";
 import { removeDatabaseDirectory } from "../../../src/infrastructure/database/sqlite/connection";
 import { createTestDirectory } from "../../support/artifacts";
@@ -27,8 +27,8 @@ export async function createPredictionFixture(outputCount = 2) {
     apiKeyEnv = `PREDICTION_${randomUUID()}`,
     sessionId = randomUUID();
   cleanup.use(scopedEnvironment({ OMITY_HOME: home, [apiKeyEnv]: "local-test" }));
-  const paths = sessionPaths(sessionId),
-    database = cleanup.use(new AgentDatabase(paths.dbPath));
+  const dbPath = databasePath(),
+    database = cleanup.use(new AgentDatabase(dbPath));
   let respond = () => Promise.resolve(Response.json(completion(replies)));
   const server = Bun.serve({
       fetch: async (request) => {
@@ -81,7 +81,7 @@ export async function createPredictionFixture(outputCount = 2) {
     connections,
     database,
     home,
-    paths,
+    dbPath,
     replies,
     requests,
     get: () => service.get(sessionId),

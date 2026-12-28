@@ -91,7 +91,6 @@ export class AppHosts {
     });
     return ready.promise;
   }
-
   notify(sessionId: string, control?: ControlCommand) {
     this.running.get(sessionId)?.notifications.notify(control);
   }

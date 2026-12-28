@@ -7,7 +7,6 @@ import {
   transcriptBaseHeader,
   transcriptResponseSchema,
 } from "../../../src/contracts/transcript/records";
-import { sessionPaths } from "../../../src/infrastructure/configuration/sessionPaths";
 import { containingItems, partialObject } from "../../support/asymmetric";
 import { json, liveApplication } from "./liveApplication";
 const requestBodyLimit = 4096;
@@ -74,12 +73,11 @@ test("HTTP session creation runs a model then preserves draft revisions and atta
   });
   expect(updates.mock.calls.map(([info]) => info.status)).toContain("stepping");
   expect(app.controller.sessions()).toMatchObject([{ status: "paused", stepAvailable: false }]);
-  const paths = sessionPaths(session.id),
-    deleted = await fetch(endpoint, { method: "DELETE" }),
+  const deleted = await fetch(endpoint, { method: "DELETE" }),
     deletedTranscript = await fetch(`${endpoint}/transcript`),
     sessions = await fetch(`${app.url}/api/sessions`);
   expect(deleted.status).toBe(200);
-  expect(existsSync(paths.dir)).toBe(false);
+  expect(existsSync(path)).toBe(false);
   expect(deletedTranscript.status).toBe(404);
   expect(await sessions.json()).toEqual({ sessions: [] });
   async function readTranscript(revision?: number) {
