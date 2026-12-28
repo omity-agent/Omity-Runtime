@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 
+import { claimShortId } from "../domain/session/shortId";
 import { sessionNotFound } from "../failures/rejections";
 import { resolveSessionPaths } from "../infrastructure/configuration/sessionPaths";
 import { sessionOverviewRows } from "../infrastructure/database/projections/sessionOverview";
@@ -27,6 +28,23 @@ export class AppRegistry {
   }
   list() {
     return [...this.sessions.values()].toSorted(compareSessions);
+  }
+  children(parentId: string) {
+    return [...this.sessions.values()].filter((session) => session.parentId === parentId);
+  }
+  allocateChildId(parentId: string) {
+    const occupied = new Set(this.children(parentId).map((child) => child.logicalId));
+    return claimShortId((id) => !occupied.has(id));
+  }
+  childForCall(parentId: string, callId: string) {
+    return this.children(parentId).find((child) => child.callId === callId);
+  }
+  requireChild(parentId: string, logicalId: string) {
+    const child = this.children(parentId).find((session) => session.logicalId === logicalId);
+    if (!child) {
+      throw sessionNotFound(logicalId);
+    }
+    return child;
   }
   require(id: string) {
     const session = this.sessions.get(id);

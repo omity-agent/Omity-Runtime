@@ -31,7 +31,15 @@ export const errorDetailsSchema: z.ZodType<ErrorDetails> = z.lazy(() =>
 const errorValuesSchema = z.record(z.string(), errorValueSchema),
   hiddenDetailKeys = ["pregelTaskId"] as const,
   structuralErrorKeys = ["name", "message", "stack", "cause", ...hiddenDetailKeys] as const;
+export class RunFailure extends Error {
+  constructor(readonly details: ErrorDetails) {
+    super(details.message);
+  }
+}
 export function captureError(error: unknown): ErrorDetails {
+  if (error instanceof RunFailure) {
+    return error.details;
+  }
   const serializedError: unknown =
       error instanceof SuppressedError
         ? {

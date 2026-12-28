@@ -24,10 +24,13 @@ function prepareOverviews(db: Database) {
       .from(messages)
       .where(and(eq(messages.sessionId, sessions.id), isNotNull(messages.position))),
     fields = {
+      callId: sql<string | null>`json_extract(${sessions.definition}, '$.delegation.callId')`,
       control: sessions.control,
       createdAt: sessions.createdAt,
       error: runs.error,
       id: sessions.id,
+      logicalId: sql<string | null>`json_extract(${sessions.definition}, '$.delegation.logicalId')`,
+      parentId: sql<string | null>`json_extract(${sessions.definition}, '$.delegation.parentId')`,
       profiles: sessions.profiles,
       runStatus: runs.status,
       updatedAt:

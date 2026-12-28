@@ -91,6 +91,7 @@ export class AppHosts {
     });
     return ready.promise;
   }
+
   notify(sessionId: string, control?: ControlCommand) {
     this.running.get(sessionId)?.notifications.notify(control);
   }
@@ -100,7 +101,7 @@ export class AppHosts {
   async withStoppedHost<Result>(
     sessionId: string,
     workspace: string | undefined,
-    operation: () => Result,
+    operation: () => Result | Promise<Result>,
   ) {
     if (this.mutating.has(sessionId)) {
       throw this.sessionChanging(sessionId);
@@ -116,7 +117,7 @@ export class AppHosts {
       } else {
         await this.mcp.discardSession(sessionId);
       }
-      return operation();
+      return await operation();
     } finally {
       this.mutating.delete(sessionId);
       if (restart) {

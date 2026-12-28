@@ -1,7 +1,7 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { forkConversation } from "../../src/app/runtime/sessions/branch";
+import { forkConversation, prepareBranch } from "../../src/app/runtime/sessions/branch";
 import {
   type AssistantMessage,
   assistantMessage,
@@ -125,12 +125,9 @@ function branch(
     toolMessageId ??
     db.consumeInput(sourceSessionId, required(db.pendingInputs(sourceSessionId)[0]));
   runTransaction(db.db, () =>
-    forkConversation(db.db, {
-      point: { messageId, side: "before" },
-      profiles: [],
-      sourceSessionId,
-      targetSessionId,
-      workspace,
-    }),
+    forkConversation(
+      db.db,
+      prepareBranch(db.db, sourceSessionId, targetSessionId, { messageId, side: "before" }),
+    ),
   );
 }

@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { hookUsage } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
@@ -29,10 +29,10 @@ export function consumeHookUsage(
       .get(),
   );
 }
-export function copyHookUsage(db: Database, sourceSessionId: string, targetSessionId: string) {
-  db.run(
-    `INSERT INTO hook_usage (session_id, hook_id, used_count)
-     SELECT ?, hook_id, used_count FROM hook_usage WHERE session_id = ?`,
-    [targetSessionId, sourceSessionId],
-  );
+export function readHookUsage(db: Database, sessionId: string) {
+  return sessionDatabase(db)
+    .select({ hookId: hookUsage.hookId, usedCount: hookUsage.usedCount })
+    .from(hookUsage)
+    .where(eq(hookUsage.sessionId, sessionId))
+    .all();
 }

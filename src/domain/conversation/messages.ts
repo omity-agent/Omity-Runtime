@@ -62,6 +62,13 @@ const toolSchema = z.strictObject({
   largeOutputTokens: tokenCountSchema.optional(),
   role: z.literal("tool"),
   status: z.enum(["success", "error"]),
+  subagent: z
+    .strictObject({
+      end: z.int().positive(),
+      logicalId: z.string().min(1),
+      usage: z.array(z.strictObject({ hookId: z.string(), usedCount: z.int().nonnegative() })),
+    })
+    .optional(),
   toolCallId: z.string().min(1),
   toolName: z.string().min(1),
 });

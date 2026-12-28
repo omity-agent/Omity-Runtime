@@ -26,7 +26,7 @@ export function liveApplication({
   requestBodyLimitBytes,
   beforeReply,
 }: {
-  beforeReply?: () => Promise<void>;
+  beforeReply?: () => Promise<void | Response>;
   access?: Partial<Settings["access"]>;
   adapter?: "completions" | "responses-sse";
   requestBodyLimitBytes?: number;
@@ -37,7 +37,10 @@ export function liveApplication({
     model = Bun.serve({
       async fetch(request) {
         requests.push(await request.json());
-        await beforeReply?.();
+        const reply = await beforeReply?.();
+        if (reply) {
+          return reply;
+        }
         if (adapter === "responses-sse") {
           return responsesReply(modelName);
         }

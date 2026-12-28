@@ -20,9 +20,11 @@ export function createAppMcp(
   level: LogLevel,
   context: SettingsContext,
   askUser: AskUserRuntime,
+  subagent?: LoadMcpOptions["subagent"],
 ) {
   const options: LoadMcpOptions = {
       askUser: (request, sessionId, signal) => askUser.ask(request, sessionId, signal),
+      subagent,
     },
     sessionOptions = (cwd = root, overrides?: ToolboxOverrides): LoadMcpOptions => ({
       ...options,

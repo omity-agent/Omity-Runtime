@@ -1,4 +1,9 @@
+import { raceSignal } from "race-signal";
+
 import type { SessionInfo } from "../contracts/events";
+import { RunFailure } from "../failures/details";
+import { sessionNotFound } from "../failures/rejections";
+import { localize } from "../i18n/server";
 import type { AgentDatabase } from "../infrastructure/database/agentDatabase";
 import {
   type ReasoningTranslation,
@@ -8,6 +13,20 @@ import type { AppEvents } from "./events";
 import type { AppRegistry, RegisteredSession } from "./registry";
 import { UserMessageHistory } from "./userMessages";
 export class ObservedSessions {
+  private readonly completions = new Map<string, PromiseWithResolvers<string>>();
+  isWaiting(id: string) {
+    return this.completions.has(id);
+  }
+  async waitForCompletion(id: string, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const completion = Promise.withResolvers<string>();
+    this.completions.set(id, completion);
+    try {
+      return await raceSignal(completion.promise, signal);
+    } finally {
+      this.completions.delete(id);
+    }
+  }
   readonly userMessages: UserMessageHistory;
   constructor(
     db: AgentDatabase,
@@ -36,13 +55,24 @@ export class ObservedSessions {
     return this.publish(session);
   }
   remove(id: string) {
+    this.completions.get(id)?.reject(sessionNotFound(id));
     this.registry.remove(id);
     this.events.notifyDeleted(id);
     this.publishUserMessages();
   }
-  refresh(id: string) {
+  refresh(id: string, finalText?: string) {
     this.registry.require(id);
-    return this.publish(this.registry.refresh(id));
+    const session = this.registry.refresh(id),
+      result = this.publish(session),
+      completion = this.completions.get(id);
+    if (result.session.error) {
+      completion?.reject(new RunFailure(result.session.error));
+    } else if (finalText !== undefined) {
+      completion?.resolve(finalText);
+    } else if (session.runStatus === null) {
+      completion?.reject(new Error(localize("runtime:run.finalTextMissing")));
+    }
+    return result;
   }
   publishActivity(id: string) {
     this.publish(this.registry.require(id));

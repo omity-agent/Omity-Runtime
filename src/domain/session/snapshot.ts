@@ -4,6 +4,7 @@ import type { ModelPrefixSettings, ModelSettings, Settings } from "../settings/d
 import type { PromptSelection } from "../settings/promptSelection";
 import { emptyMcpToolSnapshot, type McpToolSnapshot } from "../tools/definitions";
 export interface SessionDefinition {
+  delegation?: { parentId: string; callId: string; logicalId: string };
   inheritedPromptCacheKey?: string;
   hookOverrides?: Record<string, boolean>;
   prefix: {
@@ -73,6 +74,7 @@ export function refreshSessionDefinition(
   definition: SessionDefinition,
 ): SessionDefinition {
   return {
+    delegation: definition.delegation,
     inheritedPromptCacheKey: definition.inheritedPromptCacheKey,
     prefix: {
       model: snapshotModel(settings.model),

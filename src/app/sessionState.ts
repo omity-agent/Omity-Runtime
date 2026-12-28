@@ -16,6 +16,7 @@ export function projectSession(
     createdAt: session.createdAt,
     error,
     id: session.id,
+    parentId: session.parentId ?? undefined,
     profile: session.profiles.at(-1),
     status: hostError ? "error" : resolveSessionStatus(session, activity, error),
     stepAvailable: runStatus === "paused" && (control === "running" || control === "pause"),

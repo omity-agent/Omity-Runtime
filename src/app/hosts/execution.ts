@@ -43,13 +43,21 @@ export async function runSessionHost({
     { dir: session } = resolveSessionPaths(sessionId),
     logger = new Logger(settings.logging.level),
     tools = loadedTools.modelTools({ cwd, session }),
+    available = new Set(["agent", ...tools.map((tool) => tool.name)]),
     agent = createAgent({
       cwd,
       freeformToolParameters: loadedTools.freeformToolParameters,
       logger,
       session,
       sessionId,
-      settings,
+      settings: definition.delegation
+        ? {
+            ...settings,
+            hooks: settings.hooks.filter(
+              (rule) => available.has(rule.tool) && available.has(rule.target),
+            ),
+          }
+        : settings,
       toolDefinitions: definition.prefix.tools.tools,
       toolExecutions,
       tools,

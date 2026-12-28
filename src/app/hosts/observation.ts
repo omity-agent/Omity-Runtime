@@ -15,7 +15,7 @@ export interface RunningHost {
 }
 export interface AppHostEvents {
   activity: (sessionId: string, activity: HostActivity) => void;
-  changed: (sessionId: string) => void;
+  changed: (sessionId: string, finalText?: string) => void;
   failure: (sessionId: string, error: ErrorDetails) => void;
   warning: (sessionId: string, warning: ModelRetryWarning) => void;
 }
@@ -33,9 +33,7 @@ export function createHostObserver(
       host.activity = activity;
       events.activity(sessionId, activity);
     },
-    changed: (sessionId) => {
-      events.changed(sessionId);
-    },
+    changed: events.changed,
     failure: (sessionId, error) => {
       events.failure(sessionId, error);
     },

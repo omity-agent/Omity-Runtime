@@ -2,6 +2,7 @@ import type { JSONSchema7 } from "@ai-sdk/provider";
 import { isJSONObject } from "es-toolkit";
 import { z } from "zod";
 
+import type { ToolMessage } from "../conversation/messages";
 import type { ToolContent } from "../conversation/toolContent";
 export const inputSchemaContract = z.custom<JSONSchema7>(
   (value) =>
@@ -18,6 +19,7 @@ export interface ToolContext {
   signal: AbortSignal;
 }
 export interface ToolResult {
+  subagent?: ToolMessage["subagent"];
   content: ToolContent;
   status: "success" | "error";
   structuredOutput?: unknown;
@@ -32,7 +34,7 @@ export interface RuntimeTool {
   execute: (input: Record<string, unknown>, context: ToolContext) => Promise<ToolResult>;
 }
 export function defineTool<S extends z.ZodObject>(
-  run: (input: z.output<S>, context: ToolContext) => string | Promise<string>,
+  run: (input: z.output<S>, context: ToolContext) => string | Promise<string | ToolResult>,
   definition: { name: string; description?: string; schema: S; builtInTool?: "update_title" },
 ): RuntimeTool {
   const { schema, description = "", ...metadata } = definition,
@@ -41,7 +43,8 @@ export function defineTool<S extends z.ZodObject>(
     ...metadata,
     description,
     async execute(input, context) {
-      return { content: await run(schema.parse(input), context), status: "success" };
+      const result = await run(schema.parse(input), context);
+      return typeof result === "string" ? { content: result, status: "success" } : result;
     },
     inputSchema: inputSchemaContract.parse(inputSchema),
   };

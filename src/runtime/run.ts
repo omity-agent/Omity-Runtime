@@ -29,7 +29,7 @@ export function finishRun(
     throw new Error(localize("runtime:run.queueItemMissing"));
   }
   finalizeRun(ctx, run, "done");
-  ctx.observer?.changed?.(ctx.sessionId);
+  ctx.observer?.changed?.(ctx.sessionId, content);
   ctx.logger.info(localize("runtime:run.completed"), {
     chars: content.length,
     inputId: lastItem.id,

@@ -25,6 +25,16 @@ toolboxes:
       question:
         description: ""
         minLength: 1
+  subagent:
+    enabled: true
+    defer_loading: false
+    name: subagent
+    description: 子代理拥有与你相同的能力。该工具会在其终止后输出回答正文。
+    parameters:
+      prompt:
+        description: 不要重复发送系统提示词、Skills、项目文档等子代理自己能看的内容。
+      id:
+        description: 留空时新建，指定时继续对话。
   update_title:
     enabled: true
     defer_loading: false

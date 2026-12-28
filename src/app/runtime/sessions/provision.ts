@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 
+import type { ForkPoint } from "../../../contracts/commands";
 import type { SessionSubmission } from "../../../contracts/composition/submission";
 import { createSessionDefinition } from "../../../domain/session/snapshot";
 import { normalizeWorkspacePath } from "../../../infrastructure/configuration/configuredPath";
@@ -12,12 +13,17 @@ import {
 import { userDataDirectory } from "../../../infrastructure/configuration/settings/environment";
 import { loadSettings } from "../../../infrastructure/configuration/settings/load";
 import type { AgentDatabase } from "../../../infrastructure/database/agentDatabase";
-import { removeDatabaseDirectory } from "../../../infrastructure/database/sqlite/connection";
+import {
+  removeDatabaseDirectory,
+  runTransaction,
+} from "../../../infrastructure/database/sqlite/connection";
 import { reserveDirectory } from "../../../infrastructure/exclusiveCreation";
 import { snapshotMcpTools } from "../../../infrastructure/mcp/tools/sessionTools";
 import { createSessionWithAttachments } from "../../attachments/session";
 import { clearPreparationDraft } from "../../composition/draftStorage";
+import type { AppRegistry } from "../../registry";
 import type { AppMcp } from "../resources/toolPool";
+import { prepareBranch } from "./branch";
 import { deleteStoredSession, forkSessionStorage } from "./persistence";
 export function provisionAppSession({
   baseContext,
@@ -85,29 +91,49 @@ export function provisionAppSession({
     return { sessionId, workspace };
   });
 }
-export function materializeAppFork(
+export async function materializeAppFork(
   database: AgentDatabase,
-  {
-    pauseSource,
-    ...source
-  }: Omit<Parameters<typeof forkSessionStorage>[1], "targetSessionId"> & {
-    pauseSource: () => Promise<unknown>;
-  },
+  registry: AppRegistry,
+  sourceId: string,
+  point: ForkPoint,
+  pauseSource: () => Promise<unknown>,
 ) {
-  return withReservedSession(async (targetSessionId, rollback) => {
-    forkSessionStorage(database, { ...source, targetSessionId });
-    rollback.defer(() => deleteStoredSession(database, targetSessionId));
-    await pauseSource();
-    return targetSessionId;
-  });
+  await using rollback = new AsyncDisposableStack();
+  const reserve = () => reserveSession(rollback),
+    branches = [prepareBranch(database.db, sourceId, await reserve(), point)];
+  for (const branch of branches) {
+    for (const child of branch.children.values()) {
+      const source = registry.requireChild(branch.sourceId, child.logicalId);
+      branches.push(prepareBranch(database.db, source.id, await reserve(), child));
+    }
+  }
+  runTransaction(
+    database.db,
+    () => {
+      for (const branch of branches) {
+        forkSessionStorage(database, branch);
+      }
+    },
+    "immediate",
+  );
+  for (const { targetId } of branches) {
+    rollback.defer(() => database.deleteSession(targetId));
+  }
+  await pauseSource();
+  rollback.move();
+  return branches.map((branch) => branch.targetId);
 }
-async function withReservedSession<Result>(
+export async function withReservedSession<Result>(
   initialize: (sessionId: string, rollback: AsyncDisposableStack) => Promise<Result>,
 ) {
   await using rollback = new AsyncDisposableStack();
-  const sessionId = await reserveDirectory(resolve(userDataDirectory(), "sessions"));
-  rollback.defer(() => removeDatabaseDirectory(resolveSessionPaths(sessionId).dir));
-  const result = await initialize(sessionId, rollback);
+  const sessionId = await reserveSession(rollback),
+    result = await initialize(sessionId, rollback);
   rollback.move();
   return result;
+}
+async function reserveSession(rollback: AsyncDisposableStack) {
+  const sessionId = await reserveDirectory(resolve(userDataDirectory(), "sessions"));
+  rollback.defer(() => removeDatabaseDirectory(resolveSessionPaths(sessionId).dir));
+  return sessionId;
 }

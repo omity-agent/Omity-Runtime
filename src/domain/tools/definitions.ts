@@ -9,6 +9,7 @@ export interface ModelToolDefinition {
   name: string;
 }
 export interface McpToolSnapshot {
+  externalOnly?: boolean;
   serverOverrides?: Record<string, boolean>;
   tools: ModelToolDefinition[];
 }

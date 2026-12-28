@@ -40,6 +40,17 @@ const description = emptyAs(z.string(), ""),
 export const builtInPreferencesSchema = z.strictObject({
   choice: emptyAs(choicePreferences.optional(), undefined).optional(),
   open_ended: emptyAs(openPreferences.optional(), undefined).optional(),
+  subagent: emptyAs(
+    metadata
+      .extend({
+        parameters: z.strictObject({
+          id: z.strictObject({ description }),
+          prompt: z.strictObject({ description }),
+        }),
+      })
+      .optional(),
+    undefined,
+  ).optional(),
   update_title: emptyAs(titlePreferences.optional(), undefined).optional(),
 });
 export type BuiltInPreferences = z.infer<typeof builtInPreferencesSchema>;

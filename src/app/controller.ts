@@ -8,7 +8,6 @@ import { sessionProfileBusy } from "../failures/rejections";
 import type { FileLinkAction } from "../fileLinks/types";
 import type { SettingsContext } from "../infrastructure/configuration/settings/context";
 import type { AgentDatabase } from "../infrastructure/database/agentDatabase";
-import { requestControlRecord } from "../infrastructure/database/records/execution/control";
 import { AskUserRuntime } from "../infrastructure/toolbox/runtime";
 import { enqueueMessageWithAttachments } from "./attachments/message";
 import { DraftStorage } from "./composition/draftStorage";
@@ -26,7 +25,8 @@ import {
   type ControllerOptions,
   prepareController,
 } from "./runtime/prepareController";
-import { deleteStoredSession } from "./runtime/sessions/persistence";
+import { runSubagent } from "./runtime/sessions/delegation";
+import { SessionLifecycle } from "./runtime/sessions/lifecycle";
 import { storeSessionProfile } from "./runtime/sessions/profileChange";
 import { materializeAppFork, provisionAppSession } from "./runtime/sessions/provision";
 import { closeControllerResources } from "./runtime/shutdown";
@@ -40,6 +40,7 @@ export class AppController {
   private readonly settings: AppSettings;
   private readonly registry: AppRegistry;
   private readonly hosts: AppHosts;
+  private readonly lifecycle: SessionLifecycle;
   private readonly askUser: AskUserRuntime;
   private readonly prediction: PredictionService;
   private readonly settingsContext: SettingsContext;
@@ -63,13 +64,19 @@ export class AppController {
       context: this.settingsContext,
       database: this.database,
       events: this.events,
+      onFailure: (sessionId) => this.lifecycle.forward(sessionId, "force_pause"),
       prediction: (sessionId) => {
+        if (this.registry.require(sessionId).parentId) {
+          return;
+        }
         void this.prediction.onIdle(sessionId);
       },
       root: appRoot,
       settings: this.settings,
+      subagent: (input, context) => runSubagent(this.lifecycle, input, context),
       views: this.views,
     });
+    this.lifecycle = new SessionLifecycle(this.database, this.registry, this.hosts, this.views);
   }
   close = once(() => closeControllerResources(this.prediction, this.hosts, this.database));
   bootstrap() {
@@ -105,7 +112,7 @@ export class AppController {
     return { path: await activateFileLink(path, action) };
   }
   async createSession(submission: SessionSubmission) {
-    const { sessionId, workspace } = await provisionAppSession({
+    const { sessionId } = await provisionAppSession({
         baseContext: this.settingsContext,
         database: this.database,
         mcp: this.hosts.mcp,
@@ -113,7 +120,7 @@ export class AppController {
         submission,
       }),
       snapshot = this.views.add(sessionId, submission.history.length > 0);
-    this.hosts.scheduleStart(sessionId, workspace);
+    this.lifecycle.start(sessionId);
     return snapshot;
   }
   async sendMessage(sessionId: string, submission: MessageSubmission) {
@@ -133,22 +140,13 @@ export class AppController {
     this.views.refresh(sessionId);
     return result;
   }
-  async control(sessionId: string, control: ControlCommand) {
-    const session = this.registry.require(sessionId);
-    if (control === "running" || control === "step") {
-      await this.hosts.ensure(sessionId, session.workspace);
-    }
-    requestControlRecord(this.database.db, sessionId, control);
-    if (control === "cancel" && !this.hosts.has(sessionId)) {
-      this.database.recoverInterruptedSession(sessionId);
-    }
-    this.hosts.notify(sessionId, control);
-    this.views.refresh(sessionId);
-    return { control };
+  control(sessionId: string, control: ControlCommand) {
+    return this.lifecycle.control(sessionId, control);
   }
   cancelTool(sessionId: string, toolCallId: string) {
     this.registry.require(sessionId);
     const requestedAt = this.database.requestToolCancellation(sessionId, toolCallId);
+    this.lifecycle.pauseDelegatedCall(sessionId, toolCallId);
     this.hosts.cancelTool(sessionId, toolCallId, requestedAt);
     this.views.refresh(sessionId);
     return { toolCallId };
@@ -158,30 +156,18 @@ export class AppController {
     return this.askUser.answer(sessionId, toolCallId, answer);
   }
   async materializeFork(sessionId: string, point: ForkPoint) {
-    const session = this.registry.require(sessionId),
-      id = await materializeAppFork(this.database, {
-        pauseSource: () => this.control(sessionId, "pause"),
-        point,
-        profiles: session.profiles,
-        sourceSessionId: sessionId,
-        workspace: session.workspace,
-      });
-    this.hosts.clearError(id);
-    return this.views.add(id, true);
+    this.registry.require(sessionId);
+    const ids = await materializeAppFork(this.database, this.registry, sessionId, point, () =>
+      this.control(sessionId, "pause"),
+    );
+    for (const id of ids.slice(1)) {
+      this.views.add(id, false);
+    }
+    return this.views.add(ids[0]!, true);
   }
   async deleteSession(sessionId: string) {
-    this.registry.require(sessionId);
-    return this.hosts.withStoppedHost(sessionId, undefined, () => {
-      try {
-        deleteStoredSession(this.database, sessionId);
-      } finally {
-        if (!this.database.hasSession(sessionId)) {
-          this.hosts.clearError(sessionId);
-          this.views.remove(sessionId);
-        }
-      }
-      return { deleted: sessionId, stateId: this.events.stateId };
-    });
+    await this.lifecycle.deleteSession(sessionId);
+    return { deleted: sessionId, stateId: this.events.stateId };
   }
   clearTemporaryFiles(sessionId: string) {
     this.registry.require(sessionId);
@@ -194,6 +180,10 @@ export class AppController {
     return this.registry.read(sessionId, (db) => resumeTranscript(db, sessionId, base));
   }
   private sessionInfo(session: RegisteredSession) {
-    return controllerSessionInfo(session, this.hosts, this.askUser);
+    const info = controllerSessionInfo(session, this.hosts, this.askUser);
+    if (info.status === "pausing" && this.lifecycle.hasSuspendedCall(session.id)) {
+      info.status = "paused";
+    }
+    return info;
   }
 }

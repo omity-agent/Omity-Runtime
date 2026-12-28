@@ -30,11 +30,9 @@ export function createSessionStorage(
 }
 export function forkSessionStorage(
   database: AgentDatabase,
-  options: Parameters<typeof forkConversation>[1],
+  branch: Parameters<typeof forkConversation>[1],
 ) {
-  initializeSessionStorage(database, options.targetSessionId, () =>
-    forkConversation(database.db, options),
-  );
+  initializeSessionStorage(database, branch.targetId, () => forkConversation(database.db, branch));
 }
 export function deleteStoredSession(database: AgentDatabase, sessionId: string) {
   database.deleteSession(sessionId);

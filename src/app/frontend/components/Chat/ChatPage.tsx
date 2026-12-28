@@ -27,6 +27,7 @@ import type { AskUserAnswer, AskUserQuestion } from "./toolActions";
 export function ChatPage({
   activeId,
   actionPending = false,
+  readOnly = false,
   allowFork = true,
   attachmentSettings,
   cacheHitWarningRatio,
@@ -58,6 +59,7 @@ export function ChatPage({
 }: {
   activeId?: string;
   actionPending?: boolean;
+  readOnly?: boolean;
   allowFork?: boolean;
   attachmentSettings?: AttachmentSettings;
   cacheHitWarningRatio?: number;
@@ -92,7 +94,7 @@ export function ChatPage({
   onProfileChange: (profile?: string) => void;
 }) {
   const { t } = useTranslation(["conversation", "shell"]),
-    predictionsQuery = usePredictions(activeId, sessionStatus === "idle"),
+    predictionsQuery = usePredictions(activeId, !readOnly && sessionStatus === "idle"),
     running = isRunningStatus(sessionStatus),
     latestUsage = view.findLast((item) => item.usage !== undefined)?.usage ?? null,
     translatedView = useTranslatedTranscript(activeId ?? "", view, translationSettings);
@@ -132,36 +134,38 @@ export function ChatPage({
           />
         )}
       </FileLinkProvider>
-      <Composer
-        attachmentSettings={attachmentSettings}
-        cacheHitWarningRatio={cacheHitWarningRatio}
-        askUser={askUser}
-        controlDisabled={actionPending}
-        deleteDisabled={actionPending || running}
-        disabled={!activeId || actionPending}
-        draft={draft}
-        draftSaveDelayMs={draftSaveDelayMs}
-        draftTarget={draftTarget}
-        availableProfiles={profileEditable ? availableProfiles : undefined}
-        currentProfile={profileEditable ? selectedProfile : undefined}
-        profileChangeDisabled={profileChangePending || running}
-        profileChangePending={profileChangePending}
-        key={composerDraftKey(draftTarget)}
-        predictions={
-          sessionStatus === "idle" && !predictionsQuery.isFetching && !predictionsQuery.isError
-            ? predictionsQuery.data?.predictions
-            : undefined
-        }
-        userMessages={userMessages}
-        usage={latestUsage}
-        sessionStatus={sessionStatus}
-        stepAvailable={stepAvailable}
-        onControl={onControl}
-        onDelete={onDelete}
-        onAnswer={onAnswer}
-        onProfileChange={profileEditable ? onProfileChange : undefined}
-        onSend={onSend}
-      />
+      {!readOnly && (
+        <Composer
+          attachmentSettings={attachmentSettings}
+          cacheHitWarningRatio={cacheHitWarningRatio}
+          askUser={askUser}
+          controlDisabled={actionPending}
+          deleteDisabled={actionPending || running}
+          disabled={!activeId || actionPending}
+          draft={draft}
+          draftSaveDelayMs={draftSaveDelayMs}
+          draftTarget={draftTarget}
+          availableProfiles={profileEditable ? availableProfiles : undefined}
+          currentProfile={profileEditable ? selectedProfile : undefined}
+          profileChangeDisabled={profileChangePending || running}
+          profileChangePending={profileChangePending}
+          key={composerDraftKey(draftTarget)}
+          predictions={
+            sessionStatus === "idle" && !predictionsQuery.isFetching && !predictionsQuery.isError
+              ? predictionsQuery.data?.predictions
+              : undefined
+          }
+          userMessages={userMessages}
+          usage={latestUsage}
+          sessionStatus={sessionStatus}
+          stepAvailable={stepAvailable}
+          onControl={onControl}
+          onDelete={onDelete}
+          onAnswer={onAnswer}
+          onProfileChange={profileEditable ? onProfileChange : undefined}
+          onSend={onSend}
+        />
+      )}
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from "node:path";
 
 import { createSessionWithAttachments } from "../../src/app/attachments/session";
+import { AppRegistry } from "../../src/app/registry";
+import { prepareBranch } from "../../src/app/runtime/sessions/branch";
 import {
   createSessionStorage,
   forkSessionStorage,
@@ -36,13 +38,13 @@ test("fork initialization releases its reservation when the fork point is missin
   using database = new AgentDatabase(paths.dbPath);
   database.createSession("source", workspace);
   await rejects(
-    materializeAppFork(database, {
-      pauseSource: () => Promise.resolve(),
-      point: { messageId: 1, side: "before" },
-      profiles: [],
-      sourceSessionId: "source",
-      workspace,
-    }),
+    materializeAppFork(
+      database,
+      new AppRegistry(database.db),
+      "source",
+      { messageId: 1, side: "before" },
+      () => Promise.resolve(),
+    ),
   );
   expect(readdirSync(dirname(paths.dir))).toEqual(["source"]);
 });
@@ -128,13 +130,10 @@ function prepareInitialization(source: AgentDatabase, mode: (typeof operations)[
     if (mode === "create") {
       createSessionStorage(source, "target", workspace, [], history, "fork draft");
     } else {
-      forkSessionStorage(source, {
-        point: { messageId, side: "before" },
-        profiles: [],
-        sourceSessionId: "source",
-        targetSessionId: "target",
-        workspace,
-      });
+      forkSessionStorage(
+        source,
+        prepareBranch(source.db, "source", "target", { messageId, side: "before" }),
+      );
     }
   };
 }

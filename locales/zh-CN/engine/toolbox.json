@@ -1,4 +1,8 @@
 {
+  "subagent": {
+    "unavailable": "子代理服务不可用",
+    "busy": "子会话 {{sessionId}} 正在执行任务"
+  },
   "askUser": {
     "callIdMissing": "ask_user 工具缺少工具调用 ID",
     "channelUnavailable": "ask_user 工具没有可用的用户交互通道",

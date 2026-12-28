@@ -4,6 +4,7 @@ import { type ToolCall, type ToolMessage, toolMessage } from "../domain/conversa
 import { rawFreeformInput } from "../domain/tools/arguments";
 import type { RuntimeTool } from "../domain/tools/contract";
 import { cancellationText } from "../domain/tools/snapshots";
+import { RunFailure } from "../failures/details";
 import { findMcpStdioUnavailable } from "../failures/mcpAvailability";
 import { errorMessage } from "../failures/thrownValues";
 import { localize } from "../i18n/server";
@@ -50,6 +51,9 @@ export function createToolInvoker(
         return cancelled(duration);
       }
       const message = toolMessage(callId, call.toolName, result.content, result.status);
+      if (result.subagent) {
+        message.subagent = result.subagent;
+      }
       if (tool.builtInTool) {
         message.builtInTool = tool.builtInTool;
       }
@@ -62,7 +66,7 @@ export function createToolInvoker(
       if (duration !== undefined) {
         return cancelled(duration);
       }
-      if (parent.aborted) {
+      if (parent.aborted || error instanceof RunFailure) {
         throw error;
       }
       const unavailable = findMcpStdioUnavailable(error);

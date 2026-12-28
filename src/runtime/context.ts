@@ -8,7 +8,7 @@ import type { ErrorDetails } from "../failures/details";
 import type { HostNotifications } from "./execution/notifications";
 export interface HostObserver {
   activity?: (sessionId: string, status: HostActivity) => void;
-  changed?: (sessionId: string) => void;
+  changed?: (sessionId: string, finalText?: string) => void;
   failure?: (sessionId: string, error: ErrorDetails) => void;
   token?: (sessionId: string, inputId: number, text: string) => void;
   warning?: (sessionId: string, warning: ModelRetryWarning) => void;

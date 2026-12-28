@@ -12,6 +12,7 @@ export const sessionInfoSchema = z.object({
   createdAt: z.number().int(),
   error: errorDetailsSchema.nullable(),
   id: z.string(),
+  parentId: z.string().optional(),
   profile: z.string().min(1).optional(),
   status: sessionStatusSchema,
   stepAvailable: z.boolean(),

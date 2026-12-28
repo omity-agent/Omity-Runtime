@@ -25,7 +25,7 @@ export function readSessionMcpConfiguration(context: SettingsContext, snapshot: 
   const configuration = readToolboxConfiguration(context, (value) =>
       applyServerOverrides(enableConfiguredMcpServers(value), snapshot.serverOverrides),
     ),
-    names = new Set(snapshot.tools.map(({ name }) => name));
+    names = new Set(snapshot.externalOnly ? [] : snapshot.tools.map(({ name }) => name));
   for (const preferences of Object.values<BuiltInPreferences[keyof BuiltInPreferences]>(
     configuration.toolboxes,
   )) {

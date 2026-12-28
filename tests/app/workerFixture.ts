@@ -1,0 +1,23 @@
+import { eventStream } from "../runtime/support/modelEndpoint";
+export const subagent = {
+  description: "",
+  enabled: true,
+  name: "delegate",
+  parameters: { id: { description: "" }, prompt: { description: "" } },
+};
+export function delegate(call: string, prompt: string, id?: string) {
+  const frame = { created: 1, id: call, model: "custom", object: "chat.completion.chunk" },
+    tool = {
+      function: { arguments: JSON.stringify({ id, prompt }), name: subagent.name },
+      id: call,
+      index: 0,
+      type: "function",
+    };
+  return eventStream(
+    [
+      { ...frame, choices: [{ delta: { tool_calls: [tool] }, finish_reason: null, index: 0 }] },
+      { ...frame, choices: [{ delta: {}, finish_reason: "tool_calls", index: 0 }] },
+    ],
+    true,
+  );
+}

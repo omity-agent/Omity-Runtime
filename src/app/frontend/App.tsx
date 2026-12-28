@@ -148,7 +148,8 @@ function AuthenticatedApp() {
       <ChatPage
         activeId={sourceSession?.id}
         actionPending={forkActionPending}
-        allowFork={!pendingFork}
+        readOnly={Boolean(sourceSession?.parentId)}
+        allowFork={!pendingFork && !sourceSession?.parentId}
         attachmentSettings={bootstrap.data?.attachments}
         cacheHitWarningRatio={bootstrap.data?.frontend.cacheHitWarningRatio}
         draft={pendingPreview?.draft}
