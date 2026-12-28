@@ -12,7 +12,6 @@ export interface McpToolSnapshot {
   serverOverrides?: Record<string, boolean>;
   tools: ModelToolDefinition[];
 }
-
 export function modelToolDefinitions(
   tools: RuntimeTool[],
   freeformToolParameters: ReadonlyMap<string, string>,
@@ -25,7 +24,6 @@ export function modelToolDefinitions(
     name: tool.name,
   }));
 }
-
 export function emptyMcpToolSnapshot(): McpToolSnapshot {
   return {
     tools: [],

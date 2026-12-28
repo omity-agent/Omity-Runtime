@@ -2,7 +2,6 @@ import type { Database } from "bun:sqlite";
 
 import type {
   PlainStreamEventDraft,
-  StreamEvent,
   StreamEventDraft,
   TextStreamEventDraft,
 } from "../../../domain/execution/streamEvent";
@@ -13,7 +12,6 @@ import { runTransaction } from "../sqlite/connection";
 import type { FileLinkIndexer } from "./surfaceIndexer";
 interface StreamTarget {
   db: Database;
-  notify?: (sessionId: string, event: StreamEvent) => void;
   sessionId: string;
 }
 export function appendFileLinkStream(
@@ -26,22 +24,16 @@ export function appendFileLinkStream(
   return appendPlainStreams(target, [event])[0]!;
 }
 export function appendPlainStreams(
-  { db, notify, sessionId }: StreamTarget,
+  { db, sessionId }: StreamTarget,
   events: readonly PlainStreamEventDraft[],
 ) {
   if (events.length === 0) {
     return [];
   }
-  const inserted = runTransaction(db, () =>
-    events.map((event) => insertStreamEvent(db, sessionId, event)),
-  );
-  for (const event of inserted) {
-    notify?.(sessionId, event);
-  }
-  return inserted;
+  return runTransaction(db, () => events.map((event) => insertStreamEvent(db, sessionId, event)));
 }
 async function appendIndexedStream(
-  { db, fileLinks, notify, sessionId }: StreamTarget & { fileLinks: FileLinkIndexer },
+  { db, fileLinks, sessionId }: StreamTarget & { fileLinks: FileLinkIndexer },
   event: TextStreamEventDraft,
 ) {
   const prepared = await fileLinks.prepareDelta({
@@ -61,8 +53,8 @@ async function appendIndexedStream(
           ? event
           : {
               ...event,
-              fileLinks: prepared.links.map(({ matches, ownerId, surface }) => ({
-                matches,
+              fileLinkAdditions: prepared.links.map(({ ownerId, surface }) => ({
+                matches: prepared.appended,
                 ownerId,
                 surface,
               })),
@@ -70,6 +62,5 @@ async function appendIndexedStream(
       );
     });
   prepared.commit();
-  notify?.(sessionId, inserted);
   return inserted;
 }

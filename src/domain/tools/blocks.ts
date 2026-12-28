@@ -1,6 +1,5 @@
 type ContentBlock = Record<string, unknown> & { type: string };
 import { isPlainObject as isRecord } from "es-toolkit";
-
 export function isTextBlock(
   value: unknown,
 ): value is ContentBlock & { text: string; type: "input_text" | "text" } {

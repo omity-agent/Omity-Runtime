@@ -44,10 +44,10 @@ export function activeRuns(status: SQLiteColumn = runs.status) {
 }
 export const runProgress = sqliteTable("run_progress", {
   action: text("action_json", { mode: "json" }).$type<RunCursor>().notNull(),
-  eventCursor: integer("event_cursor").notNull(),
   runId: integer("run_id")
     .primaryKey()
     .references(() => runs.id, { onDelete: "cascade" }),
+  transcriptRevision: integer("transcript_revision").notNull(),
   version: integer().notNull(),
 });
 export const inputs = sqliteTable(

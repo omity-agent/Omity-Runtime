@@ -4,13 +4,14 @@ import {
   foreignKey,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 import type { ConversationEntry } from "../../../domain/conversation/messages";
-import type { StreamEventKind, StreamEventValues } from "../../../domain/execution/streamEvent";
+import type { StreamEvent, StreamEventKind } from "../../../domain/execution/streamEvent";
 import { inputs } from "./execution";
 import { sessions } from "./session";
 const streamEventKinds = [
@@ -77,41 +78,66 @@ export const reasoningTranslations = sqliteTable(
     }).onDelete("cascade"),
   ],
 );
-export const events = sqliteTable(
-  "events",
+export const transcriptLog = sqliteTable(
+  "transcript_log",
   {
-    id: integer().primaryKey(),
-    inputId: integer("input_id").notNull(),
-    kind: text({ enum: streamEventKinds }).notNull(),
-    messageId: text("message_id").notNull(),
-    partId: text("part_id").notNull(),
-    payload: text("payload_json", { mode: "json" }).$type<StreamEventValues[StreamEventKind]>(),
+    event: text("event_json", { mode: "json" }).$type<StreamEvent>(),
+    position: integer(),
+    revision: integer().notNull(),
     sessionId: text("session_id")
       .notNull()
       .references(() => sessions.id, { onDelete: "cascade" }),
   },
   (table) => [
-    index("events_timeline").on(table.sessionId, table.id),
-    index("events_tool_identity")
-      .on(table.sessionId, sql`json_extract(${table.payload}, '$.idDelta')`)
-      .where(
-        sql`${table.kind} = 'tool_call_delta' AND json_type(${table.payload}, '$.idDelta') = 'text'`,
-      ),
+    primaryKey({ columns: [table.sessionId, table.revision] }),
+    index("transcript_checkpoints")
+      .on(table.sessionId, table.revision)
+      .where(sql`${table.event} IS NULL`),
+    index("transcript_history")
+      .on(table.sessionId, table.revision, table.position)
+      .where(sql`${table.position} IS NOT NULL`),
+    check(
+      "transcript_entry",
+      sql`${table.revision} > 0 AND
+      (${table.position} IS NULL OR (${table.position} >= 0 AND ${table.event} IS NULL)) AND
+      (${table.event} IS NULL OR json_extract(${table.event}, '$.id') IS ${table.revision})`,
+    ),
+  ],
+);
+export const activeStreams = sqliteTable(
+  "active_streams",
+  {
+    callId: text("call_id"),
+    id: integer().notNull(),
+    inputId: integer("input_id").notNull(),
+    kind: text({ enum: streamEventKinds }).notNull(),
+    messageId: text("message_id").notNull(),
+    partId: text("part_id").notNull(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.sessionId, table.id] }),
+    foreignKey({
+      columns: [table.sessionId, table.id],
+      foreignColumns: [transcriptLog.sessionId, transcriptLog.revision],
+    }).onDelete("cascade"),
+    index("active_streams_tool_identity")
+      .on(table.sessionId, table.callId)
+      .where(sql`${table.callId} IS NOT NULL`),
+    index("active_streams_input").on(table.inputId, table.id),
     foreignKey({
       columns: [table.sessionId, table.inputId],
       foreignColumns: [inputs.sessionId, inputs.id],
     }).onDelete("cascade"),
     check(
-      "events_kind",
+      "active_streams_kind",
       sql`${table.kind} in ('assistant_reasoning_delta', 'assistant_text_delta', 'tool_call_delta', 'tool_finished', 'tool_started', 'user_appended')`,
     ),
     check(
-      "events_payload",
-      sql`(${table.kind} = 'user_appended' and ${table.payload} is null) or (${table.kind} <> 'user_appended' and ${table.payload} is not null)`,
+      "active_streams_tool_call",
+      sql`${table.kind} NOT IN ('tool_started','tool_finished') OR ${table.callId} IS NOT NULL`,
     ),
   ],
 );
-export const streamClock = sqliteTable("stream_clock", {
-  id: integer().primaryKey(),
-  value: integer().notNull(),
-});

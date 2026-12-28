@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { localize } from "../../../../i18n/server";
-import { events } from "../../schema";
+import { activeStreams } from "../../schema";
 import { cachedQuery, runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { touchSessionRecord } from "../session/metadata";
 interface ToolStreamIdentity {
@@ -17,10 +17,9 @@ export function findToolStreamIdentity(
 ): ToolStreamIdentity | null {
   const identities = cachedQuery<ToolStreamIdentity>(
     db,
-    `SELECT DISTINCT message_id AS messageId, part_id AS partId FROM events
+    `SELECT DISTINCT message_id AS messageId, part_id AS partId FROM active_streams
      WHERE session_id = ? AND kind = 'tool_call_delta'
-       AND json_type(payload_json, '$.idDelta') = 'text'
-       AND json_extract(payload_json, '$.idDelta') = ?
+       AND call_id = ?
      LIMIT 2`,
   ).all(sessionId, callId);
   if (identities.length > 1) {
@@ -39,13 +38,13 @@ export function discardProvisionalInputs(
   }
   runTransaction(db, () => {
     const deleted = sessionDatabase(db)
-      .delete(events)
+      .delete(activeStreams)
       .where(
         and(
-          eq(events.sessionId, sessionId),
-          eq(events.messageId, messageId),
-          eq(events.kind, "tool_call_delta"),
-          inArray(events.partId, partIds),
+          eq(activeStreams.sessionId, sessionId),
+          eq(activeStreams.messageId, messageId),
+          eq(activeStreams.kind, "tool_call_delta"),
+          inArray(activeStreams.partId, partIds),
         ),
       )
       .run();

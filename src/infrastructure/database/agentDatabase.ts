@@ -1,11 +1,7 @@
 import { type ConversationMessage } from "../../domain/conversation/messages";
 import type { MessageDelta, ProgressUpdate } from "../../domain/execution/cursor";
 import type { RunStore } from "../../domain/execution/runStore";
-import type {
-  PlainStreamEventDraft,
-  StreamEvent,
-  StreamEventDraft,
-} from "../../domain/execution/streamEvent";
+import type { PlainStreamEventDraft, StreamEventDraft } from "../../domain/execution/streamEvent";
 import type { Control, QueuedInput, RunStatus } from "../../domain/session/control";
 import { emptySessionDefinition, type SessionDefinition } from "../../domain/session/snapshot";
 import type { ErrorDetails } from "../../failures/details";
@@ -34,15 +30,11 @@ import {
   touchSessionRecord,
   writeControlRecord,
 } from "./records/session/metadata";
+import { observeTranscript } from "./records/transcript/journal";
 import { loadMessages } from "./records/transcript/messages/history";
-import { deleteStreamSegment, streamEventCursor } from "./records/transcript/streamEvents";
+import { deleteStreamSegment } from "./records/transcript/streamEvents";
 import { closeDatabase, openSessionDatabase, runTransaction } from "./sqlite/connection";
-interface DatabaseObserver {
-  history?: (sessionId: string, position: number, userMessagesChanged: boolean) => void;
-  stream?: (sessionId: string, event: StreamEvent) => void;
-}
 export class AgentDatabase extends ExecutionStore implements RunStore {
-  private observer: DatabaseObserver = {};
   private readonly fileLinks = new FileLinkIndexer(this.db);
   private readonly queueSubmissions = new InputSubmissionStore(this.db);
   constructor(path: string) {
@@ -54,8 +46,8 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
   [Symbol.dispose]() {
     this.close();
   }
-  observe(observer: DatabaseObserver) {
-    this.observer = observer;
+  observe(observer: Parameters<typeof observeTranscript>[1]) {
+    observeTranscript(this.db, observer);
   }
   resetSession(
     sessionId: string,
@@ -99,15 +91,7 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
   }
   consumeInputs(sessionId: string, items: QueuedInput[], progress?: ProgressUpdate) {
     const results = consumeInputBatch(this.db, sessionId, items, progress);
-    for (const { message, boundary } of results) {
-      if (message.position !== undefined) {
-        this.observer.history?.(sessionId, message.position, true);
-      }
-      if (boundary) {
-        this.observer.stream?.(sessionId, boundary);
-      }
-    }
-    return results.map(({ message }) => message.id);
+    return results.map(({ id }) => id);
   }
   setRunStatus(runId: number, status: RunStatus, error?: ErrorDetails) {
     const discarded = runTransaction(this.db, () => {
@@ -131,9 +115,6 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
   runStatus(runId: number) {
     return runStatusRecord(this.db, runId);
   }
-  eventCursor() {
-    return streamEventCursor(this.db);
-  }
   transcriptRevision(sessionId: string) {
     return readTranscriptRevisionRecord(this.db, sessionId);
   }
@@ -143,7 +124,7 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
     change?: MessageDelta & ProgressUpdate,
   ) {
     requireSessionRecord(this.db, sessionId);
-    const { finished, position, userMessagesChanged } = await syncIndexedHistory({
+    await syncIndexedHistory({
       change,
       db: this.db,
       fileLinks: this.fileLinks,
@@ -151,12 +132,6 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
       sessionId,
       workspace: this.workspace(sessionId),
     });
-    if (position !== undefined) {
-      this.observer.history?.(sessionId, position, userMessagesChanged);
-    }
-    for (const event of finished) {
-      this.observer.stream?.(sessionId, event);
-    }
   }
   history(sessionId: string): ConversationMessage[] {
     return loadMessages(this.db, sessionId);
@@ -176,10 +151,10 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
   }
   appendStream(sessionId: string, event: StreamEventDraft) {
     const { db, fileLinks } = this;
-    return appendFileLinkStream({ db, fileLinks, notify: this.observer.stream, sessionId }, event);
+    return appendFileLinkStream({ db, fileLinks, sessionId }, event);
   }
   appendPlainStreams(sessionId: string, events: readonly PlainStreamEventDraft[]) {
-    return appendPlainStreams({ db: this.db, notify: this.observer.stream, sessionId }, events);
+    return appendPlainStreams({ db: this.db, sessionId }, events);
   }
   discardStreamSegment(inputId: number, after: number) {
     runTransaction(this.db, () => {

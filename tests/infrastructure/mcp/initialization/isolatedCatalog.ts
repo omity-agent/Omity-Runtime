@@ -35,7 +35,6 @@ export async function failedCatalog(mcpServers: Record<string, unknown>) {
     rmSync(root, { force: true, recursive: true });
   }
 }
-
 export async function ping(tool: RuntimeTool, input?: string) {
   const result = await tool.execute(input === undefined ? {} : { input }, {
     callId: "ping",

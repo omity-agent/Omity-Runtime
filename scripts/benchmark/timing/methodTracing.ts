@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createOpenAI } from "@ai-sdk/openai";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-import { AppController } from "../../../src/app/controller";
+import { ObservedSessions } from "../../../src/app/observedSessions";
 import { AppRegistry } from "../../../src/app/registry";
 import { AgentDatabase } from "../../../src/infrastructure/database/agentDatabase";
 import { FileLinkIndexer } from "../../../src/infrastructure/database/indexing/surfaceIndexer";
@@ -20,13 +20,13 @@ export class MethodTracing {
     model: string,
   ) {
     try {
-      this.install(AppController.prototype, "publishChange", "会话状态刷新", (end) => {
+      this.install(ObservedSessions.prototype, "refresh", "会话状态刷新", (end) => {
         if (trace.boundaries.modelSettled === undefined) {
           trace.mark("modelSettled", end);
         }
       });
       this.install(AppRegistry.prototype, "refresh", "会话信息及标题查询");
-      this.install(AppController.prototype, "eventCursor", "事件游标查询及连接管理");
+      this.install(AgentDatabase.prototype, "transcriptRevision", "事件游标查询及连接管理");
       this.install(Bun, "gc", "强制 GC");
       this.install(Database.prototype, "close", "关闭 SQLite 连接");
       this.install(Database.prototype, "run", "SQLite 写入及事务");

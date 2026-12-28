@@ -56,23 +56,20 @@ export const reasoningTranslationSchema = z.object({
   targetLanguage: z.string().min(1),
   translated: z.string(),
 });
-export const transcriptHistoryHeader = "x-omity-message-history";
+export const transcriptBaseHeader = "x-omity-transcript-revision";
 export const transcriptResponseSchema = z.object({
   control: controlSchema,
-  eventCursor: integer.nonnegative(),
   events: z.array(streamEventSchema),
   fileLinks: z.array(fileLinkSetSchema),
-  messageHistory: z
-    .object({ offset: integer.nonnegative().nullable(), token: z.uuid() })
-    .optional(),
+  messageOffset: integer.nonnegative().nullable(),
   messages: z.array(messageSchema),
   queue: z.array(queueSchema),
   reasoningTranslations: z.array(reasoningTranslationSchema),
   transcriptRevision: integer.nonnegative(),
 });
 export type DisplayMessage = z.infer<typeof messageSchema>;
-export type DisplayQueue = z.infer<typeof queueSchema>;
 export type DisplayToolCall = z.infer<typeof toolCallSchema>;
 export type ReasoningTranslation = z.infer<typeof reasoningTranslationSchema>;
 export type TokenUsage = z.infer<typeof tokenUsageSchema>;
-export type TranscriptSnapshot = z.infer<typeof transcriptResponseSchema>;
+export type TranscriptResponse = z.infer<typeof transcriptResponseSchema>;
+export type TranscriptSnapshot = Omit<TranscriptResponse, "messageOffset">;

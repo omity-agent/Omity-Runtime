@@ -15,7 +15,7 @@ export function initializeConversation(
   return runTransaction(db, () => {
     prepareMessageSync(db, sessionId, history).commit();
     const inputId = enqueueInputRecord(db, sessionId, pendingUser);
-    touchSessionRecord(db, sessionId);
+    touchSessionRecord(db, sessionId, 0);
     return inputId;
   });
 }

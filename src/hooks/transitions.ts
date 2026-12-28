@@ -18,7 +18,6 @@ import type { HookQuota } from "../domain/execution/runStore";
 import type { HookRule } from "../domain/settings/hookPolicy";
 import { localize } from "../i18n/server";
 import type { HookRuntime } from "./runtime";
-
 export function advanceHooks(
   cursor: Extract<RunCursor, { kind: "hooks" }>,
   messages: ConversationMessage[],
@@ -78,7 +77,6 @@ export function advanceHooks(
     }
   }
 }
-
 function prepareBatch(
   plan: ToolHookPlan,
   original: AssistantMessage,
@@ -112,7 +110,6 @@ function prepareBatch(
     next: { kind: "tools", outputs, plan: nextPlan },
   };
 }
-
 export function hookResult(
   cursor: Extract<RunCursor, { kind: "hook" }>,
   output: ExecutionResult,

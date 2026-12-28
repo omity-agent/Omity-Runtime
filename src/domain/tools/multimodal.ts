@@ -8,19 +8,16 @@ import type { ToolOutputSnapshot } from "../conversation/toolContent";
 import { isTextBlock } from "./blocks";
 type OutputPart = ToolOutputSnapshot["parts"][number];
 type ToolImage = Extract<OutputPart, { type: "image" }>;
-
 export function outputTokenCount(parts: OutputPart[]) {
   return parts.reduce(
     (total, part) => (part.type === "text" ? total + countTokens(part.text) : total),
     0,
   );
 }
-
 export function toolOutputParts(value: unknown) {
   const parts: OutputPart[] = [];
   collect(value);
   return parts;
-
   function collect(content: unknown) {
     if (Array.isArray(content)) {
       for (const child of content) {

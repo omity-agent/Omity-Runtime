@@ -2,9 +2,7 @@ import { localize } from "../../i18n/server";
 import type { ModelApi } from "../settings/adapters";
 import type { AssistantPart } from "./messages";
 import { outputParts, type ToolContent } from "./toolContent";
-
 type ToolResult = Extract<AssistantPart, { type: "tool-result" }>["output"];
-
 export function modelToolOutput(content: ToolContent, api: ModelApi): ToolResult {
   const parts = outputParts(content);
   if (!parts.some((part) => part.type === "image")) {
@@ -46,7 +44,6 @@ export function modelToolOutput(content: ToolContent, api: ModelApi): ToolResult
   }
   return { type: "content", value };
 }
-
 export function toolResultValue(output: ToolResult) {
   return output.type === "execution-denied"
     ? (output.reason ?? localize("agent:stream.toolRejected"))

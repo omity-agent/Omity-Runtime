@@ -11,7 +11,7 @@ import { processInput } from "../../../../src/runtime/consumeInputs";
 import { setRunStatus } from "../../../../src/runtime/run";
 import { agentFixture } from "../../../runtime/support/agentFixture";
 import { cleanupDatabaseDirs, required, workspace } from "../../../support/database";
-import { nextStateEvent, readStateWire } from "./wireReader";
+import { nextWireEvent, readEventWire } from "./wireReader";
 const failure = {
     details: { requestBodyValues: { input: "stored history" } },
     message: "failed",
@@ -68,8 +68,8 @@ test("state restores on first connection and only syncs on reconnect, independen
   using info = spyOn(console, "info").mockReturnValue(),
     error = spyOn(console, "error").mockReturnValue();
   try {
-    await using wire = readStateWire(await app.request("/events"));
-    const restored = await nextStateEvent(wire);
+    await using wire = readEventWire(await app.request("/events"));
+    const restored = await nextWireEvent(wire);
     expect(restored.type).toBe("restore");
     source.dispatchEvent(restored);
     expect(info.mock.calls[0]?.[1]).toMatchObject({ error: { causes: [failure] } });
@@ -78,18 +78,18 @@ test("state restores on first connection and only syncs on reconnect, independen
       stateId: restored.lastEventId,
     });
     events.notifySession({ ...storedFailure, title: "Updated title" });
-    source.dispatchEvent(await nextStateEvent(wire));
+    source.dispatchEvent(await nextWireEvent(wire));
     expect(handlers.session).toHaveBeenCalledTimes(1);
     expect(error).not.toHaveBeenCalled();
     for (let occurrence = 0; occurrence < 2; occurrence += 1) {
       events.notifyFailure({ error: required(storedFailure.error), sessionId: storedFailure.id });
-      source.dispatchEvent(await nextStateEvent(wire));
+      source.dispatchEvent(await nextWireEvent(wire));
     }
     expect(error).toHaveBeenCalledTimes(2);
     expect(error.mock.calls[0]).toEqual(error.mock.calls[1]);
     const headers = { "Last-Event-ID": events.stateId };
-    await using reconnected = readStateWire(await app.request("/events", { headers }));
-    const sync = await nextStateEvent(reconnected);
+    await using reconnected = readEventWire(await app.request("/events", { headers }));
+    const sync = await nextWireEvent(reconnected);
     expect(sync.type).toBe("sessions");
     source.dispatchEvent(sync);
     expect(handlers.sessions).toHaveBeenLastCalledWith({
@@ -98,8 +98,8 @@ test("state restores on first connection and only syncs on reconnect, independen
     });
     expect(info).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledTimes(2);
-    await using fresh = readStateWire(await app.request("/events"));
-    expect((await nextStateEvent(fresh)).type).toBe("restore");
+    await using fresh = readEventWire(await app.request("/events"));
+    expect((await nextWireEvent(fresh)).type).toBe("restore");
   } finally {
     close();
     expect(source.close).toHaveBeenCalledTimes(1);

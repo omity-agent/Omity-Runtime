@@ -5,7 +5,6 @@ import { sessionNotFound } from "../failures/rejections";
 import { resolveSessionPaths } from "../infrastructure/configuration/sessionPaths";
 import { sessionOverviewRows } from "../infrastructure/database/projections/sessionOverview";
 import { deriveSessionTitle } from "../infrastructure/database/records/transcript/messages/deriveTitle";
-import { streamEventCursor } from "../infrastructure/database/records/transcript/streamEvents";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
 type SessionOverview = ReturnType<typeof sessionOverviewRows>[number];
 export type RegisteredSession = SessionOverview & {
@@ -51,9 +50,6 @@ export class AppRegistry {
   read<T>(id: string, operation: (db: Database) => T): T {
     this.require(id);
     return operation(this.db);
-  }
-  eventCursor(id: string) {
-    return this.read(id, streamEventCursor);
   }
   remove(id: string) {
     if (!this.sessions.delete(id)) {

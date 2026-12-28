@@ -34,13 +34,15 @@ export function consumeInputBatch(
 ) {
   return runTransaction(db, () => {
     const results = items.map((item) => {
-      const message = consumeInputRecord(db, sessionId, item);
-      return { boundary: insertUserBoundaryEvent(db, sessionId, item.id), message };
-    });
+        const message = consumeInputRecord(db, sessionId, item);
+        insertUserBoundaryEvent(db, sessionId, item.id);
+        return message;
+      }),
+      position = results.find((item) => item.position !== undefined)?.position;
+    touchSessionRecord(db, sessionId, position, position !== undefined);
     if (progress) {
       saveProgress(db, sessionId, progress);
     }
-    touchSessionRecord(db, sessionId);
     return results;
   });
 }

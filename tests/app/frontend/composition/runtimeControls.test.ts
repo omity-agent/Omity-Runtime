@@ -90,7 +90,7 @@ test("sync bursts during a pending transcript request schedule one later snapsho
   try {
     await initial;
     await page.evaluate(() => {
-      const sync = { data: '{"eventCursor":0,"transcriptRevision":2}', lastEventId: "0" };
+      const sync = { data: '{"transcriptRevision":2}', lastEventId: "2" };
       for (let index = 0; index < 3; index += 1) {
         dispatchEvent(new MessageEvent("sync", sync));
       }

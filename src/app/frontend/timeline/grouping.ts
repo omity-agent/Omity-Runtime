@@ -1,6 +1,6 @@
 import { lastContentGroup } from "./contentSelection";
-import type { TimelineMessage, TimelinePart } from "./projection";
-import { sameToolCall } from "./tool/correlation";
+import type { TimelineMessage } from "./projection";
+import { ToolCallIndex } from "./tool/correlation";
 export function joinTimeline(history: TimelineMessage[], tail: TimelineMessage[]) {
   const last = history.at(-1);
   if (last?.role === "assistant" && tail[0]?.role === "assistant") {
@@ -11,13 +11,22 @@ export function joinTimeline(history: TimelineMessage[], tail: TimelineMessage[]
 }
 export function groupAssistantMessages(messages: TimelineMessage[]) {
   const result: TimelineMessage[] = [];
-  let currentAssistant: TimelineMessage | undefined;
+  let currentAssistant: TimelineMessage | undefined, calls: ToolCallIndex | undefined;
   for (const item of messages) {
     if (item.role !== "assistant") {
       currentAssistant = undefined;
+      calls = undefined;
       result.push(item);
     } else if (currentAssistant) {
-      mergeAssistant(currentAssistant, item);
+      if (!calls) {
+        calls = new ToolCallIndex();
+        for (const part of currentAssistant.parts) {
+          if (part.type === "tool") {
+            calls.add(part.call);
+          }
+        }
+      }
+      mergeAssistant(currentAssistant, item, calls);
       currentAssistant.id = item.id;
     } else {
       currentAssistant = item;
@@ -26,14 +35,15 @@ export function groupAssistantMessages(messages: TimelineMessage[]) {
   }
   return result;
 }
-function mergeAssistant(target: TimelineMessage, source: TimelineMessage) {
+function mergeAssistant(target: TimelineMessage, source: TimelineMessage, calls: ToolCallIndex) {
   for (const part of source.parts) {
-    if (
-      part.type !== "tool" ||
-      !toolParts(target).some((item) => sameToolCall(item.call, part.call))
-    ) {
-      target.parts.push(part);
+    if (part.type === "tool") {
+      if (calls.has(part.call)) {
+        continue;
+      }
+      calls.add(part.call);
     }
+    target.parts.push(part);
   }
   if (source.usage) {
     target.usage = source.usage;
@@ -42,9 +52,4 @@ function mergeAssistant(target: TimelineMessage, source: TimelineMessage) {
     .filter((content) => content.trim().length > 0)
     .join("\n\n");
   target.copyContent = lastContentGroup(target.parts);
-}
-function toolParts(message: TimelineMessage) {
-  return message.parts.filter(
-    (part): part is Extract<TimelinePart, { type: "tool" }> => part.type === "tool",
-  );
 }

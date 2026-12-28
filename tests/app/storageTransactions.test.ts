@@ -138,7 +138,6 @@ function prepareInitialization(source: AgentDatabase, mode: (typeof operations)[
     }
   };
 }
-
 function submitAttachment(database: AgentDatabase, includeHistory: boolean) {
   const message = "read {{file:a1b2c3d4:notes.txt}}";
   return createSessionWithAttachments({

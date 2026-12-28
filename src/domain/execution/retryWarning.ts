@@ -12,5 +12,4 @@ export const warningEventSchema = z.object({
   }),
   message: z.string().min(1),
 });
-
 export type ModelRetryWarning = z.infer<typeof warningEventSchema>;

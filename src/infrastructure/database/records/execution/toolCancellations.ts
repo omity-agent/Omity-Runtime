@@ -1,11 +1,11 @@
 import type { Database } from "bun:sqlite";
 
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 
 import { type ConversationMessage } from "../../../../domain/conversation/messages";
 import { cancellationText, providerOutputSnapshot } from "../../../../domain/tools/snapshots";
 import { toolNotRunning } from "../../../../failures/rejections";
-import { events, inputs, runs, toolCancellations } from "../../schema";
+import { activeStreams, inputs, runs, toolCancellations } from "../../schema";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { touchSessionRecord } from "../session/metadata";
 import { insertStreamEvent } from "../transcript/streamEvents";
@@ -19,28 +19,24 @@ function persistCancellation(db: Database, sessionId: string, callId: string) {
   const orm = sessionDatabase(db),
     cancellable = orm
       .select({
-        inputId: events.inputId,
-        kind: events.kind,
-        messageId: events.messageId,
-        partId: events.partId,
+        inputId: activeStreams.inputId,
+        kind: activeStreams.kind,
+        messageId: activeStreams.messageId,
+        partId: activeStreams.partId,
         status: runs.status,
       })
-      .from(events)
-      .innerJoin(inputs, eq(inputs.id, events.inputId))
+      .from(activeStreams)
+      .innerJoin(inputs, eq(inputs.id, activeStreams.inputId))
       .innerJoin(runs, eq(runs.id, inputs.runId))
       .where(
         and(
-          eq(events.sessionId, sessionId),
-          inArray(events.kind, ["tool_call_delta", "tool_started", "tool_finished"]),
+          eq(activeStreams.sessionId, sessionId),
+          inArray(activeStreams.kind, ["tool_call_delta", "tool_started", "tool_finished"]),
           inArray(runs.status, ["running", "paused"]),
-          or(
-            eq(events.payload, callId),
-            eq(sql`json_extract(${events.payload}, '$.callId')`, callId),
-            eq(sql`json_extract(${events.payload}, '$.idDelta')`, callId),
-          ),
+          eq(activeStreams.callId, callId),
         ),
       )
-      .orderBy(desc(events.id))
+      .orderBy(desc(activeStreams.id))
       .get();
   if (cancellable?.kind === undefined || cancellable.kind === "tool_finished") {
     throw toolNotRunning(callId);

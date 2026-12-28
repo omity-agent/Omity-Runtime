@@ -3,7 +3,6 @@ export interface ReasoningStreamState {
   hasText: boolean;
   itemId?: string;
   lastCharacter: string;
-
   pendingAsterisks: string;
   trailingNewlines: number;
 }
@@ -30,7 +29,6 @@ export function createReasoningStreamState(): ReasoningStreamState {
 }
 export function appendReasoningDelta(id: string, text: string, state: ReasoningStreamState) {
   const changed = id !== state.itemId;
-
   state.itemId = id;
   const prefix =
     state.hasText && changed

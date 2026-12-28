@@ -8,9 +8,7 @@ import { recordHookToolStarted } from "../stream/invocations";
 import { recordModelStreamPart, recordToolStarted } from "../stream/model";
 import { TextStreamWriter } from "../stream/textWriter";
 import { modelResult, toolResults } from "./actions";
-
 type Operation = Extract<RunCursor, { kind: "model" | "hook" | "tools" }>;
-
 export async function performOperation(
   ctx: HostContext,
   inputId: number,
@@ -19,7 +17,7 @@ export async function performOperation(
 ): Promise<Transition | undefined> {
   using execution = ctx.notifications.startOperation(ctx.controller.signal);
   const { signal } = execution,
-    after = ctx.db.eventCursor();
+    after = ctx.db.transcriptRevision(ctx.sessionId);
   try {
     signal.throwIfAborted();
     const result = await invoke(ctx, inputId, cursor, messages, signal, after);
@@ -34,7 +32,6 @@ export async function performOperation(
     return undefined;
   }
 }
-
 async function invoke(
   ctx: HostContext,
   inputId: number,

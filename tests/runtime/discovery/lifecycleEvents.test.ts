@@ -44,7 +44,6 @@ test("Responses request cancellation closes the active WebSocket", async () => {
 });
 test("an already cancelled Responses request never starts a WebSocket handshake", async () => {
   let connections = 0;
-
   await using networking = new AsyncDisposableStack();
   networking.defer(
     installNetworking(() => {

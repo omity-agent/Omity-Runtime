@@ -5,7 +5,6 @@ import type { ToolMessage } from "../conversation/messages";
 import { outputParts, type ToolOutputSnapshot } from "../conversation/toolContent";
 import { isContentBlockArray, unwrapToolContent } from "./blocks";
 import { outputTokenCount, toolOutputParts } from "./multimodal";
-
 function outputSnapshot(content: unknown, tokens?: number): ToolOutputSnapshot {
   const parts = toolOutputParts(content);
   return { outputTokens: tokens ?? outputTokenCount(parts), parts };

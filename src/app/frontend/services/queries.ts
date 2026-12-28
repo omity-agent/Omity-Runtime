@@ -4,7 +4,6 @@ import { useEffect, useSyncExternalStore } from "react";
 import { loadPredictions, loadUserMessages, stateEvents } from "./client";
 import { subscribeStateEvents } from "./events/reception";
 import { predictionKey, sessionDirectory } from "./events/sessionDirectory";
-
 const bootstrapKey = ["bootstrap"] as const,
   userMessagesKey = ["user-messages"] as const;
 export function useUserMessages() {

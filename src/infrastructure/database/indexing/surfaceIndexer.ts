@@ -28,16 +28,14 @@ export class FileLinkIndexer {
       current = this.streams.get(key) ?? this.loadStream(options),
       { complete, pending } = splitPrefix(current.pending + options.delta),
       additions = complete ? await probeFileLinks(complete, options.workspace) : [],
-      matches = [
-        ...current.matches,
-        ...additions.map((match) => ({
-          ...match,
-          position: {
-            end: current.offset + match.position.end,
-            start: current.offset + match.position.start,
-          },
-        })),
-      ],
+      appended = additions.map((match) => ({
+        ...match,
+        position: {
+          end: current.offset + match.position.end,
+          start: current.offset + match.position.start,
+        },
+      })),
+      matches = [...current.matches, ...appended],
       next: StreamState = {
         inputId: options.inputId,
         matches,
@@ -56,6 +54,7 @@ export class FileLinkIndexer {
             ]
           : [];
     return {
+      appended,
       commit: () => this.streams.set(key, next),
       links,
     };
@@ -115,8 +114,9 @@ export class FileLinkIndexer {
         options.surface === "content" ? "assistant_text_delta" : "assistant_reasoning_delta",
       text = queryAll<{ text: string }>(
         this.db,
-        `SELECT json_extract(payload_json, '$') AS text FROM events
-         WHERE session_id = ? AND message_id = ? AND kind = ? ORDER BY id`,
+        `SELECT json_extract(log.event_json, '$.value') AS text FROM active_streams e
+         JOIN transcript_log log ON log.session_id = e.session_id AND log.revision = e.id
+         WHERE e.session_id = ? AND e.message_id = ? AND e.kind = ? ORDER BY e.id`,
         options.sessionId,
         options.ownerId,
         kind,

@@ -47,7 +47,7 @@ export function readTranscriptEvent(event: Event) {
 export function readContentSyncEvent(event: Event) {
   const data = readEventData(event, syncEventSchema, "sync"),
     id = readNumericEventId(event, "sync");
-  if (data.eventCursor !== id) {
+  if (data.transcriptRevision !== id) {
     throw new Error(localize("diagnostics:events.syncCursorMismatch"));
   }
   return data;

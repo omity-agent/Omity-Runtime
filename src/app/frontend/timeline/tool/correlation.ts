@@ -30,7 +30,30 @@ export function reconcileToolStreams(
   }
   validateFormalCallIds(byMessage.values());
 }
-export function sameToolCall(a: DisplayToolCall, b: DisplayToolCall) {
+export class ToolCallIndex {
+  private readonly positions = new Map<string, DisplayToolCall>();
+  private readonly identities = new Map<string, DisplayToolCall>();
+
+  add(call: DisplayToolCall) {
+    if (call.messageId !== undefined) {
+      this.positions.set(displayToolCallKey(call), call);
+    }
+    if (!this.identities.has(call.id) || !call.temporary) {
+      this.identities.set(call.id, call);
+    }
+  }
+
+  has(call: DisplayToolCall) {
+    const positioned =
+        call.messageId === undefined ? undefined : this.positions.get(displayToolCallKey(call)),
+      identified = this.identities.get(call.id);
+    return (
+      (positioned !== undefined && sameToolCall(positioned, call)) ||
+      (identified !== undefined && sameToolCall(identified, call))
+    );
+  }
+}
+function sameToolCall(a: DisplayToolCall, b: DisplayToolCall) {
   const samePosition =
       a.messageId !== undefined && a.messageId === b.messageId && a.index === b.index,
     bothFormal = !a.temporary && !b.temporary;

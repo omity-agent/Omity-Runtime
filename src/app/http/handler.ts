@@ -11,7 +11,7 @@ import {
   profileBody,
   reasoningTranslationBody,
 } from "../../contracts/commands";
-import { transcriptHistoryHeader } from "../../contracts/transcript/records";
+import { transcriptBaseHeader } from "../../contracts/transcript/records";
 import type { Settings } from "../../domain/settings/definition";
 import { localize } from "../../i18n/server";
 import type { AccessService } from "../access/service";
@@ -77,7 +77,7 @@ export function createApi(
     .get("/api/sessions/:sessionId/transcript", (c) => {
       c.header("Cache-Control", "no-store");
       return c.json(
-        controller.views.transcript.read(sessionId(c), c.req.header(transcriptHistoryHeader)),
+        controller.transcript(sessionId(c), readRevision(c.req.header(transcriptBaseHeader))),
       );
     })
     .get("/api/sessions/:sessionId/predictions", async (c) =>
@@ -93,7 +93,11 @@ export function createApi(
     )
     .get("/api/sessions/:sessionId/events/content", (c) => {
       const id = sessionId(c);
-      return controller.events.streamContent(c, id, controller.views.transcript.syncPoint(id));
+      return controller.events.streamContent(
+        c,
+        id,
+        controller.resumeTranscript(id, readRevision(c.req.header("Last-Event-ID"))),
+      );
     })
     .get("/api/sessions/:sessionId/composer-draft", (c) =>
       c.json(controller.drafts.session(sessionId(c))),
@@ -139,6 +143,16 @@ export function createApi(
 function handleApiError(error: Error, c: Context) {
   const normalized = errorResponse(error);
   return c.json(normalized.body, normalized.status);
+}
+function readRevision(raw?: string) {
+  if (raw === undefined) {
+    return undefined;
+  }
+  const revision = Number(raw);
+  if (!Number.isSafeInteger(revision) || revision < 0 || raw !== revision.toString()) {
+    throw new HttpError(400, localize("http:request.invalidRevision"));
+  }
+  return revision;
 }
 function sessionId(c: Context) {
   const value = c.req.param("sessionId");

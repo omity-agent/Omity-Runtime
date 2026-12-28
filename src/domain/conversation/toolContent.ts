@@ -8,7 +8,6 @@ export const toolOutputSnapshotSchema = z.object({
     ]),
   ),
 });
-
 export type ToolOutputSnapshot = z.infer<typeof toolOutputSnapshotSchema>;
 export const toolContentSchema = z.union([z.string(), toolOutputSnapshotSchema.shape.parts]);
 export type ToolContent = z.infer<typeof toolContentSchema>;

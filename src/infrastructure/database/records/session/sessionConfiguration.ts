@@ -28,6 +28,6 @@ export function writeSessionConfigurationRecord(
     if (updated.changes !== 1) {
       throw sessionProfileBusy(sessionId);
     }
-    touchSessionRecord(db, sessionId);
+    touchSessionRecord(db, sessionId, 0);
   });
 }

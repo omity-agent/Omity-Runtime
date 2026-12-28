@@ -4,10 +4,10 @@ import type { ForkPoint } from "../../../../contracts/commands";
 import { batchLengthAt } from "../../../../contracts/transcript/batchBoundary";
 import { projectPersistedHistory } from "../../timeline/build/persisted";
 import { composerDraftKey, type ComposerDraftTarget } from "../composerDrafts";
+import type { TranscriptData } from "./buffer";
 import { optimisticTimelineMessage } from "./optimistic";
 import { usePendingFork } from "./pendingFork";
 import { useSessionTranscript } from "./query";
-import type { TranscriptData } from "./reconciliation";
 import { useUserMessageSubmissions } from "./submissions";
 function previewFork(
   { messages, fileLinks, reasoningTranslations }: TranscriptData,

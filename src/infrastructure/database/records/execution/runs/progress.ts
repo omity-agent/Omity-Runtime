@@ -6,8 +6,7 @@ import { type ProgressUpdate, runCursorSchema } from "../../../../../domain/exec
 import { localize } from "../../../../../i18n/server";
 import { activeRuns, runProgress, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
-import { streamEventCursor } from "../../transcript/streamEvents";
-
+import { readTranscriptRevisionRecord } from "../../session/metadata";
 export function readProgress(db: Database, runId: number) {
   const row = sessionDatabase(db)
     .select()
@@ -26,7 +25,11 @@ export function saveProgress(
       .select({ id: runs.id })
       .from(runs)
       .where(and(eq(runs.id, runId), eq(runs.sessionId, sessionId), activeRuns())),
-    values = { action: next, eventCursor: streamEventCursor(db), version: version + 1 };
+    values = {
+      action: next,
+      transcriptRevision: readTranscriptRevisionRecord(db, sessionId),
+      version: version + 1,
+    };
   if (!Number.isSafeInteger(values.version)) {
     throw new RangeError(localize("database:execution.progressConflict"));
   }

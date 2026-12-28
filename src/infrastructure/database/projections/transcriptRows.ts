@@ -4,7 +4,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 
 import { streamEventSchema } from "../../../domain/execution/streamEvent";
 import { localize } from "../../../i18n/server";
-import { events, messages } from "../schema";
+import { activeStreams, messages, transcriptLog } from "../schema";
 import { sessionDatabase } from "../sqlite/connection";
 const statements = new WeakMap<Database, ReturnType<typeof prepareTranscriptRows>>();
 export function transcriptMessageRows(db: Database, sessionId: string, firstPosition = 0) {
@@ -12,14 +12,15 @@ export function transcriptMessageRows(db: Database, sessionId: string, firstPosi
 }
 export function transcriptEvents(db: Database, sessionId: string) {
   return queries(db)
-    .events.all({ sessionId })
-    .map((event) => {
+    .activeStreams.all({ sessionId })
+    .map(({ event }) => {
       const parsed = streamEventSchema.safeParse(event);
       if (!parsed.success) {
         throw new Error(localize("database:transcript.streamEventInvalid"), {
           cause: parsed.error,
         });
       }
+      delete parsed.data.fileLinkAdditions;
       return parsed.data;
     });
 }
@@ -30,18 +31,18 @@ function prepareTranscriptRows(db: Database) {
   const orm = sessionDatabase(db),
     sessionId = sql.placeholder("sessionId");
   return {
-    events: orm
-      .select({
-        id: events.id,
-        inputId: events.inputId,
-        kind: events.kind,
-        messageId: events.messageId,
-        partId: events.partId,
-        value: events.payload,
-      })
-      .from(events)
-      .where(eq(events.sessionId, sessionId))
-      .orderBy(events.id)
+    activeStreams: orm
+      .select({ event: transcriptLog.event })
+      .from(activeStreams)
+      .innerJoin(
+        transcriptLog,
+        and(
+          eq(transcriptLog.sessionId, activeStreams.sessionId),
+          eq(transcriptLog.revision, activeStreams.id),
+        ),
+      )
+      .where(eq(activeStreams.sessionId, sessionId))
+      .orderBy(activeStreams.id)
       .prepare(),
     messages: orm
       .select({

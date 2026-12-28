@@ -4,12 +4,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { submissionForm } from "../../../src/contracts/composition/submission";
 import { messageResponseSchema } from "../../../src/contracts/results";
 import {
-  transcriptHistoryHeader,
+  transcriptBaseHeader,
   transcriptResponseSchema,
 } from "../../../src/contracts/transcript/records";
 import { sessionPaths } from "../../../src/infrastructure/configuration/sessionPaths";
 import { containingItems, partialObject } from "../../support/asymmetric";
-import { required } from "../../support/database";
 import { json, liveApplication } from "./liveApplication";
 const requestBodyLimit = 4096;
 test("HTTP session creation runs a model then preserves draft revisions and attachments until deletion", async () => {
@@ -27,7 +26,7 @@ test("HTTP session creation runs a model then preserves draft revisions and atta
   expect(app.requests).toHaveLength(1);
   expect(warnings).toEqual([]);
   const snapshot = await readTranscript(),
-    base = required(snapshot.messageHistory).token;
+    base = snapshot.transcriptRevision;
   expect(snapshot).toMatchObject({
     messages: containingItems([partialObject({ content: "workflow answer", role: "assistant" })]),
   });
@@ -52,7 +51,7 @@ test("HTTP session creation runs a model then preserves draft revisions and atta
   expect(await (await fetch(draftUrl)).json()).toMatchObject(latest);
   expect(await readTranscript(base)).toMatchObject({
     control: "pause",
-    messageHistory: { offset: null, token: base },
+    messageOffset: null,
     messages: [],
     queue: containingItems([partialObject(queued)]),
   });
@@ -70,7 +69,7 @@ test("HTTP session creation runs a model then preserves draft revisions and atta
   await app.waitForRun(session.id);
   expect(app.controller.transcript(session.id).control).toBe("pause");
   expect(await readTranscript(base)).toMatchObject({
-    messageHistory: { offset: snapshot.messages.length },
+    messageOffset: snapshot.messages.length,
     messages: [{ content: accepted.content }, { content: "workflow answer" }],
   });
   expect(updates.mock.calls.map(([info]) => info.status)).toContain("stepping");
@@ -83,9 +82,9 @@ test("HTTP session creation runs a model then preserves draft revisions and atta
   expect(existsSync(paths.dir)).toBe(false);
   expect(deletedTranscript.status).toBe(404);
   expect(await sessions.json()).toEqual({ sessions: [] });
-  async function readTranscript(token?: string) {
+  async function readTranscript(revision?: number) {
     const response = await fetch(`${endpoint}/transcript`, {
-      headers: token ? { [transcriptHistoryHeader]: token } : undefined,
+      headers: revision === undefined ? undefined : { [transcriptBaseHeader]: revision.toString() },
     });
     return transcriptResponseSchema.parse(await response.json());
   }

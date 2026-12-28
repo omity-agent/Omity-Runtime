@@ -30,8 +30,8 @@ test("stream links survive reconstruction and yield to sparse canonical message 
   );
   db.createSession("session", project);
   const inputId = db.appendUser("session", "run"),
-    middle = firstPath.slice(6) + "\r",
-    prefix = "plain\n" + firstPath.slice(0, 6),
+    middle = `${firstPath.slice(6)}\r`,
+    prefix = `plain\n${firstPath.slice(0, 6)}`,
     suffix = `\nplain\n${secondPath}\n`,
     text = prefix + middle + suffix;
   db.consumeInput("session", required(db.nextInput("session")));
@@ -45,11 +45,14 @@ test("stream links survive reconstruction and yield to sparse canonical message 
   });
   await db.appendStream("session", append(prefix));
   expect(loadTranscript(db.db, "session").fileLinks).toEqual([]);
-  await db.appendStream("session", append(middle));
+  const first = await db.appendStream("session", append(middle));
   const streamed = await resumed.appendStream("session", append(suffix)),
     snapshot = loadTranscript(resumed.db, "session");
   expect(snapshot.fileLinks).toHaveLength(1);
-  expect(snapshot.fileLinks).toEqual(required(streamed.fileLinks));
+  expect(snapshot.fileLinks[0]?.matches).toEqual([
+    ...required(first.fileLinkAdditions?.[0]).matches,
+    ...required(streamed.fileLinkAdditions?.[0]).matches,
+  ]);
   expect(snapshot.fileLinks[0]?.matches.map((match) => match.position)).toEqual(
     [firstPath, secondPath].map((path) => ({
       end: text.indexOf(path) + path.length,

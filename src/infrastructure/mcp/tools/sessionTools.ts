@@ -11,7 +11,6 @@ export interface LoadedMcp {
   modelTools: (session: Required<SessionPlaceholders>) => ReturnType<typeof sessionModelTools>;
   tools: RuntimeTool[];
 }
-
 export function snapshotMcpTools(
   mcp: LoadedMcp,
   session: { cwd: string; session: string },
@@ -23,7 +22,6 @@ export function snapshotMcpTools(
     tools: modelToolDefinitions(tools, mcp.freeformToolParameters),
   };
 }
-
 export function emptyMcp(configuration: McpConfiguration, snapshot?: McpToolSnapshot): LoadedMcp {
   const configured = snapshot
     ? applyMcpToolSnapshot([], snapshot)

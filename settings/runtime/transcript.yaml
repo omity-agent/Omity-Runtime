@@ -1,4 +1,4 @@
-retainedHistoryChanges: 32
+replayLimit: 256
 stream:
   batchSize: 32
   maxWaitMs: 20

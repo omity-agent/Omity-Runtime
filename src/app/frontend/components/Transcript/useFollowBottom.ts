@@ -1,6 +1,6 @@
 import { type RefObject, type UIEventHandler, useCallback, useLayoutEffect, useRef } from "react";
 
-import { onNextFrame } from "../../services/scheduling/frameBatcher";
+import { onNextFrame } from "../../services/scheduling/onNextFrame";
 import { BottomFollower } from "./scrolling/BottomFollower";
 export function useFollowBottom<T extends HTMLElement>({
   contentRef,

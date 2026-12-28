@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 
 import type { SessionDefinition } from "../../domain/session/snapshot";
 import { localize } from "../../i18n/server";
-import { createSessionRecord } from "./records/session/metadata";
+import { createSessionRecord, touchSessionRecord } from "./records/session/metadata";
 import { sessions } from "./schema";
 import { runTransaction, sessionDatabase } from "./sqlite/connection";
 export function resetSessionStorage(
@@ -47,11 +47,14 @@ function replaceSessionStorage(
     previous?.profiles ?? profiles,
     previous?.definition ?? initialDefinition,
   );
-  orm
-    .update(sessions)
-    .set({ transcriptRevision: previousRevision + 1 })
-    .where(eq(sessions.id, sessionId))
-    .run();
+  if (previous) {
+    orm
+      .update(sessions)
+      .set({ transcriptRevision: previous.revision })
+      .where(eq(sessions.id, sessionId))
+      .run();
+    touchSessionRecord(db, sessionId, 0, true);
+  }
 }
 export function deleteSessionStorage(db: Database, sessionId: string) {
   runTransaction(db, () => {

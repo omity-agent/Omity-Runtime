@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
+import { loadTranscript, resumeTranscript } from "../../src/app/transcript";
 import { assistantMessage } from "../../src/domain/conversation/messages";
+import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
 import {
   cleanupDatabaseDirs,
   makeDatabases,
@@ -10,12 +12,12 @@ import {
   workspace,
 } from "../support/database";
 afterEach(cleanupDatabaseDirs);
-
 test("a failed progress insert rolls back queue delivery, history and events before notification", () => {
   using db = makeDb();
   db.createSession("target", workspace);
   db.appendUser("target", "hello");
   const item = required(db.nextInput("target")),
+    revision = db.transcriptRevision("target"),
     events: number[] = [];
   db.observe({ stream: (_, event) => events.push(event.id) });
   db.db.run(
@@ -26,10 +28,9 @@ test("a failed progress insert rolls back queue delivery, history and events bef
   ).toThrow("injected failure");
   expect(db.pendingInputs("target")).toEqual([item]);
   expect(db.history("target")).toEqual([]);
-  expect(db.eventCursor()).toBe(0);
+  expect(db.transcriptRevision("target")).toBe(revision);
   expect(events).toEqual([]);
 });
-
 test("stale progress cannot publish messages over a competing commit", async () => {
   const handles = makeDatabases(2);
   using db = required(handles[0]),
@@ -61,20 +62,76 @@ test("stale progress cannot publish messages over a competing commit", async () 
     { output: "kept", structuredOutput: { value: 1 } },
   ]);
 });
-
 test("a rejected hook checkpoint does not consume the session quota", () => {
   using db = makeDb();
   db.createSession("target", workspace);
   db.appendUser("target", "hello");
-  const { runId } = required(db.nextInput("target"));
-  const advance = (version: number) =>
-    db.planHooks("target", runId, version, (quota) => ({
-      next: quota.consume("before", 1)
-        ? { kind: "model" }
-        : { kind: "done", finalMessageId: "exhausted" },
-    }));
+  const { runId } = required(db.nextInput("target")),
+    advance = (version: number) =>
+      db.planHooks("target", runId, version, (quota) => ({
+        next: quota.consume("before", 1)
+          ? { kind: "model" }
+          : { finalMessageId: "exhausted", kind: "done" },
+      }));
   expect(() => advance(1)).toThrow();
   expect(db.readProgress(runId)).toBeUndefined();
   expect(advance(0).next.kind).toBe("model");
   expect(advance(1).next.kind).toBe("done");
+});
+test("each session resumes its own durable deltas and rewrites only the changed suffix", async () => {
+  const handles = makeDatabases(2);
+  using db = required(handles[0]),
+    reader = required(handles[1]);
+  const start = (id: string) => {
+      db.createSession(id, workspace);
+      const inputId = db.appendUser(id, id);
+      db.consumeInput(id, required(db.nextInput(id)));
+      return inputId;
+    },
+    inputId = start("first"),
+    base = db.transcriptRevision("first"),
+    other = start("second"),
+    delta = {
+      kind: "assistant_text_delta",
+      messageId: "message",
+      partId: "text",
+      value: "answer",
+    } as const,
+    left = await db.appendStream("first", { ...delta, inputId }),
+    right = await db.appendStream("second", { ...delta, inputId: other });
+  expect(left.id).toBe(base + 1);
+  expect(right.id).toBe(left.id);
+  expect(resumeTranscript(reader.db, "first", base).deltas).toEqual([left]);
+  await db.syncHistory("first", [...db.history("first"), assistantMessage("answer")]);
+  db.setControl("first", "pause");
+  expect(resumeTranscript(reader.db, "first", base).deltas).toEqual([]);
+  expect(loadTranscript(reader.db, "first", base)).toMatchObject({
+    control: "pause",
+    messageOffset: 1,
+    messages: [{ content: "answer" }],
+  });
+  expect(resumeTranscript(reader.db, "second", base).deltas).toEqual([right]);
+  db.resetSession("first", workspace);
+  expect(loadTranscript(reader.db, "first", base)).toMatchObject({
+    messageOffset: 0,
+    messages: [],
+  });
+});
+test("nested changes publish only after the outer transaction commits", () => {
+  using db = makeDb();
+  db.createSession("target", workspace);
+  const revisions: number[] = [];
+  db.observe({ checkpoint: (_, revision) => revisions.push(revision) });
+  runTransaction(db.db, () => {
+    db.setControl("target", "pause");
+    expect(() =>
+      runTransaction(db.db, () => {
+        db.setControl("target", "running");
+        throw new Error("rollback");
+      }),
+    ).toThrow("rollback");
+    expect(revisions).toEqual([]);
+  });
+  expect(revisions).toEqual([db.transcriptRevision("target")]);
+  expect(db.control("target")).toBe("pause");
 });

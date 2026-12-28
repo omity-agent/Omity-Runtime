@@ -3,7 +3,7 @@ import type { Page } from "playwright";
 import { compactViewport } from "../../../../src/app/frontend/presentation/preferences";
 import { composerDraftBody } from "../../../../src/contracts/commands";
 import type { SessionInfo } from "../../../../src/contracts/events";
-import type { TranscriptSnapshot } from "../../../../src/contracts/transcript/records";
+import type { TranscriptResponse } from "../../../../src/contracts/transcript/records";
 import { testSettings } from "../../../support/configuration";
 import type { BrowserSession } from "../scrolling/browserSession";
 const epoch = crypto.randomUUID();
@@ -25,11 +25,11 @@ export const fixtureSessions: SessionInfo[] = [
   { ...working, id: "history", status: "idle", title: "History" },
   { ...working, id: "other", title: "Other", workspace: projectPaths[1]! },
 ];
-export const emptyTranscript: TranscriptSnapshot = {
+export const emptyTranscript: TranscriptResponse = {
   control: "running",
-  eventCursor: 0,
   events: [],
   fileLinks: [],
+  messageOffset: 0,
   messages: [],
   queue: [],
   reasoningTranslations: [],

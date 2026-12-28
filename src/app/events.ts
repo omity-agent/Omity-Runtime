@@ -35,7 +35,11 @@ export class AppEvents {
   streamState(c: Context, getSessions: () => SessionInfo[]) {
     return this.state.stream(c, getSessions);
   }
-  streamContent(c: Context, sessionId: string, point: SyncPoint) {
-    return this.content.stream(c, sessionId, point);
+  streamContent(
+    c: Context,
+    sessionId: string,
+    resume: { point: SyncPoint; deltas: StreamEvent[] },
+  ) {
+    return this.content.stream(c, sessionId, resume);
   }
 }

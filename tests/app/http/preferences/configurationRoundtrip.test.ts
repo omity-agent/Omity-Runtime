@@ -125,7 +125,6 @@ test.each([
   },
   15_000,
 );
-
 const expectedOptions = (model: string, enable: boolean) => ({
   hooks: [],
   mcpServers: [

@@ -8,9 +8,7 @@ import {
 import { toolOutputParts } from "../../../domain/tools/multimodal";
 import { localize } from "../../../i18n/server";
 import type { McpOperations } from "../client/protocol";
-
 type Result = Awaited<ReturnType<McpOperations["callTool"]>>;
-
 export async function bindServerTools(client: McpOperations) {
   const tools: RuntimeTool[] = [],
     seen = new Set<string>();
@@ -45,7 +43,6 @@ export async function bindServerTools(client: McpOperations) {
   } while (cursor);
   return tools;
 }
-
 function toolResult(result: Result): ToolResult {
   const [resources, visible] = partition(result.content, (item) => item.type === "resource"),
     blocks = visible.map((item) =>
@@ -59,7 +56,6 @@ function toolResult(result: Result): ToolResult {
         : item,
     ),
     text = blocks.flatMap((item) => (item.type === "text" ? [item.text] : [])).join("\n");
-
   if (result.isError && !text.trim()) {
     blocks.unshift({ text: localize("mcp:tools.executionFailed"), type: "text" });
   }

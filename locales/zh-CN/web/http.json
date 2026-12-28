@@ -4,6 +4,7 @@
     "challengeCookieMissing": "WebAuthn 挑战 Cookie 缺失"
   },
   "request": {
+    "invalidRevision": "会话版本必须是非负安全整数",
     "attachmentBodyTooLarge": "附件请求体不能超过 {{maxBytes}} 字节",
     "apiUnknown": "未知 API：{{path}}",
     "sessionIdMissing": "请求缺少 Session ID",

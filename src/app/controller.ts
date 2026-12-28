@@ -31,6 +31,7 @@ import { storeSessionProfile } from "./runtime/sessions/profileChange";
 import { materializeAppFork, provisionAppSession } from "./runtime/sessions/provision";
 import { closeControllerResources } from "./runtime/shutdown";
 import { clearAgentTemporaryFiles } from "./runtime/temporaryFiles";
+import { loadTranscript, resumeTranscript } from "./transcript";
 export class AppController {
   readonly events = new AppEvents();
   readonly database: AgentDatabase;
@@ -92,7 +93,6 @@ export class AppController {
     await this.hosts.withStoppedHost(sessionId, session.workspace, () => {
       storeSessionProfile(this.database.db, this.appRoot, this.settingsContext, session, profile);
       this.hosts.clearError(sessionId);
-      this.views.transcript.forgetHistory(sessionId);
     });
     return this.views.refresh(sessionId);
   }
@@ -187,8 +187,11 @@ export class AppController {
     this.registry.require(sessionId);
     return clearAgentTemporaryFiles(sessionId);
   }
-  transcript(sessionId: string) {
-    return this.views.transcript.read(sessionId);
+  transcript(sessionId: string, base?: number) {
+    return this.registry.read(sessionId, (db) => loadTranscript(db, sessionId, base));
+  }
+  resumeTranscript(sessionId: string, base?: number) {
+    return this.registry.read(sessionId, (db) => resumeTranscript(db, sessionId, base));
   }
   private sessionInfo(session: RegisteredSession) {
     return controllerSessionInfo(session, this.hosts, this.askUser);

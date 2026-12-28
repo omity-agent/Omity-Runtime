@@ -3,11 +3,9 @@ import type { ConversationMessage } from "../conversation/messages";
 import type { Control, QueuedInput, RunStatus } from "../session/control";
 import type { MessageDelta, ProgressUpdate, RunCursor, Transition } from "./cursor";
 import type { PlainStreamEventDraft, StreamEvent, StreamEventDraft } from "./streamEvent";
-
 export interface HookQuota {
   consume(hookId: string, limit: number): boolean;
 }
-
 interface RunQueue {
   nextInput(sessionId: string): QueuedInput | null;
   pendingInputs(sessionId: string): QueuedInput[];
@@ -21,9 +19,8 @@ interface RunQueue {
   pauseCompletedStep(sessionId: string, runId: number): boolean;
   finalizeRun(sessionId: string, runId: number, status: "canceled" | "done"): void;
 }
-
 interface RunStream {
-  eventCursor(): number;
+  transcriptRevision(sessionId: string): number;
   appendStream(sessionId: string, event: StreamEventDraft): StreamEvent | Promise<StreamEvent>;
   appendPlainStreams(sessionId: string, events: readonly PlainStreamEventDraft[]): void;
   discardStreamSegment(inputId: number, after: number): void;
@@ -34,7 +31,6 @@ interface RunStream {
   ): { messageId: string; partId: string } | null;
   toolCancellation(sessionId: string, callId: string): number | undefined;
 }
-
 export interface RunStore extends RunQueue, RunStream {
   reclaimStorageIfPending(): boolean;
   history(sessionId: string): ConversationMessage[];
@@ -45,7 +41,7 @@ export interface RunStore extends RunQueue, RunStream {
   ): Promise<void>;
   readProgress(
     runId: number,
-  ): { action: RunCursor; version: number; eventCursor: number } | undefined;
+  ): { action: RunCursor; version: number; transcriptRevision: number } | undefined;
   saveProgress(sessionId: string, update: ProgressUpdate): void;
   planHooks(
     sessionId: string,

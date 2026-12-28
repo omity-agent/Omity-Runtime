@@ -1,7 +1,7 @@
 import type { Page } from "playwright";
 
 import { localize } from "../../../src/app/frontend/i18n";
-import type { DisplayMessage, TranscriptSnapshot } from "../../../src/contracts/transcript/records";
+import type { DisplayMessage, TranscriptResponse } from "../../../src/contracts/transcript/records";
 export const observedAt = Date.UTC(2024, 10, 25, 9) / 1000;
 export const forkMessageId = 4;
 export const firstReplyTitle = "饱和判据";
@@ -52,11 +52,11 @@ flowchart LR
   style C fill:#ffedd5,stroke:#b45309,color:#7c2d12
 ~~~`,
   ].join("\n\n");
-export const transcript: TranscriptSnapshot = {
+export const transcript: TranscriptResponse = {
   control: "running",
-  eventCursor: 0,
   events: [],
   fileLinks: [],
+  messageOffset: 0,
   messages: [
     message(1, 1, "user", "检查这批导星帧有无曝光饱和。"),
     {

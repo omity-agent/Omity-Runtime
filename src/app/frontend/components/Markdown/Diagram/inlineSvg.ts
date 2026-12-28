@@ -1,7 +1,6 @@
 import purify from "dompurify";
 
 import { localize } from "../../../i18n";
-
 export function prepareSvg(code: string) {
   const { documentElement } = new DOMParser().parseFromString(code, "image/svg+xml");
   if (

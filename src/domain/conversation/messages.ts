@@ -6,7 +6,6 @@ import { z } from "zod";
 
 import { reportedUsageSchema, tokenCountSchema } from "./reportedTokens";
 import { toolContentSchema } from "./toolContent";
-
 type ModelPart = Exclude<AssistantModelMessage["content"], string>[number];
 export type ToolCall = ToolCallPart & {
   input: string | Record<string, unknown>;
@@ -97,12 +96,10 @@ export function toolMessage(
 ): ToolMessage {
   return { content, id, role: "tool", status, toolCallId, toolName };
 }
-
 export interface ExecutionResult {
   message: ToolMessage;
   structuredOutput?: unknown;
 }
-
 export function inputMessageId(sessionId: string, inputId: number) {
   return `input:${sessionId}:${inputId.toString()}`;
 }

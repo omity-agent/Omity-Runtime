@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import { and, eq, lt, ne, type SQL, sql } from "drizzle-orm";
+import { and, eq, ne, type SQL, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { Control } from "../../../../domain/session/control";
@@ -11,7 +11,8 @@ import {
 import { sessionConflict, sessionNotFound } from "../../../../failures/rejections";
 import { localize } from "../../../../i18n/server";
 import { inputs, sessions } from "../../schema";
-import { sessionDatabase } from "../../sqlite/connection";
+import { runTransaction, sessionDatabase } from "../../sqlite/connection";
+import { appendCheckpoint } from "../transcript/journal";
 const statements = new WeakMap<Database, ReturnType<typeof prepareSessionStatements>>();
 export function createSessionRecord(
   db: Database,
@@ -58,28 +59,27 @@ export function readProfilesRecord(db: Database, sessionId: string) {
 export function readDefinitionRecord(db: Database, sessionId: string) {
   return readSessionField(sessionId, queries(db).definition);
 }
-export function touchSessionRecord(db: Database, sessionId: string) {
-  requireSessionRecord(db, sessionId);
+export function touchSessionRecord(
+  db: Database,
+  sessionId: string,
+  position?: number,
+  usersChanged = false,
+) {
   if (queries(db).touch.run({ sessionId }).changes !== 1) {
-    throw new Error(
-      localize("database:session.touchRevisionExhausted", {
-        sessionId,
-      }),
-    );
+    throw sessionNotFound(sessionId);
   }
+  appendCheckpoint(db, sessionId, position, usersChanged);
 }
 export function touchInputSessionRecord(db: Database, inputId: number) {
-  const sessionId = sessionDatabase(db)
+  const row = sessionDatabase(db)
     .select({ id: inputs.sessionId })
     .from(inputs)
-    .where(eq(inputs.id, inputId));
-  if (reviseSessionRecord(db, sql`(${sessionId})`) !== 1) {
-    throw new Error(
-      localize("database:session.inputTouchFailed", {
-        inputId: inputId.toString(),
-      }),
-    );
+    .where(eq(inputs.id, inputId))
+    .get();
+  if (!row) {
+    throw new Error(localize("database:session.inputTouchFailed", { inputId: inputId.toString() }));
   }
+  touchSessionRecord(db, row.id);
 }
 export function readTranscriptRevisionRecord(db: Database, sessionId: string) {
   const revision = readSessionField(sessionId, queries(db).revision);
@@ -135,32 +135,21 @@ export function consumeStepControlRecord(db: Database, sessionId: string) {
 }
 export function reviseSessionRecord(
   db: Database,
-  sessionId: string | SQL,
-  control?: Control,
+  sessionId: string,
+  control: Control,
   condition?: SQL,
 ) {
-  return sessionRevisionUpdate(db, sessionId, control, condition).run().changes;
-}
-function sessionRevisionUpdate(
-  db: Database,
-  sessionId: string | SQL,
-  control?: Control,
-  condition?: SQL,
-) {
-  return sessionDatabase(db)
-    .update(sessions)
-    .set({
-      ...(control === undefined ? {} : { control }),
-      transcriptRevision: sql`${sessions.transcriptRevision} + 1`,
-      updatedAt: sql`max(${sessions.updatedAt}, unixepoch())`,
-    })
-    .where(
-      and(
-        eq(sessions.id, sessionId),
-        lt(sessions.transcriptRevision, Number.MAX_SAFE_INTEGER),
-        condition,
-      ),
-    );
+  return runTransaction(db, () => {
+    const { changes } = sessionDatabase(db)
+      .update(sessions)
+      .set({ control, updatedAt: sql`max(${sessions.updatedAt}, unixepoch())` })
+      .where(and(eq(sessions.id, sessionId), condition))
+      .run();
+    if (changes) {
+      appendCheckpoint(db, sessionId);
+    }
+    return changes;
+  });
 }
 function queries(db: Database) {
   return statements.getOrInsertComputed(db, prepareSessionStatements);
@@ -176,7 +165,11 @@ function prepareSessionStatements(db: Database) {
     id: field(sessions.id),
     profiles: field(sessions.profiles),
     revision: field(sessions.transcriptRevision),
-    touch: sessionRevisionUpdate(db, sql`${sessionId}`).prepare(),
+    touch: orm
+      .update(sessions)
+      .set({ updatedAt: sql`max(${sessions.updatedAt}, unixepoch())` })
+      .where(eq(sessions.id, sessionId))
+      .prepare(),
     workspace: field(sessions.workspace),
   };
 }

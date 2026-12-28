@@ -20,36 +20,38 @@ import {
   readDefinitionRecord,
   readTranscriptRevisionRecord,
 } from "../infrastructure/database/records/session/metadata";
+import {
+  firstChangedPosition,
+  replayDeltas,
+} from "../infrastructure/database/records/transcript/journal";
 import { loadFileLinkSets } from "../infrastructure/database/records/transcript/matchedFiles";
 import { decodeMessage } from "../infrastructure/database/records/transcript/messages/serialization";
 import { loadReasoningTranslations } from "../infrastructure/database/records/transcript/reasoningTranslations";
-import { streamEventCursor } from "../infrastructure/database/records/transcript/streamEvents";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
 import { prependInstructions } from "./transcript/instructions";
 import { extractToolActivity } from "./transcript/toolActivity";
-export function loadTranscript(
-  db: Database,
-  sessionId: string,
-  history?: { position: number | null; token: string },
-) {
+export function resumeTranscript(db: Database, sessionId: string, base?: number) {
   return runTransaction(db, () => {
-    const control = readControlRecord(db, sessionId),
-      transcriptRevision = readTranscriptRevisionRecord(db, sessionId),
-      { messages, offset } = readMessages(db, sessionId, history ? history.position : 0),
-      queue = transcriptInputRows(db, sessionId),
-      events = transcriptEvents(db, sessionId),
-      fileLinks = loadFileLinkSets(db, sessionId),
-      reasoningTranslations = loadReasoningTranslations(db, sessionId),
-      eventCursor = streamEventCursor(db);
+    const transcriptRevision = readTranscriptRevisionRecord(db, sessionId);
     return {
-      control,
-      eventCursor,
-      events,
-      fileLinks,
-      ...(history && { messageHistory: { offset, token: history.token } }),
+      deltas: base === undefined ? [] : replayDeltas(db, sessionId, base, transcriptRevision),
+      point: { transcriptRevision },
+    };
+  });
+}
+export function loadTranscript(db: Database, sessionId: string, base?: number) {
+  return runTransaction(db, () => {
+    const transcriptRevision = readTranscriptRevisionRecord(db, sessionId),
+      position = firstChangedPosition(db, sessionId, base, transcriptRevision),
+      { messages, offset } = readMessages(db, sessionId, position);
+    return {
+      control: readControlRecord(db, sessionId),
+      events: transcriptEvents(db, sessionId),
+      fileLinks: loadFileLinkSets(db, sessionId),
+      messageOffset: offset,
       messages,
-      queue,
-      reasoningTranslations,
+      queue: transcriptInputRows(db, sessionId),
+      reasoningTranslations: loadReasoningTranslations(db, sessionId),
       transcriptRevision,
     };
   });
@@ -76,7 +78,6 @@ function toDisplayMessage(row: ReturnType<typeof transcriptMessageRows>[number])
       ? tool.output.parts.map(toolPartText).join("")
       : (contentParts?.join("") ?? contentToText(message.content)),
     copyContent = message.role === "assistant" ? messageContentToText(message) : content;
-
   return {
     id: row.id,
     ...(message.id ? { sourceId: message.id } : {}),

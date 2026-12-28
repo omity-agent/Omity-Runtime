@@ -6,7 +6,6 @@ export interface PendingAttachment {
   id: string;
   file: File;
 }
-
 const nonEmptyMessage = z.string().refine((value) => value.trim().length > 0),
   initialPair = z.strictObject({ assistant: nonEmptyMessage, user: nonEmptyMessage });
 export const messageSubmissionSchema = z.strictObject({
@@ -45,6 +44,5 @@ export function submissionForm(
   }
   return body;
 }
-
 export type InitialSessionState = Omit<SessionSubmission, "attachments" | "profile" | "workspace">;
 export type InitialMessagePair = InitialSessionState["history"][number];

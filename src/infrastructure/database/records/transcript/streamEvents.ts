@@ -1,76 +1,56 @@
 import type { Database } from "bun:sqlite";
 
-import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 
 import type { StreamEvent, StreamEventDraft } from "../../../../domain/execution/streamEvent";
-import { localize } from "../../../../i18n/server";
-import { events, fileLinkSets, streamClock } from "../../schema";
+import { activeStreams, fileLinkSets } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
-export function streamEventCursor(db: Database) {
-  const cursor =
-    sessionDatabase(db)
-      .select({ value: streamClock.value })
-      .from(streamClock)
-      .where(eq(streamClock.id, 1))
-      .get()?.value ?? 0;
-  if (!Number.isSafeInteger(cursor)) {
-    throw new TypeError(
-      localize("database:transcript.streamCursorUnsafe", {
-        cursor: String(cursor),
-      }),
-    );
-  }
-  return cursor;
-}
-export function nextStreamEvent(db: Database, event: StreamEventDraft): StreamEvent {
-  const next = sessionDatabase(db)
-    .insert(streamClock)
-    .values({ id: 1, value: 1 })
-    .onConflictDoUpdate({
-      set: { value: sql`${streamClock.value} + 1` },
-      setWhere: lt(streamClock.value, Number.MAX_SAFE_INTEGER),
-      target: streamClock.id,
-    })
-    .returning({ id: streamClock.value })
-    .get();
-  if (!next) {
-    throw new Error(
-      localize("database:transcript.streamCursorUnsafe", {
-        cursor: Number.MAX_SAFE_INTEGER.toString(),
-      }),
-    );
-  }
-  return { ...event, id: next.id };
-}
+import { appendDelta } from "./journal";
 export function insertStreamEvent(
   db: Database,
   sessionId: string,
   event: StreamEventDraft,
 ): StreamEvent {
-  const inserted = nextStreamEvent(db, event);
+  const inserted = appendDelta(db, sessionId, event);
   sessionDatabase(db)
-    .insert(events)
+    .insert(activeStreams)
     .values({
+      callId: indexedCallId(event),
       id: inserted.id,
       inputId: event.inputId,
       kind: event.kind,
       messageId: event.messageId,
       partId: event.partId,
-      payload: event.value,
       sessionId,
     })
     .run();
   return inserted;
 }
+function indexedCallId(event: StreamEventDraft) {
+  switch (event.kind) {
+    case "tool_call_delta": {
+      return event.value.idDelta;
+    }
+    case "tool_finished": {
+      return event.value.callId;
+    }
+    case "tool_started": {
+      return event.value;
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
 export function insertUserBoundaryEvent(db: Database, sessionId: string, inputId: number) {
   const existing = sessionDatabase(db)
-    .select({ id: events.id })
-    .from(events)
+    .select({ id: activeStreams.id })
+    .from(activeStreams)
     .where(
       and(
-        eq(events.sessionId, sessionId),
-        eq(events.inputId, inputId),
-        eq(events.kind, "user_appended"),
+        eq(activeStreams.sessionId, sessionId),
+        eq(activeStreams.inputId, inputId),
+        eq(activeStreams.kind, "user_appended"),
       ),
     )
     .get();
@@ -87,11 +67,11 @@ export function insertUserBoundaryEvent(db: Database, sessionId: string, inputId
 }
 export function deleteStreamSegment(db: Database, inputId: number, after: number) {
   const orm = sessionDatabase(db),
-    segment = and(eq(events.inputId, inputId), gt(events.id, after)),
-    owners = orm.select({ ownerId: events.messageId }).from(events).where(segment);
+    segment = and(eq(activeStreams.inputId, inputId), gt(activeStreams.id, after)),
+    owners = orm.select({ ownerId: activeStreams.messageId }).from(activeStreams).where(segment);
   orm
     .delete(fileLinkSets)
     .where(and(eq(fileLinkSets.inputId, inputId), inArray(fileLinkSets.ownerId, owners)))
     .run();
-  return orm.delete(events).where(segment).run().changes;
+  return orm.delete(activeStreams).where(segment).run().changes;
 }

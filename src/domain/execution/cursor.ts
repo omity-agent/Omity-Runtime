@@ -31,13 +31,11 @@ export interface Transition {
   next: RunCursor;
   messages?: ConversationMessage[];
 }
-
 export interface ProgressUpdate {
   runId: number;
   version: number;
   next: RunCursor;
 }
-
 export interface MessageDelta {
   position: number;
   previous: ConversationMessage[];

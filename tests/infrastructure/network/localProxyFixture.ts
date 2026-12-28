@@ -75,7 +75,6 @@ export async function startRecordingProxy(targetPort: number) {
     url: `http://127.0.0.1:${port.toString()}`,
   };
 }
-
 function trackTunnel(sockets: Set<Duplex>, upstream: Duplex, downstream: Duplex) {
   sockets.add(upstream);
   upstream.once("close", () => sockets.delete(upstream));

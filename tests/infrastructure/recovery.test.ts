@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 
+import { loadTranscript, resumeTranscript } from "../../src/app/transcript";
 import { captureError } from "../../src/failures/details";
 import { parseError, stringifyError } from "../../src/failures/persistence";
 import { cleanupDatabaseDirs, makeDb, required, runOf, workspace } from "../support/database";
@@ -31,6 +32,7 @@ test("recovery completes a persisted cancel and removes only its run data", asyn
   const root = db.appendUser("123", "取消我"),
     appended = db.appendUser("123", "也取消我");
   db.consumeInput("123", required(db.nextInput("123")));
+  const before = db.transcriptRevision("123");
   await db.appendStream("123", {
     inputId: root,
     kind: "assistant_text_delta",
@@ -55,7 +57,8 @@ test("recovery completes a persisted cancel and removes only its run data", asyn
     "canceled",
   ]);
   expect(db.control("123")).toBe("running");
-  expect(count(db, "events", "session_id = '123'")).toBe(0);
+  expect(loadTranscript(db.db, "123").events).toEqual([]);
+  expect(resumeTranscript(db.db, "123", before).deltas).toEqual([]);
 });
 test("pauseRun is atomic, preserves pending work and omitted errors", () => {
   using db = makeDb();
@@ -103,10 +106,3 @@ test("pauseRun is atomic, preserves pending work and omitted errors", () => {
   expect(db.pauseRun("123", runId, replacement)).toBe(1);
   expect(errors.all().map(({ error }) => parseError(required(error)).message)).toEqual(["新错误"]);
 });
-function count(db: ReturnType<typeof makeDb>, table: "events", predicate: string) {
-  return required(
-    db.db
-      .query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM ${table} WHERE ${predicate}`)
-      .get(),
-  ).count;
-}

@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import type { VirtualizerHandle } from "virtua";
 
 import { localize } from "../../../i18n";
-import { onNextFrame } from "../../../services/scheduling/frameBatcher";
+import { onNextFrame } from "../../../services/scheduling/onNextFrame";
 import { updateOverflowCues } from "./cues";
 import { ReadingAnchor } from "./ReadingAnchor";
 export function useTranscriptScroll({

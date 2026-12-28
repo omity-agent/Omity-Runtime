@@ -10,14 +10,13 @@ import { initialCursor } from "./actions";
 import { performOperation } from "./operations";
 import { pauseForStop, waitIfPaused } from "./pause";
 import { waitAfterCompletedStep } from "./step";
-
 export async function executeRun(ctx: HostContext, run: ActiveRun) {
   const { db, sessionId } = ctx,
     inputId = run.items[0].id,
     saved = db.readProgress(run.id),
     messages = db.history(sessionId);
-  if (saved && saved.eventCursor < db.eventCursor()) {
-    db.discardStreamSegment(inputId, saved.eventCursor);
+  if (saved && saved.transcriptRevision < db.transcriptRevision(sessionId)) {
+    db.discardStreamSegment(inputId, saved.transcriptRevision);
   }
   let version = saved?.version ?? 0,
     cursor: RunCursor =
@@ -104,7 +103,6 @@ export async function executeRun(ctx: HostContext, run: ActiveRun) {
     cursor = result.next;
   }
 }
-
 async function commitMessages(
   ctx: HostContext,
   runId: number,

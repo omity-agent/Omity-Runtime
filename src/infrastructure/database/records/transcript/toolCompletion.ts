@@ -1,14 +1,13 @@
 import type { Database } from "bun:sqlite";
 
 import { and, asc, eq, inArray, or } from "drizzle-orm";
-import { isPlainObject as isRecord } from "es-toolkit";
 
 import { type ConversationMessage } from "../../../../domain/conversation/messages";
 import { toolOutputSnapshot } from "../../../../domain/tools/snapshots";
 import { localize } from "../../../../i18n/server";
-import { events } from "../../schema";
+import { activeStreams } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
-import { nextStreamEvent } from "./streamEvents";
+import { appendDelta } from "./journal";
 interface TrackedToolCall {
   callId: string;
   finished: boolean;
@@ -29,55 +28,53 @@ export function finishToolStreams(
     completed = loadTrackedTools(db, sessionId).flatMap((call) => {
       const output = tools.get(call.callId);
       return output ? [{ call, output }] : [];
-    }),
-    finishedEvents = completed.flatMap(({ call, output }) =>
-      call.finished
-        ? []
-        : [
-            nextStreamEvent(db, {
-              inputId: call.inputId,
-              kind: "tool_finished",
-              messageId: call.messageId,
-              partId: call.partId,
-              value: { callId: call.callId, output: toolOutputSnapshot(output) },
-            }),
-          ],
-    ),
-    orm = sessionDatabase(db),
+    });
+  for (const { call, output } of completed) {
+    if (!call.finished) {
+      appendDelta(db, sessionId, {
+        inputId: call.inputId,
+        kind: "tool_finished",
+        messageId: call.messageId,
+        partId: call.partId,
+        value: { callId: call.callId, output: toolOutputSnapshot(output) },
+      });
+    }
+  }
+  const orm = sessionDatabase(db),
     deleted = orm
-      .delete(events)
+      .delete(activeStreams)
       .where(
         and(
-          eq(events.sessionId, sessionId),
+          eq(activeStreams.sessionId, sessionId),
           or(
-            inArray(events.kind, ["assistant_reasoning_delta", "assistant_text_delta"]),
+            inArray(activeStreams.kind, ["assistant_reasoning_delta", "assistant_text_delta"]),
             ...completed.map(({ call }) =>
-              and(eq(events.messageId, call.messageId), eq(events.partId, call.partId)),
+              and(
+                eq(activeStreams.messageId, call.messageId),
+                eq(activeStreams.partId, call.partId),
+              ),
             ),
           ),
         ),
       )
       .run().changes;
-  return { changed: deleted > 0, events: finishedEvents };
+  return deleted > 0;
 }
 function loadTrackedTools(db: Database, sessionId: string) {
   const rows = sessionDatabase(db)
       .select()
-      .from(events)
+      .from(activeStreams)
       .where(
         and(
-          eq(events.sessionId, sessionId),
-          inArray(events.kind, ["tool_started", "tool_finished"]),
+          eq(activeStreams.sessionId, sessionId),
+          inArray(activeStreams.kind, ["tool_started", "tool_finished"]),
         ),
       )
-      .orderBy(asc(events.id))
+      .orderBy(asc(activeStreams.id))
       .all(),
     tracked = new Map<string, TrackedToolCall>();
   for (const row of rows) {
-    const callId =
-      row.kind === "tool_finished"
-        ? isRecord(row.payload) && "callId" in row.payload && row.payload.callId
-        : row.payload;
+    const { callId } = row;
     if (typeof callId !== "string") {
       throw new TypeError(
         localize("database:transcript.toolEventCallIdMissing", {

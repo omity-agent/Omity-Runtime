@@ -13,7 +13,6 @@ import { buildAiModel, modelApi } from "../../infrastructure/model/provider";
 import { streamAiModel } from "../../infrastructure/model/request";
 import { aiModelTools } from "../../infrastructure/model/tools";
 import { redirectLargeToolOutput } from "../../infrastructure/toolbox/largeOutput";
-
 export function createAgent({
   cwd,
   freeformToolParameters = new Map<string, string>(),

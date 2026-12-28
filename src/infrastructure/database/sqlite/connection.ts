@@ -22,6 +22,7 @@ const nonnegativeInteger = z.number().int().nonnegative(),
     .parse(storage),
   busyTimeoutPragma = `PRAGMA busy_timeout = ${sqlite.busyTimeoutMs.toString()}`,
   databases = new WeakMap<Database, SQLiteBunDatabase>(),
+  pendingCommits = new WeakMap<Database, (() => void)[]>(),
   transactions = new WeakMap<Database, ReturnType<typeof createTransaction>>();
 export function openSessionDatabase(path: string) {
   const db = new Database(path, { create: true, strict: true });
@@ -53,18 +54,41 @@ export function queryAll<Row>(db: Database, sql: string, ...params: SQLQueryBind
 export function cachedQuery<Row>(db: Database, sql: string) {
   return db.query<Row, SQLQueryBindings[]>(sql);
 }
+export function afterCommit(db: Database, notify: () => void) {
+  const pending = pendingCommits.get(db);
+  if (!pending) {
+    throw new Error(localize("database:sqlite.transactionRequired"));
+  }
+  pending.push(notify);
+}
 export function runTransaction<T>(
   db: Database,
   operation: () => T,
   mode: "deferred" | "immediate" = "deferred",
 ): T {
+  const parent = pendingCommits.get(db),
+    pending = parent ?? [],
+    mark = pending.length;
+  if (!parent) {
+    pendingCommits.set(db, pending);
+  }
   let result!: T;
   try {
     transactions.getOrInsertComputed(db, createTransaction)[mode](() => {
       result = operation();
     });
   } catch (error) {
+    pending.length = mark;
     throw error instanceof DrizzleQueryError && error.cause ? error.cause : error;
+  } finally {
+    if (!parent) {
+      pendingCommits.delete(db);
+    }
+  }
+  if (!parent) {
+    for (const notify of pending) {
+      notify();
+    }
   }
   return result;
 }

@@ -22,7 +22,7 @@ import {
   userMessagesResponseSchema,
   workspaceResponseSchema,
 } from "../../../contracts/results";
-import { transcriptHistoryHeader } from "../../../contracts/transcript/records";
+import { transcriptBaseHeader } from "../../../contracts/transcript/records";
 import type { ControlCommand } from "../../../domain/session/control";
 import type { FileLinkAction } from "../../../fileLinks/types";
 import type { ReasoningTranslation } from "../timeline";
@@ -72,14 +72,10 @@ export async function pickWorkspacePath() {
   const result = await request(api["workspace-picker"].$post(), workspaceResponseSchema);
   return result.workspace;
 }
-export async function loadTranscript(
-  sessionId: string,
-  signal?: AbortSignal,
-  historyToken?: string,
-) {
+export async function loadTranscript(sessionId: string, signal?: AbortSignal, base?: number) {
   return request(
     sessions.transcript.$get(sessionRequest(sessionId), {
-      ...(historyToken && { headers: { [transcriptHistoryHeader]: historyToken } }),
+      ...(base !== undefined && { headers: { [transcriptBaseHeader]: base.toString() } }),
       init: { signal },
     }),
     transcriptResponseSchema,

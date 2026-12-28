@@ -99,5 +99,4 @@ function normalizeConnection(connection: Record<string, unknown>) {
     ? { ...connection, automaticSSEFallback: false, reconnect: { enabled: false, maxAttempts: 0 } }
     : connection;
 }
-
 export type McpConnection = ReturnType<typeof parseMcpConnection>;

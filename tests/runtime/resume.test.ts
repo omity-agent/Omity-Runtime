@@ -59,7 +59,7 @@ test.each(["streamed", "complete"] as const)(
         calls,
       );
       expect(calls).toEqual(["echo-call-1", "echo-call-2"]);
-      cursor = db.eventCursor();
+      cursor = db.transcriptRevision("session");
     } finally {
       release.resolve("echoed");
       await toolStep;
@@ -68,10 +68,18 @@ test.each(["streamed", "complete"] as const)(
     expect(db.control("session")).toBe("pause");
     expect(model.doStreamCalls).toHaveLength(1);
     expect(calls).toEqual(["echo-call-1", "echo-call-2"]);
-    expect(db.db.query("SELECT id FROM events WHERE kind <> 'user_appended'").all()).toEqual([]);
+    expect(
+      db.db.query("SELECT id FROM active_streams WHERE kind <> 'user_appended'").all(),
+    ).toEqual([]);
     const finished = delivered.filter((event) => event.kind === "tool_finished");
     expect(finished).toHaveLength(2);
     expect(finished.every((event) => event.id > cursor)).toBe(true);
-    expect(db.eventCursor()).toBe(required(finished.at(-1)).id);
+    expect(db.transcriptRevision("session")).toBeGreaterThan(required(finished.at(-1)).id);
+    const persisted = db.db
+      .query<{ event_json: string }, []>(
+        "SELECT event_json FROM transcript_log WHERE json_extract(event_json,'$.kind') = 'tool_finished' ORDER BY revision",
+      )
+      .all();
+    expect(persisted.map((row) => JSON.parse(row.event_json) as unknown)).toEqual(finished);
   },
 );

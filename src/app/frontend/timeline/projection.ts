@@ -9,7 +9,6 @@ import type { StreamEvent } from "../../../domain/execution/streamEvent";
 import type { FilePathMatch } from "../../../fileLinks/types";
 export type {
   DisplayMessage,
-  DisplayQueue,
   DisplayToolCall,
   ReasoningTranslation,
   TokenUsage,

@@ -8,7 +8,6 @@ import type { RuntimeTool } from "../domain/tools/contract";
 import { localize } from "../i18n/server";
 import { createHookCallId, hookCallDetails } from "./callIdentity";
 type ResolveInput = (rule: HookRule, toolOutputs: readonly HookToolOutput[]) => unknown;
-
 export class HookRuntime {
   private readonly rulesByTarget = new Map<string, Record<HookWhen, HookRule[]>>();
   private readonly toolNames: Set<string>;

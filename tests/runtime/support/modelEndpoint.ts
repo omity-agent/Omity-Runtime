@@ -97,7 +97,6 @@ export function modelEndpoint(adapter: ModelAdapter, modelName: string, response
     throw error;
   }
 }
-
 export function expectCaptured(request: Promise<unknown>) {
   return rejects(request, { message: /request captured/u });
 }

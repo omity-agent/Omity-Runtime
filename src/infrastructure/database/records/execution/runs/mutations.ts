@@ -5,7 +5,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import type { RunStatus } from "../../../../../domain/session/control";
 import type { ErrorDetails } from "../../../../../failures/details";
 import { localize } from "../../../../../i18n/server";
-import { events, fileLinkSets, runProgress } from "../../../schema";
+import { activeStreams, fileLinkSets, runProgress } from "../../../schema";
 import { activeRuns, inputs, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
 import { requireSessionRecord } from "../../session/metadata";
@@ -60,7 +60,7 @@ export function setRunStatusRecord(
     orm.delete(runProgress).where(eq(runProgress.runId, runId)).run();
     carryPendingInputs(db, runId, run.sessionId);
     const ownedInputs = orm.select({ id: inputs.id }).from(inputs).where(eq(inputs.runId, runId));
-    orm.delete(events).where(inArray(events.inputId, ownedInputs)).run();
+    orm.delete(activeStreams).where(inArray(activeStreams.inputId, ownedInputs)).run();
     orm.delete(fileLinkSets).where(inArray(fileLinkSets.inputId, ownedInputs)).run();
     if (status === "canceled") {
       discardedInputIds = ownedInputs.all().map(({ id }) => id);

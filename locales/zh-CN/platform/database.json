@@ -3,6 +3,7 @@
     "transcriptRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}"
   },
   "sqlite": {
+    "transactionRequired": "会话变更必须在事务中提交",
     "rootDeletionRejected": "拒绝删除磁盘根目录：{{path}}"
   },
   "session": {
@@ -18,7 +19,6 @@
     "stepControlRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}"
   },
   "transcript": {
-    "streamCursorUnsafe": "流式事件游标超出安全整数范围：{{cursor}}",
     "toolEventCallIdMissing": "工具{{eventKind}}事件缺少调用 ID",
     "formalCallStreamIdentityDuplicate": "正式工具调用 ID {{callId}} 绑定了多个流身份",
     "streamEventInvalid": "持久化流式事件无效"

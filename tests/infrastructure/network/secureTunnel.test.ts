@@ -29,7 +29,6 @@ test("wss:// retains the HTTP proxy's default CONNECT route", async () => {
   if (!address || typeof address === "string") {
     throw new Error("测试代理未监听 TCP 端口");
   }
-
   try {
     await using networking = new AsyncDisposableStack();
     networking.defer(installNetworking(() => `http://127.0.0.1:${address.port.toString()}`));

@@ -2,7 +2,6 @@ import { ok } from "node:assert/strict";
 
 import { restrictedModelFetch } from "../../../src/infrastructure/model/restrictedFetch";
 import { installNetworking } from "../../../src/infrastructure/network/installNetworking";
-
 interface RequestOptions {
   apiKey?: string;
   headers?: HeadersInit;
@@ -35,7 +34,6 @@ export async function streamError(response: Response) {
   ok(failure instanceof Error, "Expected a failed Responses stream");
   return failure;
 }
-
 export function socketEndpoint(
   resources: AsyncDisposableStack,
   websocket: Bun.WebSocketHandler<undefined>,

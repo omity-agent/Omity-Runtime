@@ -8,20 +8,13 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import type { SyncPoint } from "../../../../contracts/events";
 import { uiBehavior } from "../../presentation/preferences";
-import type { DisplayEvent } from "../../timeline";
 import { contentEvents, loadTranscript } from "../client";
 import { reportError } from "../errors";
 import { readContentSyncEvent, readTranscriptEvent } from "../events/data";
 import { subscribeEvents } from "../events/subscription";
-import { FrameBatcher } from "../scheduling/frameBatcher";
-import {
-  appendTranscriptEvents,
-  emptyTranscriptData,
-  reconcileTranscript,
-  type TranscriptData,
-} from "./reconciliation";
+import { onNextFrame } from "../scheduling/onNextFrame";
+import { emptyTranscriptData, TranscriptBuffer, type TranscriptData } from "./buffer";
 export const transcriptKey = (sessionId: string) => ["transcript", sessionId] as const;
 export function useSessionTranscript(
   sessionId: string | undefined,
@@ -42,31 +35,18 @@ export function useSessionTranscript(
   return data ?? emptyTranscriptData;
 }
 function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: number) {
-  let baseline: SyncPoint | undefined,
-    connecting = true;
   const key = transcriptKey(sessionId),
     controller = new AbortController(),
     { signal } = controller,
-    deltas = new FrameBatcher<DisplayEvent>((batch) => {
-      queryClient.setQueryData<TranscriptData>(key, (current) =>
-        appendTranscriptEvents(current ?? emptyTranscriptData, batch),
-      );
-    }),
+    buffer = new TranscriptBuffer(),
+    read = () => queryClient.getQueryData<TranscriptData>(key),
     snapshots = new AsyncQueuer<"snapshot">(
       async () => {
-        const base = queryClient.getQueryData<TranscriptData>(key)?.messageHistory?.token,
-          snapshot = await loadTranscript(sessionId, signal, base);
+        const response = await loadTranscript(sessionId, signal, read()?.transcriptRevision);
         if (!signal.aborted) {
-          const updated = queryClient.setQueryData<TranscriptData>(key, (current) => {
-            const offset = snapshot.messageHistory?.offset;
-            return offset !== undefined && offset !== 0 && current?.messageHistory?.token !== base
-              ? current
-              : reconcileTranscript(snapshot, current);
-          });
-          if (baseline && coversSyncPoint(updated, baseline)) {
-            baseline = undefined;
-            deltas.resume();
-          }
+          queryClient.setQueryData<TranscriptData>(key, (current) =>
+            buffer.apply(current, response),
+          );
         }
       },
       {
@@ -91,25 +71,24 @@ function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: n
         snapshots.addItem("snapshot");
       }
     },
+    frame = onNextFrame(() => {
+      const current = read(),
+        next = buffer.apply(current);
+      if (next !== current) {
+        queryClient.setQueryData(key, next);
+      }
+      if (buffer.needsSnapshot(next)) {
+        requestSnapshot();
+      }
+    }),
     disconnect = subscribeEvents(contentEvents(sessionId), {
       delta(event) {
-        deltas.add(readTranscriptEvent(event));
-      },
-      open() {
-        connecting = true;
+        buffer.receive(readTranscriptEvent(event));
+        frame.schedule();
       },
       sync(event) {
-        const point = readContentSyncEvent(event),
-          cached = queryClient.getQueryData<TranscriptData>(key),
-          initial = connecting;
-        connecting = false;
-        if (!coversSyncPoint(cached, point)) {
-          if (initial) {
-            baseline = point;
-            deltas.pause();
-          }
-          requestSnapshot();
-        }
+        buffer.expectRevision(readContentSyncEvent(event).transcriptRevision);
+        frame.schedule();
       },
     }),
     unfollowFocus = focusManager.subscribe((focused) => {
@@ -121,17 +100,10 @@ function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: n
   return () => {
     disconnect();
     unfollowFocus();
-    deltas.cancel();
+    frame.cancel();
     controller.abort();
     snapshots.stop();
     snapshots.clear();
     snapshots.abort();
   };
-}
-function coversSyncPoint(data: TranscriptData | undefined, point: SyncPoint) {
-  return (
-    data !== undefined &&
-    data.snapshotCursor >= point.eventCursor &&
-    data.transcriptRevision >= point.transcriptRevision
-  );
 }

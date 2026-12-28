@@ -17,7 +17,6 @@ const preparationContentSchema = z.string().superRefine((content, context) => {
     });
   }
 });
-
 export const preparationDraftBody = composerDraftBody.extend({
   content: preparationContentSchema,
 });

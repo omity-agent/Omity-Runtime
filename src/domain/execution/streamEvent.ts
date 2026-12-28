@@ -3,7 +3,7 @@ import { z } from "zod";
 import { fileLinkSetSchema } from "../../fileLinks/types";
 import { toolOutputSnapshotSchema } from "../conversation/toolContent";
 const streamEventBaseSchema = z.object({
-  fileLinks: z.array(fileLinkSetSchema).optional(),
+  fileLinkAdditions: z.array(fileLinkSetSchema).optional(),
   id: z.number().int().positive(),
   inputId: z.number().int().positive(),
   messageId: z.string().min(1),
@@ -47,12 +47,8 @@ export const streamEventSchema = z.discriminatedUnion("kind", [
     value: z.null(),
   }),
 ]);
-
 export type StreamEvent = z.infer<typeof streamEventSchema>;
 export type StreamEventKind = StreamEvent["kind"];
-export type StreamEventValues = {
-  [Kind in StreamEventKind]: Extract<StreamEvent, { kind: Kind }>["value"];
-};
 export type StreamEventDraft = {
   [Kind in StreamEventKind]: Omit<Extract<StreamEvent, { kind: Kind }>, "id">;
 }[StreamEventKind];

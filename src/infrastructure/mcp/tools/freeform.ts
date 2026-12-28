@@ -25,11 +25,7 @@ export function configureFreeformMcpTools(tools: RuntimeTool[], names: string[])
     parameters,
   };
 }
-export function sessionModelTools(
-  tools: RuntimeTool[],
-
-  session: Required<SessionPlaceholders>,
-) {
+export function sessionModelTools(tools: RuntimeTool[], session: Required<SessionPlaceholders>) {
   return tools.map((tool) => {
     if (!hasSessionDescription(tool)) {
       return tool;

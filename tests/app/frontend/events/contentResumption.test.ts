@@ -34,7 +34,6 @@ test("reconnection waits for missed tool input before replaying a live start", a
     await route.fulfill({
       json: {
         ...emptyTranscript,
-        eventCursor: request < 3 ? 1 : 2,
         events: request < 3 ? [] : [input],
         messages: [
           {
@@ -48,7 +47,7 @@ test("reconnection waits for missed tool input before replaying a live start", a
           },
         ],
         queue,
-        transcriptRevision: request === 1 ? 0 : 1,
+        transcriptRevision: request - 1,
       },
     });
   });
@@ -58,16 +57,16 @@ test("reconnection waits for missed tool input before replaying a live start", a
     .click();
   await browserExpect(page.getByText("run", { exact: true })).toBeVisible();
   try {
-    const sync = (eventCursor: number) =>
+    const sync = (revision: number) =>
       page.evaluate((cursor) => {
         dispatchEvent(new Event("open"));
         dispatchEvent(
           new MessageEvent("sync", {
-            data: JSON.stringify({ eventCursor: cursor, transcriptRevision: 1 }),
+            data: JSON.stringify({ transcriptRevision: cursor }),
             lastEventId: cursor.toString(),
           }),
         );
-      }, eventCursor);
+      }, revision);
     await sync(1);
     await pending.promise;
     await sync(2);

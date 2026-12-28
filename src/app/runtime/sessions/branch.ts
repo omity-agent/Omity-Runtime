@@ -15,6 +15,7 @@ import { writeComposerDraftRecord } from "../../../infrastructure/database/recor
 import {
   createSessionRecord,
   readDefinitionRecord,
+  touchSessionRecord,
 } from "../../../infrastructure/database/records/session/metadata";
 import { storeMessage } from "../../../infrastructure/database/records/transcript/messages/history";
 import { decodeMessage } from "../../../infrastructure/database/records/transcript/messages/serialization";
@@ -145,5 +146,6 @@ function seedBranch(
       userMessages.push(contentToText(message.content));
     }
   }
+  touchSessionRecord(db, sessionId, 0);
   return userMessages;
 }

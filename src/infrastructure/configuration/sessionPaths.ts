@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { localize } from "../../i18n/server";
 import { userDataDirectory } from "./settings/environment";
 export function databasePath(storageDirectory = userDataDirectory()) {
-  return resolve(storageDirectory, "omity.sqlite");
+  return resolve(storageDirectory, "conversations.sqlite");
 }
 export function sessionPaths(sessionId: string, storageDirectory = userDataDirectory()) {
   const paths = resolveSessionPaths(sessionId, storageDirectory);

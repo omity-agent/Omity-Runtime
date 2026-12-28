@@ -32,7 +32,8 @@
   },
   "events": {
     "deltaIdMismatch": "SSE delta 事件 ID 与 data.id 不一致",
-    "syncCursorMismatch": "SSE sync 事件 ID 与 eventCursor 不一致",
+    "syncCursorMismatch": "SSE sync 事件 ID 与会话版本不一致",
+    "invalidMessageOffset": "会话增量超出了已加载的消息范围",
     "dataMissing": "SSE {{eventName}} 事件缺少字符串 data",
     "jsonInvalid": "SSE {{eventName}} 事件 JSON 无效",
     "payloadInvalid": "SSE {{eventName}} 事件结构无效",

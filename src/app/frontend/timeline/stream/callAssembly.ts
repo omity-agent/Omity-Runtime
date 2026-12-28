@@ -34,7 +34,6 @@ export function extendToolPart(part: ToolPart, delta: ToolDelta) {
   }
   part.name += delta.nameDelta ?? "";
 }
-
 export function streamCallKey(messageId: string, partId: string) {
   return `stream:${messageId}:${partId}`;
 }

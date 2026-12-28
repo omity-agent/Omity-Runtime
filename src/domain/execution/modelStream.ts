@@ -4,7 +4,6 @@ export interface ModelStreamEvent {
   freeform?: true;
   part: TextStreamPart<ToolSet>;
 }
-
 export function hasModelContent(part: TextStreamPart<ToolSet>) {
   switch (part.type) {
     case "file":

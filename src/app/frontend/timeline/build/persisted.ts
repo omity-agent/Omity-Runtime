@@ -2,6 +2,7 @@ import { batchLengthAt } from "../../../../contracts/transcript/batchBoundary";
 import type { FileLinkSet } from "../../../../fileLinks/types";
 import { groupAssistantMessages } from "../grouping";
 import type { DisplayEvent, DisplayMessage, ReasoningTranslation } from "../projection";
+import { ToolCallIndex } from "../tool/correlation";
 import { toolCallLifecycle } from "../tool/lifecycle";
 import { persistedTimelineMessage } from "./message";
 const projections = new WeakMap<DisplayMessage[], ReturnType<typeof prepare>>();
@@ -19,7 +20,7 @@ export function projectPersistedHistory(
 }
 function prepare(messages: DisplayMessage[]) {
   const outputs = new Map(messages.flatMap((item) => Object.entries(item.toolOutputs ?? {}))),
-    calls = messages.flatMap((item) => item.toolCalls),
+    calls = new ToolCallIndex(),
     sources = new Set(
       messages.flatMap(({ sourceId }) => (sourceId === undefined ? [] : [sourceId])),
     ),
@@ -29,6 +30,11 @@ function prepare(messages: DisplayMessage[]) {
         ? []
         : [{ complete: batchLengthAt(messages, index) !== undefined, message }],
     );
+  for (const message of messages) {
+    for (const call of message.toolCalls) {
+      calls.add(call);
+    }
+  }
   let previous: ReturnType<typeof render> | undefined;
   return (events: DisplayEvent[], links: FileLinkSet[], translations: ReasoningTranslation[]) => {
     if (

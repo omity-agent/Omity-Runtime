@@ -3,18 +3,12 @@ import type { FileLinkSet } from "../../../fileLinks/types";
 import { projectPersistedHistory } from "./build/persisted";
 import { syntheticMessage } from "./build/synthetic";
 import { joinTimeline } from "./grouping";
-import type {
-  DisplayEvent,
-  DisplayToolCall,
-  ReasoningTranslation,
-  TimelineMessage,
-} from "./projection";
+import type { DisplayEvent, ReasoningTranslation, TimelineMessage } from "./projection";
 import { streamTimelineMessages } from "./streamEvents";
-import { sameToolCall } from "./tool/correlation";
+import type { ToolCallIndex } from "./tool/correlation";
 import type { ToolStates } from "./tool/lifecycle";
 export type {
   DisplayEvent,
-  DisplayQueue,
   TokenUsage,
   TimelineMessage,
   TimelinePart,
@@ -76,7 +70,7 @@ function timelineTail(
   events: DisplayEvent[],
   pending: Map<number, TimelineMessage>,
   lifecycle: ToolStates,
-  persistedToolCalls: DisplayToolCall[],
+  persistedToolCalls: ToolCallIndex,
   fileLinks: FileLinkSet[],
   reasoningTranslations: ReasoningTranslation[],
 ) {
@@ -87,9 +81,7 @@ function timelineTail(
       ...streamTimelineMessages(stream, lifecycle, fileLinks, reasoningTranslations).flatMap(
         (message) => {
           const parts = message.parts.filter(
-            (part) =>
-              part.type !== "tool" ||
-              !persistedToolCalls.some((call) => sameToolCall(call, part.call)),
+            (part) => part.type !== "tool" || !persistedToolCalls.has(part.call),
           );
           return parts.length > 0 ? [{ ...message, parts }] : [];
         },

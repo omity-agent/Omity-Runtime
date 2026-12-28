@@ -8,7 +8,6 @@ import { agentPlan } from "../domain/execution/hookPlan";
 import { localize } from "../i18n/server";
 import type { HostContext } from "./context";
 import type { ActiveRun } from "./run";
-
 export function acceptInputs(
   ctx: HostContext,
   run: ActiveRun,

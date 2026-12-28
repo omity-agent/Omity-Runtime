@@ -4,12 +4,10 @@ import {
   type ReasoningTranslation,
   storeReasoningTranslation,
 } from "../infrastructure/database/records/transcript/reasoningTranslations";
-import { TranscriptFeed } from "./contentFeed";
 import type { AppEvents } from "./events";
 import type { AppRegistry, RegisteredSession } from "./registry";
 import { UserMessageHistory } from "./userMessages";
 export class ObservedSessions {
-  readonly transcript: TranscriptFeed;
   readonly userMessages: UserMessageHistory;
   constructor(
     db: AgentDatabase,
@@ -17,21 +15,17 @@ export class ObservedSessions {
     private readonly events: AppEvents,
     private readonly project: (session: RegisteredSession) => SessionInfo,
   ) {
-    this.transcript = new TranscriptFeed(registry);
     this.userMessages = new UserMessageHistory(db.db);
     db.observe({
-      history: (id, position, userMessagesChanged) => {
-        this.transcript.reviseHistory(id, position);
-        if (userMessagesChanged) {
-          this.publishUserMessages();
-        }
-      },
+      checkpoint: (id, transcriptRevision) =>
+        this.events.invalidateTranscript(id, { transcriptRevision }),
       stream: (id, event) => {
         this.events.notifyTranscript(id, event);
         if (event.kind === "user_appended") {
           this.refresh(id);
         }
       },
+      userMessages: () => this.publishUserMessages(),
     });
   }
   add(id: string, userMessagesChanged: boolean) {
@@ -43,17 +37,12 @@ export class ObservedSessions {
   }
   remove(id: string) {
     this.registry.remove(id);
-    this.transcript.forgetHistory(id);
     this.events.notifyDeleted(id);
     this.publishUserMessages();
   }
   refresh(id: string) {
-    const previous = this.registry.require(id),
-      current = this.registry.refresh(id);
-    if (current.transcriptRevision !== previous.transcriptRevision) {
-      this.events.invalidateTranscript(id, this.transcript.syncPoint(id));
-    }
-    return this.publish(current);
+    this.registry.require(id);
+    return this.publish(this.registry.refresh(id));
   }
   publishActivity(id: string) {
     this.publish(this.registry.require(id));

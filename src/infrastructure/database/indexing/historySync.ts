@@ -29,39 +29,39 @@ export async function syncIndexedHistory(options: {
       : prepareMessageSync(options.db, options.sessionId, options.messages),
     prepared = await options.fileLinks.prepareHistory({ ...options, updated: history.updated }),
     obsoleteOwners = messageFileLinkSources(history.previous).map((source) => source.ownerId),
-    finished = runTransaction(options.db, () => {
-      history.commit();
-      clearMessageLinks(
-        options.db,
-        options.sessionId,
-        prepared.replaceAll ? undefined : obsoleteOwners,
-      );
-      const clearedLinks = clearStreamLinks(options.db, options.sessionId);
-      writeFileLinkSets(options.db, options.sessionId, prepared.links);
-      const streams = finishToolStreams(
-        options.db,
-        options.sessionId,
-        change ? history.updated : options.messages,
-      );
-      clearCompletedCancellations(
-        options.db,
-        options.sessionId,
-        change ? history.updated : options.messages,
-      );
-      if (history.changed || streams.changed || clearedLinks > 0) {
-        touchSessionRecord(options.db, options.sessionId);
-      }
-      if (change) {
-        saveProgress(options.db, options.sessionId, change);
-      }
-      return streams.events;
-    });
-  prepared.commit();
-  return {
-    finished,
-    position: history.changed ? history.position : undefined,
-    userMessagesChanged:
+    usersChanged =
       history.previous.some((message) => message?.role === "user") ||
-      history.updated.some((message) => message?.role === "user"),
-  };
+      history.updated.some((message) => message?.role === "user");
+  runTransaction(options.db, () => {
+    history.commit();
+    clearMessageLinks(
+      options.db,
+      options.sessionId,
+      prepared.replaceAll ? undefined : obsoleteOwners,
+    );
+    const clearedLinks = clearStreamLinks(options.db, options.sessionId);
+    writeFileLinkSets(options.db, options.sessionId, prepared.links);
+    const streamsChanged = finishToolStreams(
+      options.db,
+      options.sessionId,
+      change ? history.updated : options.messages,
+    );
+    clearCompletedCancellations(
+      options.db,
+      options.sessionId,
+      change ? history.updated : options.messages,
+    );
+    if (history.changed || streamsChanged || clearedLinks > 0 || prepared.replaceAll) {
+      touchSessionRecord(
+        options.db,
+        options.sessionId,
+        history.changed ? history.position : undefined,
+        history.changed && usersChanged,
+      );
+    }
+    if (change) {
+      saveProgress(options.db, options.sessionId, change);
+    }
+  });
+  prepared.commit();
 }

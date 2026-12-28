@@ -17,7 +17,6 @@ export function initialCursor(messages: ConversationMessage[], parallel: boolean
   }
   return { kind: "model" };
 }
-
 export function modelResult(
   response: AssistantMessage,
   parallel: boolean,
@@ -31,7 +30,6 @@ export function modelResult(
         : { kind: "hooks", plan: agentPlan("after", [response.id]), outputs: priorOutputs };
   return { messages: [response], next };
 }
-
 export function toolResults(
   cursor: Extract<RunCursor, { kind: "tools" }>,
   results: ExecutionResult[],

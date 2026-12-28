@@ -3,7 +3,6 @@ import type { ModelMessage } from "ai";
 import { type ConversationMessage } from "../../../domain/conversation/messages";
 import { countTokens } from "../../../domain/conversation/tokenizer";
 import { localize } from "../../../i18n/server";
-
 export function estimateCacheHitRate(
   messages: ConversationMessage[],
   modelMessages: ModelMessage[],
