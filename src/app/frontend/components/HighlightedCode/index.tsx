@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { cx } from "styled-system/css";
 import { type CustomContainerComponentProps, Virtualizer } from "virtua";
 
-import type { FilePathMatch } from "../../../../fileLinks/types";
+import type { FilePathMatch } from "../../../../contracts/fileLinks";
 import { normalizeCodeMatches } from "../../lineBreaks";
 import { codeWindow } from "../../presentation/preferences";
 import { CopyButton } from "../Chat/messages/CopyButton";

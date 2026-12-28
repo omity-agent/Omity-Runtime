@@ -66,8 +66,10 @@ dimensions:
     detailHeader: { value: 2.25rem }
     setupColumn: { value: 9rem }
     sourceLine: { value: 1lh }
+    toolImage: { value: "min(56dvh, 44rem)" }
     toolOutput: { value: 16rem }
     toolOutputMinimum: { value: "{spacing.12}" }
+    toolThumbnail: { value: "min(32dvh, 22rem)" }
     viewport: { value: 100dvh }
   spacing:
     "0": { value: 0rem }

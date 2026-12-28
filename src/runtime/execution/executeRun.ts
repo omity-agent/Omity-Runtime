@@ -91,28 +91,22 @@ export async function executeRun(ctx: HostContext, run: ActiveRun) {
         await waitBeforeModelRetry(ctx, run, error, retries);
         continue;
       }
-      if (!result.messages) {
-        db.saveProgress(sessionId, { next: result.next, runId: run.id, version });
-      }
     }
+    const progress = { next: result.next, runId: run.id, version };
     if (result.messages) {
-      await commitMessages(ctx, run.id, version, messages, result.messages, result.next);
+      const delta = applyMessages(messages, result.messages);
+      db.syncHistory(sessionId, messages, { ...progress, ...delta });
       ctx.observer?.changed?.(sessionId);
+    } else if (current.kind !== "hooks") {
+      db.saveProgress(sessionId, progress);
     }
     version += 1;
     cursor = result.next;
   }
 }
-async function commitMessages(
-  ctx: HostContext,
-  runId: number,
-  version: number,
-  messages: ConversationMessage[],
-  updates: ConversationMessage[],
-  next: RunCursor,
-) {
+function applyMessages(messages: ConversationMessage[], updates: ConversationMessage[]) {
   const replace = updates[0]?.id && updates[0].id === messages.at(-1)?.id,
     position = messages.length - (replace ? 1 : 0),
     previous = messages.splice(position, messages.length - position, ...updates);
-  await ctx.db.syncHistory(ctx.sessionId, messages, { next, position, previous, runId, version });
+  return { position, previous };
 }

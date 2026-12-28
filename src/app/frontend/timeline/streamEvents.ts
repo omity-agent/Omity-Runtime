@@ -1,4 +1,3 @@
-import type { FileLinkSet } from "../../../fileLinks/types";
 import type { DisplayEvent, ReasoningTranslation, TimelineMessage } from "./projection";
 import {
   createStreamPart,
@@ -11,30 +10,27 @@ import type { ToolStates } from "./tool/lifecycle";
 export function streamTimelineMessages(
   events: DisplayEvent[],
   lifecycle: ToolStates,
-  fileLinks: FileLinkSet[] = [],
   reasoningTranslations: ReasoningTranslation[] = [],
 ): TimelineMessage[] {
   const messages = new Map<string, StreamMessage>();
   for (const event of events) {
     if (isPartEvent(event)) {
       const message = messages.getOrInsertComputed(event.messageId, (messageId): StreamMessage => ({
-          contentLength: 0,
           firstEventId: event.id,
           messageId,
           parts: new Map(),
-          reasoningLength: 0,
         })),
         part = message.parts.get(event.partId);
       if (part) {
-        mergeStreamPart(part, event, message);
+        mergeStreamPart(part, event);
       } else {
-        message.parts.set(event.partId, createStreamPart(event, message));
+        message.parts.set(event.partId, createStreamPart(event));
       }
     }
   }
   reconcileToolStreams(messages, events);
   return [...messages.values()].map((message) =>
-    projectStreamMessage(message, lifecycle, fileLinks, reasoningTranslations),
+    projectStreamMessage(message, lifecycle, reasoningTranslations),
   );
 }
 function isPartEvent(

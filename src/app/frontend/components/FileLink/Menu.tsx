@@ -5,10 +5,10 @@ import { type ReactNode, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { sva } from "styled-system/css";
 
-import type { FilePathKind } from "../../../../fileLinks/types";
-import { activateFileLink } from "../../services/client";
+import type { FilePathKind } from "../../../../contracts/fileLinks";
 import { reportPromiseErrors } from "../../services/errors";
 import { useFileLinkSession } from "./context";
+import { activateFileLink } from "./requests";
 const positioning = { gutter: 4, placement: "bottom-start" as const },
   fileMenu = sva({
     base: {

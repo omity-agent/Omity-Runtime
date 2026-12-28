@@ -5,7 +5,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import type { ProgressUpdate, Transition } from "../../../../domain/execution/cursor";
 import type { HookQuota } from "../../../../domain/execution/runStore";
 import type { ErrorDetails } from "../../../../failures/details";
-import { activeStreams, fileLinkSets, runProgress } from "../../schema";
+import { activeStreams, runProgress } from "../../schema";
 import { activeRuns, inputs, runs } from "../../schema/execution";
 import { reclaimDatabasePages, runTransaction, sessionDatabase } from "../../sqlite/connection";
 import {
@@ -62,7 +62,6 @@ function cancelActiveRuns(db: Database, sessionId: string) {
       .from(inputs)
       .where(and(inArray(inputs.runId, ownedRuns), ne(inputs.delivery, "canceled")));
   orm.delete(activeStreams).where(inArray(activeStreams.inputId, activeInputs)).run();
-  orm.delete(fileLinkSets).where(inArray(fileLinkSets.inputId, activeInputs)).run();
   orm.delete(runProgress).where(inArray(runProgress.runId, ownedRuns)).run();
   orm
     .update(runs)

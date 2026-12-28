@@ -117,3 +117,39 @@ test(
   () => expandTallTool(session),
   30_000,
 );
+test("tool images fit the transcript and open at natural size without moving it", async () => {
+  await using page = await session.open("images");
+  const images = page.locator("button img");
+  for (const viewportWidth of [1440, 820]) {
+    await page.setViewportSize({ width: viewportWidth, height: 900 });
+    await settleLayout(page);
+    const [wide, small, tall, portrait] = await page.evaluate(async () =>
+      Promise.all(
+        [...document.querySelectorAll<HTMLImageElement>("button img")].map(async (image) => {
+          await image.decode();
+          const { width, height, top } = image.getBoundingClientRect();
+          return { width, height, top, panel: image.closest("section")!.clientWidth };
+        }),
+      ),
+    );
+    expect(wide!.width).toBeCloseTo(wide!.panel, 0);
+    expect(wide!.width / wide!.height).toBeCloseTo(8 / 3);
+    expect(small).toMatchObject({ width: 32, height: 24 });
+    expect(tall!.height).toBeLessThan(600);
+    expect(tall!.height / tall!.width).toBeCloseTo(5);
+    expect(tall!.top).toBe(small!.top);
+    expect(portrait!.width).toBeLessThanOrEqual(portrait!.panel);
+  }
+  const timeline = page.locator("#root > section"),
+    position = await timeline.evaluate((node) => node.scrollTop),
+    dialog = page.getByRole("dialog");
+  await images.nth(2).click();
+  const preview = dialog.locator("img");
+  await preview.waitFor();
+  expect(await preview.evaluate((node) => node.clientHeight)).toBeLessThanOrEqual(900);
+  await dialog.getByRole("button").first().click();
+  expect(await preview.boundingBox()).toMatchObject({ width: 600, height: 3000 });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  expect(await timeline.evaluate((node) => node.scrollTop)).toBeCloseTo(position, 0);
+}, 30_000);

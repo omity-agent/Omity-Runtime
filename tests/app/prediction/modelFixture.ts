@@ -60,7 +60,7 @@ export async function createPredictionFixture(outputCount = 2) {
     task: "预测用户下一条输入",
   };
   database.createSession(sessionId, process.cwd());
-  await database.syncHistory(sessionId, [
+  database.syncHistory(sessionId, [
     userMessage("请分析这段代码并给出详细设计", "first-user"),
     assistantMessage("历史回复 <sample>", "sample-assistant"),
     userMessage("请继续实现 <latest-user>", "sample-user"),

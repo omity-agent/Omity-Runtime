@@ -4,7 +4,7 @@ import { realpath, stat } from "node:fs/promises";
 import { isIP } from "node:net";
 import { dirname } from "node:path";
 
-import type { FileLinkAction } from "../fileLinks/types";
+import type { FileLinkAction } from "../contracts/fileLinks";
 import { localize } from "../i18n/server";
 export function appUrl(host: string, port: number) {
   return `http://${urlHost(host)}:${port.toString()}/`;

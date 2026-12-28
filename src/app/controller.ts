@@ -2,10 +2,10 @@ import { once } from "es-toolkit";
 
 import type { ForkPoint } from "../contracts/commands";
 import type { MessageSubmission, SessionSubmission } from "../contracts/composition/submission";
+import type { FileLinkAction } from "../contracts/fileLinks";
 import { type ControlCommand, isRunningStatus } from "../domain/session/control";
 import { type AppSettings } from "../domain/settings/definition";
 import { sessionProfileBusy } from "../failures/rejections";
-import type { FileLinkAction } from "../fileLinks/types";
 import type { SettingsContext } from "../infrastructure/configuration/settings/context";
 import type { AgentDatabase } from "../infrastructure/database/agentDatabase";
 import { AskUserRuntime } from "../infrastructure/toolbox/runtime";
@@ -32,6 +32,7 @@ import { materializeAppFork, provisionAppSession } from "./runtime/sessions/prov
 import { closeControllerResources } from "./runtime/shutdown";
 import { clearAgentTemporaryFiles } from "./runtime/temporaryFiles";
 import { loadTranscript, resumeTranscript } from "./transcript";
+import { probeFileLinks } from "./transcript/probe";
 export class AppController {
   readonly events = new AppEvents();
   readonly database: AgentDatabase;
@@ -106,6 +107,9 @@ export class AppController {
   async predictions(sessionId: string) {
     this.registry.require(sessionId);
     return { predictions: await this.prediction.get(sessionId) };
+  }
+  probeFileLinks(sessionId: string, text: string, signal: AbortSignal) {
+    return probeFileLinks(text, this.registry.require(sessionId).workspace, signal);
   }
   async activateFileLink(sessionId: string, path: string, action: FileLinkAction) {
     this.registry.require(sessionId);

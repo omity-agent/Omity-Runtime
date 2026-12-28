@@ -27,7 +27,12 @@ declare module "#settings/interface/rendering.yaml" {
       minimumScale: number;
       theme: NonNullable<import("mermaid").MermaidConfig["theme"]>;
     };
-    transcript: { bufferSize: number; followThreshold: number; minimumScrollbarWidthPx: number };
+    transcript: {
+      maxConcurrentLinkRequests: number;
+      bufferSize: number;
+      followThreshold: number;
+      minimumScrollbarWidthPx: number;
+    };
   };
   export default rendering;
 }

@@ -32,7 +32,7 @@ test.each(["responses", "messages"] as const)(
     ]);
     expect(localCalls(response)).toHaveLength(1);
     db.createSession("discovery", workspace);
-    await db.syncHistory("discovery", [userMessage("Find a file"), response]);
+    db.syncHistory("discovery", [userMessage("Find a file"), response]);
     const restored = required(db.history("discovery").at(-1));
     expect(required(modelTokenUsage(restored)).cacheReadTokens).toBeUndefined();
     expect(toModelMessages([restored], api)).toEqual(toModelMessages([response], api));

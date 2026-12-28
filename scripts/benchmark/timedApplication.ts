@@ -38,7 +38,7 @@ export async function measureApplication(
       },
       "pause",
     );
-    await db.syncHistory(sessionId, history.messages);
+    db.syncHistory(sessionId, history.messages);
     db.appendUser(sessionId, history.pendingUser);
   } finally {
     db.close();

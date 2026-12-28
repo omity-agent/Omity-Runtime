@@ -1,6 +1,6 @@
 import { Fragment, memo, useMemo } from "react";
 
-import { type FilePathMatch, relativeMatch } from "../../../../fileLinks/types";
+import { type FilePathMatch, relativeMatch } from "../../../../contracts/fileLinks";
 import { HighlightedText } from "../FileLink/HighlightedText";
 import type { HighlightedCodeResult } from "./background/dispatch";
 interface CodeLine {

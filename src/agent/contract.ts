@@ -13,6 +13,6 @@ export interface Agent {
     messages: ConversationMessage[],
     signal: AbortSignal,
     waiting: () => void,
-    write: (event: ModelStreamEvent) => Promise<void>,
+    write: (event: ModelStreamEvent) => void,
   ): Promise<AssistantMessage>;
 }

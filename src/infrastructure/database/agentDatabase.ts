@@ -1,13 +1,10 @@
 import { type ConversationMessage } from "../../domain/conversation/messages";
 import type { MessageDelta, ProgressUpdate } from "../../domain/execution/cursor";
 import type { RunStore } from "../../domain/execution/runStore";
-import type { PlainStreamEventDraft, StreamEventDraft } from "../../domain/execution/streamEvent";
+import type { StreamEventDraft } from "../../domain/execution/streamEvent";
 import type { Control, QueuedInput, RunStatus } from "../../domain/session/control";
 import { emptySessionDefinition, type SessionDefinition } from "../../domain/session/snapshot";
 import type { ErrorDetails } from "../../failures/details";
-import { syncIndexedHistory } from "./indexing/historySync";
-import { appendFileLinkStream, appendPlainStreams } from "./indexing/streamAppend";
-import { FileLinkIndexer } from "./indexing/surfaceIndexer";
 import { deleteSessionStorage, resetSessionStorage } from "./maintenance";
 import { InputSubmissionStore } from "./records/execution/acceptance";
 import { consumeInputBatch } from "./records/execution/queue/admission";
@@ -32,10 +29,10 @@ import {
 } from "./records/session/metadata";
 import { observeTranscript } from "./records/transcript/journal";
 import { loadMessages } from "./records/transcript/messages/history";
-import { deleteStreamSegment } from "./records/transcript/streamEvents";
+import { syncHistoryRecord } from "./records/transcript/messages/sync";
+import { deleteStreamSegment, insertStreamEvent } from "./records/transcript/streamEvents";
 import { closeDatabase, openSessionDatabase, runTransaction } from "./sqlite/connection";
 export class AgentDatabase extends ExecutionStore implements RunStore {
-  private readonly fileLinks = new FileLinkIndexer(this.db);
   private readonly queueSubmissions = new InputSubmissionStore(this.db);
   constructor(path: string) {
     super(openSessionDatabase(path));
@@ -56,11 +53,9 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
     initialDefinition: SessionDefinition = emptySessionDefinition(),
   ) {
     resetSessionStorage(this.db, sessionId, workspace, profiles, initialDefinition);
-    this.fileLinks.discardSession(sessionId);
   }
   deleteSession(sessionId: string) {
     deleteSessionStorage(this.db, sessionId);
-    this.fileLinks.discardSession(sessionId);
   }
   createSession(
     sessionId: string,
@@ -94,12 +89,10 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
     return results.map(({ id }) => id);
   }
   setRunStatus(runId: number, status: RunStatus, error?: ErrorDetails) {
-    const discarded = runTransaction(this.db, () => {
-      const result = setRunStatusRecord(this.db, runId, status, error);
-      touchSessionRecord(this.db, result.sessionId);
-      return result.discardedInputIds;
+    runTransaction(this.db, () => {
+      const sessionId = setRunStatusRecord(this.db, runId, status, error);
+      touchSessionRecord(this.db, sessionId);
     });
-    this.fileLinks.discardInputs(discarded);
   }
   finalizeRun(sessionId: string, runId: number, status: "done" | "canceled") {
     runTransaction(this.db, () => {
@@ -118,20 +111,12 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
   transcriptRevision(sessionId: string) {
     return readTranscriptRevisionRecord(this.db, sessionId);
   }
-  async syncHistory(
+  syncHistory(
     sessionId: string,
     messages: ConversationMessage[],
     change?: MessageDelta & ProgressUpdate,
   ) {
-    requireSessionRecord(this.db, sessionId);
-    await syncIndexedHistory({
-      change,
-      db: this.db,
-      fileLinks: this.fileLinks,
-      messages,
-      sessionId,
-      workspace: this.workspace(sessionId),
-    });
+    runTransaction(this.db, () => syncHistoryRecord(this.db, sessionId, messages, change));
   }
   history(sessionId: string): ConversationMessage[] {
     return loadMessages(this.db, sessionId);
@@ -150,11 +135,17 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
     return readToolCancellation(this.db, sessionId, callId);
   }
   appendStream(sessionId: string, event: StreamEventDraft) {
-    const { db, fileLinks } = this;
-    return appendFileLinkStream({ db, fileLinks, sessionId }, event);
+    return runTransaction(this.db, () => insertStreamEvent(this.db, sessionId, event));
   }
-  appendPlainStreams(sessionId: string, events: readonly PlainStreamEventDraft[]) {
-    return appendPlainStreams({ db: this.db, sessionId }, events);
+  appendStreams(sessionId: string, events: readonly StreamEventDraft[]) {
+    if (events.length === 0) {
+      return;
+    }
+    runTransaction(this.db, () => {
+      for (const event of events) {
+        insertStreamEvent(this.db, sessionId, event);
+      }
+    });
   }
   discardStreamSegment(inputId: number, after: number) {
     runTransaction(this.db, () => {
@@ -162,6 +153,5 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
         touchInputSessionRecord(this.db, inputId);
       }
     });
-    this.fileLinks.discardInputs([inputId]);
   }
 }

@@ -6,7 +6,8 @@ import { FileLinkProvider } from "../../../../src/app/frontend/components/FileLi
 import { HighlightedCode } from "../../../../src/app/frontend/components/HighlightedCode";
 import type { HighlightToken } from "../../../../src/app/frontend/components/HighlightedCode/background/tokenization";
 import { HighlightedLine } from "../../../../src/app/frontend/components/HighlightedCode/lines";
-import type { FilePathMatch } from "../../../../src/fileLinks/types";
+import { MarkdownView } from "../../../../src/app/frontend/components/Markdown";
+import type { FilePathMatch } from "../../../../src/contracts/fileLinks";
 interface LinkedFrame {
   code: string;
   tokens?: HighlightToken[];
@@ -15,6 +16,7 @@ interface LinkedFrame {
 }
 declare global {
   interface Window {
+    renderMarkdown: (content: string, streaming: boolean) => void;
     renderLinkedFrame: (frame: LinkedFrame) => void;
   }
 }
@@ -46,4 +48,14 @@ globalThis.window.renderLinkedFrame = ({ code, tokens, language, matches }) => {
       <LinkedRendering code={code} tokens={tokens} language={language} matches={matches} />,
     );
   });
+};
+
+globalThis.window.renderMarkdown = (content, streaming) => {
+  flushSync(() =>
+    root.render(
+      <FileLinkProvider sessionId="visible">
+        <MarkdownView content={content} streaming={streaming} />
+      </FileLinkProvider>,
+    ),
+  );
 };

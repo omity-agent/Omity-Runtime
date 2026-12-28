@@ -8,7 +8,7 @@ import {
 import type { Components, ExtraProps } from "react-markdown";
 import { css } from "styled-system/css";
 
-import type { FilePathMatch } from "../../../../fileLinks/types";
+import type { FilePathMatch } from "../../../../contracts/fileLinks";
 import { localize } from "../../i18n";
 import { localizeMatches, matchInsideNode, pathFromFileLinkHref } from "../FileLink/markdown";
 import { FileLinkMenu } from "../FileLink/Menu";

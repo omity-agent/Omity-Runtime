@@ -46,7 +46,7 @@ test.each([...geminiApis])(
       { mimeType: "image/png", src: "data:image/png;base64,aGVsbG8=", type: "image" },
       { text: "after", type: "text" },
     ]);
-    await db.syncHistory("gemini", [user, response, tool]);
+    db.syncHistory("gemini", [user, response, tool]);
     const history = db.history("gemini"),
       timeline = buildTimeline(loadTranscript(db.db, "gemini")),
       output = timeline.flatMap(({ parts }) => parts).find((part) => part.type === "tool")?.output,

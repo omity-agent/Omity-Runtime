@@ -15,11 +15,13 @@ declare global {
 }
 const mode = new URL(location.href).searchParams.get("mode"),
   longLine = "Text that wraps into several measured lines. ".repeat(6),
-  tallImage = {
+  sampleImage = (width: number, height: number) => ({
     mimeType: "image/svg+xml",
-    src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='3000'%3E%3Crect%20width='100%25'%20height='100%25'%20fill='%23303030'/%3E%3C/svg%3E",
+    src: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#303030"/></svg>`)}`,
     type: "image" as const,
-  },
+  }),
+  tallImage = sampleImage(600, 3000),
+  gallery = [sampleImage(32, 24), tallImage, sampleImage(320, 480)],
   historicalTool: TimelineMessage = {
     content: "",
     createdAt: 99,
@@ -90,7 +92,12 @@ function liveMessage(revision: number): TimelineMessage {
           key: "tool-1",
           output: {
             outputTokens: revision,
-            parts: [{ text: code, type: "text" }, ...(mode === "expand" ? [tallImage] : [])],
+            parts: [
+              ...(mode === "images" ? [sampleImage(2400, 900)] : []),
+              { text: code, type: "text" },
+              ...(mode === "expand" ? [tallImage] : []),
+              ...(mode === "images" ? gallery : []),
+            ],
           },
           phase: "running",
           type: "tool",

@@ -22,7 +22,7 @@ export function Body({
       return (
         <MarkdownView
           content={part.content}
-          fileLinks={part.fileLinks}
+          streaming={part.streaming}
           key={`content-${index.toString()}`}
           preserveLineBreaks={item.role === "user" || item.role === "system"}
         />
@@ -33,7 +33,6 @@ export function Body({
       return (
         <Reasoning
           detailKey={`${item.key}:reasoning:${index.toString()}:${latest ? "latest" : "settled"}`}
-          fileLinks={part.fileLinks}
           key={`reasoning-${index.toString()}-${latest ? "latest" : "settled"}`}
           latest={latest}
           part={part}

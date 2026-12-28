@@ -28,7 +28,7 @@ test.each(["", "unsent draft"])(
   "fork continues without submitting the composer: %j",
   async (draft) => {
     using target = makeDb();
-    await prepareFork(target, assistantMessage("previous answer"));
+    prepareFork(target, assistantMessage("previous answer"));
     writeComposerDraftRecord(target.db, "target", draft, 2);
     using fixture = agentFixture({ db: target });
     const before = target.history("target").filter((message) => message.role === "user");
@@ -47,7 +47,7 @@ test("fork resumes pending tools before requesting the model", async () => {
   using target = makeDb();
   const execute = mock(() => "echoed"),
     echo = emptyTool("echo", execute);
-  await prepareFork(
+  prepareFork(
     target,
     assistantMessage([{ input: {}, toolCallId: "echo-call", toolName: "echo", type: "tool-call" }]),
     emptySessionDefinition(),
@@ -70,7 +70,7 @@ test.each(["responses-sse", "codex"] as const)(
     if (adapter === "codex") {
       definition.prefix.model = { adapter, model: "test" };
     }
-    await prepareFork(db, assistantMessage("answer"), definition);
+    prepareFork(db, assistantMessage("answer"), definition);
     branch(db, "target", "nested");
     for (const sessionId of ["source", "target", "nested"]) {
       const settings = restoreSessionOverrides(
@@ -95,7 +95,7 @@ test.each(["responses-sse", "codex"] as const)(
     }
   },
 );
-async function prepareFork(
+function prepareFork(
   db: ReturnType<typeof makeDb>,
   response: AssistantMessage,
   definition = emptySessionDefinition(),
@@ -104,7 +104,7 @@ async function prepareFork(
   db.resetSession("source", workspace, [], definition);
   db.appendUser("source", "first user");
   db.consumeInput("source", required(db.nextInput("source")));
-  await db.syncHistory("source", [...db.history("source"), response, ...(result ? [result] : [])]);
+  db.syncHistory("source", [...db.history("source"), response, ...(result ? [result] : [])]);
   branch(
     db,
     "source",

@@ -1,4 +1,5 @@
 transcript:
+  maxConcurrentLinkRequests: 2
   bufferSize: 384
   followThreshold: 48
   minimumScrollbarWidthPx: 16

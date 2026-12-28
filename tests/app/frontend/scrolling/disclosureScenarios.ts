@@ -86,10 +86,14 @@ export async function expandTallTool(session: BrowserSession) {
     return {
       contentHeight: contentRect.height,
       contentVisible: contentRect.bottom > viewport.top && contentRect.top < viewport.bottom,
+      imageHeight: content.querySelector("img")?.clientHeight,
       rowHeight: row.getBoundingClientRect().height,
+      viewportHeight: viewport.height,
     };
   });
-  expect(state.rowHeight).toBeGreaterThan(600);
-  expect(state.contentHeight).toBeGreaterThan(600);
+  expect(state.rowHeight).toBeGreaterThan(state.viewportHeight);
+  expect(state.contentHeight).toBeGreaterThan(state.viewportHeight);
+  expect(state.imageHeight).toBeGreaterThan(0);
+  expect(state.imageHeight).toBeLessThan(state.viewportHeight);
   expect(state.contentVisible).toBe(true);
 }

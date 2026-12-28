@@ -1,5 +1,4 @@
 import { batchLengthAt } from "../../../../contracts/transcript/batchBoundary";
-import type { FileLinkSet } from "../../../../fileLinks/types";
 import { groupAssistantMessages } from "../grouping";
 import type { DisplayEvent, DisplayMessage, ReasoningTranslation } from "../projection";
 import { ToolCallIndex } from "../tool/correlation";
@@ -9,12 +8,10 @@ const projections = new WeakMap<DisplayMessage[], ReturnType<typeof prepare>>();
 export function projectPersistedHistory(
   messages: DisplayMessage[],
   events: DisplayEvent[],
-  links: FileLinkSet[],
   translations: ReasoningTranslation[],
 ) {
   return projections.getOrInsertComputed(messages, prepare)(
     events.filter(({ kind }) => kind === "tool_started" || kind === "tool_finished"),
-    links,
     translations,
   );
 }
@@ -36,29 +33,24 @@ function prepare(messages: DisplayMessage[]) {
     }
   }
   let previous: ReturnType<typeof render> | undefined;
-  return (events: DisplayEvent[], links: FileLinkSet[], translations: ReasoningTranslation[]) => {
+  return (events: DisplayEvent[], translations: ReasoningTranslation[]) => {
     if (
       !previous ||
-      previous.links !== links ||
       previous.translations !== translations ||
       previous.events.length !== events.length ||
       events.some((event, index) => event.id !== previous?.events[index]?.id)
     ) {
-      previous = render(events, links, translations);
+      previous = render(events, translations);
     }
     return previous;
   };
-  function render(
-    events: DisplayEvent[],
-    links: FileLinkSet[],
-    translations: ReasoningTranslation[],
-  ) {
+  function render(events: DisplayEvent[], translations: ReasoningTranslation[]) {
     const lifecycle = toolCallLifecycle(events, outputs),
       history = groupAssistantMessages(
         visible.map(({ message, complete }) =>
-          persistedTimelineMessage(message, complete, lifecycle, links, translations),
+          persistedTimelineMessage(message, complete, lifecycle, translations),
         ),
       );
-    return { calls, events, history, inputs, lifecycle, links, sources, translations };
+    return { calls, events, history, inputs, lifecycle, sources, translations };
   }
 }

@@ -6,9 +6,9 @@ const [
   incomingMessages,
   modelProvider,
   modelRequests,
-  fileSources,
   historySync,
   streamEvents,
+  invocations,
   largeOutput,
   tokenizer,
 ] = await Promise.all([
@@ -16,9 +16,9 @@ const [
   import("../../../src/infrastructure/model/messages/decode"),
   import("../../../src/infrastructure/model/provider"),
   import("../../../src/infrastructure/model/request"),
-  import("../../../src/infrastructure/database/indexing/messageSources"),
   import("../../../src/infrastructure/database/records/transcript/messages/sync"),
   import("../../../src/runtime/stream/model"),
+  import("../../../src/runtime/stream/invocations"),
   import("../../../src/infrastructure/toolbox/largeOutput"),
   import("../../../src/domain/conversation/tokenizer"),
 ]);
@@ -28,15 +28,14 @@ export class FunctionTracing {
     const originals = {
       buildModel: modelProvider.buildAiModel,
       countTokens: tokenizer.countTokens,
-      fileSources: fileSources.messageFileLinkSources,
       fromModel: incomingMessages.assistantResponse,
       options: modelProvider.conversationRequestOptions,
       output: largeOutput.redirectLargeToolOutput,
       request: modelRequests.streamAiModel,
       stream: streamEvents.recordModelStreamPart,
-      sync: historySync.prepareMessageDelta,
+      sync: historySync.applyMessageDelta,
       toModel: outgoingMessages.toModelMessages,
-      toolStarted: streamEvents.recordToolStarted,
+      toolStarted: invocations.recordToolStarted,
     };
     try {
       const probes = [
@@ -53,17 +52,12 @@ export class FunctionTracing {
             this.wrap(originals.stream, "模型流收尾及事件处理"),
           ),
         () =>
-          spyOn(streamEvents, "recordToolStarted").mockImplementation(
+          spyOn(invocations, "recordToolStarted").mockImplementation(
             this.wrap(originals.toolStarted, "工具启动状态记录"),
           ),
         () =>
-          spyOn(historySync, "prepareMessageDelta").mockImplementation((...args) => {
-            const prepared = this.wrap(originals.sync, "增量消息序列化")(...args);
-            return { ...prepared, commit: this.wrap(prepared.commit, "增量消息落库") };
-          }),
-        () =>
-          spyOn(fileSources, "messageFileLinkSources").mockImplementation(
-            this.wrap(originals.fileSources, "提取消息文件链接文本"),
+          spyOn(historySync, "applyMessageDelta").mockImplementation(
+            this.wrap(originals.sync, "增量消息落库"),
           ),
         () =>
           spyOn(largeOutput, "redirectLargeToolOutput").mockImplementation(

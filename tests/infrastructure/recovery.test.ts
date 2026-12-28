@@ -26,21 +26,21 @@ test("recovery preserves pending work while normalizing an interrupted run", () 
   ]);
   expect(db.control("123")).toBe("pause");
 });
-test("recovery completes a persisted cancel and removes only its run data", async () => {
+test("recovery completes a persisted cancel and removes only its run data", () => {
   using db = makeDb();
   db.resetSession("123", workspace);
   const root = db.appendUser("123", "取消我"),
     appended = db.appendUser("123", "也取消我");
   db.consumeInput("123", required(db.nextInput("123")));
   const before = db.transcriptRevision("123");
-  await db.appendStream("123", {
+  db.appendStream("123", {
     inputId: root,
     kind: "assistant_text_delta",
     messageId: "message-1",
     partId: "text-1",
     value: "partial",
   });
-  await db.appendStream("123", {
+  db.appendStream("123", {
     inputId: appended,
     kind: "assistant_text_delta",
     messageId: "message-2",

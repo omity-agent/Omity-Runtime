@@ -6,6 +6,7 @@ import {
   composerDraftBody,
   controlBody,
   fileLinkActionBody,
+  fileLinkProbeBody,
   forkMaterializationBody,
   profileBody,
   reasoningTranslationBody,
@@ -89,6 +90,11 @@ export function createApi(
     "/api/sessions/:sessionId/file-links/activate": {
       POST: json(fileLinkActionBody, ({ path, action }, request) =>
         controller.activateFileLink(sessionId(request), path, action),
+      ),
+    },
+    "/api/sessions/:sessionId/file-links/probe": {
+      POST: json(fileLinkProbeBody, ({ text }, request) =>
+        controller.probeFileLinks(sessionId(request), text, request.signal),
       ),
     },
     "/api/sessions/:sessionId/fork/materialize": {

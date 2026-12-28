@@ -1,9 +1,7 @@
 import { z } from "zod";
 
-import { fileLinkSetSchema } from "../../fileLinks/types";
 import { toolOutputSnapshotSchema } from "../conversation/toolContent";
 const streamEventBaseSchema = z.object({
-  fileLinkAdditions: z.array(fileLinkSetSchema).optional(),
   id: z.number().int().positive(),
   inputId: z.number().int().positive(),
   messageId: z.string().min(1),
@@ -54,4 +52,3 @@ export type StreamEventDraft = {
 }[StreamEventKind];
 type TextKind = "assistant_text_delta" | "assistant_reasoning_delta";
 export type TextStreamEventDraft = Extract<StreamEventDraft, { kind: TextKind }>;
-export type PlainStreamEventDraft = Exclude<StreamEventDraft, { kind: TextKind }>;

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { rejects } from "node:assert/strict";
+import { join } from "node:path";
 
 import { loadTranscript, resumeTranscript } from "../../src/app/transcript";
 import { assistantMessage } from "../../src/domain/conversation/messages";
@@ -31,7 +31,7 @@ test("a failed progress insert rolls back queue delivery, history and events bef
   expect(db.transcriptRevision("target")).toBe(revision);
   expect(events).toEqual([]);
 });
-test("stale progress cannot publish messages over a competing commit", async () => {
+test("stale progress cannot publish messages over a competing commit", () => {
   const handles = makeDatabases(2);
   using db = required(handles[0]),
     other = required(handles[1]);
@@ -46,7 +46,7 @@ test("stale progress cannot publish messages over a competing commit", async () 
     runId,
     version,
   });
-  await rejects(
+  expect(() =>
     db.syncHistory("target", [...db.history("target"), assistantMessage("stale")], {
       next: { kind: "model" },
       position: 1,
@@ -54,7 +54,7 @@ test("stale progress cannot publish messages over a competing commit", async () 
       runId,
       version,
     }),
-  );
+  ).toThrow();
   expect(db.history("target").map((m) => m.content)).toEqual(["hello"]);
   const saved = required(db.readProgress(runId));
   saved.action.outputs?.pop();
@@ -78,12 +78,12 @@ test("a rejected hook checkpoint does not consume the session quota", () => {
   expect(advance(0).next.kind).toBe("model");
   expect(advance(1).next.kind).toBe("done");
 });
-test("each session resumes its own durable deltas and rewrites only the changed suffix", async () => {
+test("sessions with missing workspaces replay their own deltas and rewrite only the changed suffix", () => {
   const handles = makeDatabases(2);
   using db = required(handles[0]),
     reader = required(handles[1]);
   const start = (id: string) => {
-      db.createSession(id, workspace);
+      db.createSession(id, join(workspace, crypto.randomUUID()));
       const inputId = db.appendUser(id, id);
       db.consumeInput(id, required(db.nextInput(id)));
       return inputId;
@@ -95,14 +95,14 @@ test("each session resumes its own durable deltas and rewrites only the changed 
       kind: "assistant_text_delta",
       messageId: "message",
       partId: "text",
-      value: "answer",
+      value: "src/answer.ts\n",
     } as const,
-    left = await db.appendStream("first", { ...delta, inputId }),
-    right = await db.appendStream("second", { ...delta, inputId: other });
+    left = db.appendStream("first", { ...delta, inputId }),
+    right = db.appendStream("second", { ...delta, inputId: other });
   expect(left.id).toBe(base + 1);
   expect(right.id).toBe(left.id);
   expect(resumeTranscript(reader.db, "first", base).deltas).toEqual([left]);
-  await db.syncHistory("first", [...db.history("first"), assistantMessage("answer")]);
+  db.syncHistory("first", [...db.history("first"), assistantMessage("answer")]);
   db.setControl("first", "pause");
   expect(resumeTranscript(reader.db, "first", base).deltas).toEqual([]);
   expect(loadTranscript(reader.db, "first", base)).toMatchObject({

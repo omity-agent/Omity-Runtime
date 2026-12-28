@@ -11,9 +11,10 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { SKIP, visit } from "unist-util-visit";
 
-import type { FilePathMatch } from "../../../../fileLinks/types";
+import type { FilePathMatch } from "../../../../contracts/fileLinks";
 import { normalizeCodeMatches, normalizeLineBreaks } from "../../lineBreaks";
 import { fileLinkRemark } from "../FileLink/markdown";
+import { useFileLinks } from "../FileLink/useFileLinks";
 import { region, rendered } from "./proseLayout";
 import { blockComponents, inlineComponents, MarkdownContext, noFileLinks } from "./Renderers";
 import { MarkdownSource, MarkdownSourceContext } from "./Source";
@@ -26,14 +27,18 @@ const markdownPlugins = [
   markdownRehypePlugins = [rehypeKatex];
 export function MarkdownView({
   content,
-  fileLinks = noFileLinks,
+  fileLinks: suppliedLinks,
+  streaming,
   preserveLineBreaks = false,
 }: {
   content: string;
   fileLinks?: FilePathMatch[];
+  streaming?: boolean;
   preserveLineBreaks?: boolean;
 }) {
-  const normalized = useMemo(() => {
+  const detected = useFileLinks(suppliedLinks ? "" : content, streaming),
+    fileLinks = suppliedLinks ?? detected ?? noFileLinks,
+    normalized = useMemo(() => {
       const result = normalizeCodeMatches(content, fileLinks);
       return {
         content: result.code,

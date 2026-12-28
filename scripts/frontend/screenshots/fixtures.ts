@@ -117,6 +117,9 @@ export function serveSamples(
     if (!pathname.startsWith("/api/")) {
       return route.continue();
     }
+    if (method === "POST" && pathname === `${sessionApi}/file-links/probe`) {
+      return route.fulfill({ json: [] });
+    }
     if (method === "GET") {
       if (pathname === "/api/events/state" || pathname === `${sessionApi}/events/content`) {
         return route.fulfill({ status: 204 });

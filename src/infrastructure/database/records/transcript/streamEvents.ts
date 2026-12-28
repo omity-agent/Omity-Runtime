@@ -1,9 +1,9 @@
 import type { Database } from "bun:sqlite";
 
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 
 import type { StreamEvent, StreamEventDraft } from "../../../../domain/execution/streamEvent";
-import { activeStreams, fileLinkSets } from "../../schema";
+import { activeStreams } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
 import { appendDelta } from "./journal";
 export function insertStreamEvent(
@@ -67,11 +67,6 @@ export function insertUserBoundaryEvent(db: Database, sessionId: string, inputId
 }
 export function deleteStreamSegment(db: Database, inputId: number, after: number) {
   const orm = sessionDatabase(db),
-    segment = and(eq(activeStreams.inputId, inputId), gt(activeStreams.id, after)),
-    owners = orm.select({ ownerId: activeStreams.messageId }).from(activeStreams).where(segment);
-  orm
-    .delete(fileLinkSets)
-    .where(and(eq(fileLinkSets.inputId, inputId), inArray(fileLinkSets.ownerId, owners)))
-    .run();
+    segment = and(eq(activeStreams.inputId, inputId), gt(activeStreams.id, after));
   return orm.delete(activeStreams).where(segment).run().changes;
 }

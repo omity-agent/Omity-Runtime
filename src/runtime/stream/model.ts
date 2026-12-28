@@ -1,14 +1,12 @@
-import type { pendingToolBatch } from "../../agent/toolBatch";
 import { appendReasoningDelta, flushReasoning } from "../../domain/conversation/reasoning";
 import type { ModelStreamEvent } from "../../domain/execution/modelStream";
-import { freeformCallInput, toolValueText } from "../../domain/tools/arguments";
 import type { HostContext } from "../context";
 import type { StreamLogState } from "../stream";
-import { recordInvocation, toolStartEvents } from "./invocations";
+import { recordInvocation } from "./invocations";
 import { sequentialPart } from "./parts";
 import type { TextStreamWriter } from "./textWriter";
-type StreamContext = Pick<HostContext, "db" | "observer" | "sessionId" | "settings">;
-export async function recordModelStreamPart(
+type StreamContext = Pick<HostContext, "db" | "observer" | "sessionId">;
+export function recordModelStreamPart(
   ctx: StreamContext,
   inputId: number,
   event: ModelStreamEvent,
@@ -32,7 +30,7 @@ export async function recordModelStreamPart(
       return;
     }
     const { messageId } = state.parts;
-    await writer.add({
+    writer.add({
       inputId,
       kind: "assistant_reasoning_delta",
       messageId,
@@ -48,7 +46,7 @@ export async function recordModelStreamPart(
         part.type === "reasoning-delta"
           ? appendReasoningDelta(part.id, part.text, state.parts.reasoning)
           : part.text;
-    await writer.add({
+    writer.add({
       inputId,
       kind,
       messageId,
@@ -59,22 +57,6 @@ export async function recordModelStreamPart(
       ctx.observer?.token?.(ctx.sessionId, inputId, part.text);
     }
   } else {
-    await recordInvocation(ctx, inputId, event, state.parts, writer);
+    recordInvocation(ctx, inputId, event, state.parts, writer);
   }
-}
-export function recordToolStarted(
-  ctx: StreamContext,
-  calls: ReturnType<typeof pendingToolBatch>,
-  inputId: number,
-) {
-  const events = calls.flatMap((call) => {
-    if (ctx.db.toolCancellation(ctx.sessionId, call.toolCallId) !== undefined) {
-      return [];
-    }
-    return toolStartEvents(ctx, inputId, call.toolCallId, call.toolName, () => {
-      const raw = freeformCallInput(call);
-      return { argumentsText: raw ?? toolValueText(call.input), freeform: raw !== undefined };
-    });
-  });
-  ctx.db.appendPlainStreams(ctx.sessionId, events);
 }

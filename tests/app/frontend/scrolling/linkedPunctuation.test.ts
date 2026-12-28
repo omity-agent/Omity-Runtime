@@ -1,8 +1,11 @@
 import { afterAll, expect, test } from "bun:test";
 import { resolve } from "node:path";
 
+import { expect as browserExpect } from "playwright/test";
+
 import { createCodeHighlighter } from "../../../../src/app/frontend/components/HighlightedCode/background/tokenization";
-import type { FilePathMatch } from "../../../../src/fileLinks/types";
+import { fileLinkProbeBody } from "../../../../src/contracts/commands";
+import type { FilePathMatch } from "../../../../src/contracts/fileLinks";
 import { browserFixture, settleLayout } from "./browserSession";
 const session = browserFixture({ entrypoint: resolve(import.meta.dir, "streamingPage.html") }),
   paths = [
@@ -88,4 +91,36 @@ test("file path underlines follow each syntax fragment's text color", async () =
     expect(fragment.decoration).toContain("underline");
     expect(fragment.underline).toBe(fragment.color);
   }
+}, 30_000);
+
+test("link probes follow complete lines, not obsolete or unfinished text", async () => {
+  await using page = await session.open("append");
+  const release = Promise.withResolvers<void>(),
+    requests: string[] = [],
+    links = page.locator("#linked-rendering button"),
+    render = (content: string, streaming = true) =>
+      page.evaluate((args) => globalThis.window.renderMarkdown(args.content, args.streaming), {
+        content,
+        streaming,
+      });
+  await page.route("**/file-links/probe", async (route) => {
+    const { text } = fileLinkProbeBody.parse(route.request().postDataJSON()),
+      path = text.trim();
+    requests.push(text);
+    if (path === "old.ts") await release.promise;
+    await route.fulfill({
+      json: [{ kind: "file", path, position: { start: 0, end: path.length } }],
+    });
+  });
+  try {
+    await render("old.ts\n");
+    await browserExpect.poll(() => requests.length).toBe(1);
+    await render("one.ts\r\ntw");
+    await browserExpect(links).toHaveText(["one.ts"]);
+  } finally {
+    release.resolve();
+  }
+  await render("one.ts\r\ntwo.ts", false);
+  await browserExpect(links).toHaveText(["one.ts", "two.ts"]);
+  expect(requests).toEqual(["old.ts\n", "one.ts\r\n", "two.ts"]);
 }, 30_000);

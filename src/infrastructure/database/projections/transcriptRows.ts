@@ -20,7 +20,6 @@ export function transcriptEvents(db: Database, sessionId: string) {
           cause: parsed.error,
         });
       }
-      delete parsed.data.fileLinkAdditions;
       return parsed.data;
     });
 }

@@ -1,5 +1,3 @@
-import type { FileLinkSet } from "../../../../fileLinks/types";
-import { linksFor } from "../build/fileLinks";
 import type { DisplayEvent, DisplayToolCall, DisplayToolOutput, TimelinePart } from "../projection";
 type ToolLifecycle = { phase: "running" } | { output: DisplayToolOutput; phase: "completed" };
 export function toolCallLifecycle(events: DisplayEvent[], outputs: Map<string, DisplayToolOutput>) {
@@ -23,18 +21,17 @@ export function toolTimelinePart(
   key: string,
   initial: "pending" | "streaming",
   lifecycle: ToolStates,
-  fileLinks: FileLinkSet[],
 ): Extract<TimelinePart, { type: "tool" }> {
   const state = lifecycle.get(call.id),
     part = {
-      call: { ...call, ...linksFor(fileLinks, call.id, "tool_input") },
+      call,
       key,
       type: "tool" as const,
     };
   return state?.phase === "completed"
     ? {
         ...part,
-        output: { ...state.output, ...linksFor(fileLinks, call.id, "tool_output") },
+        output: state.output,
         phase: "completed",
       }
     : { ...part, phase: state?.phase ?? initial };

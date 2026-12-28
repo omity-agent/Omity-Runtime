@@ -1,5 +1,4 @@
 import { Batcher } from "@tanstack/pacer/batcher";
-import { limitAsync } from "es-toolkit";
 import { z } from "zod";
 
 import transcript from "#settings/runtime/transcript.yaml";
@@ -14,29 +13,23 @@ const { stream } = z
     }),
   })
   .parse(transcript);
-export class TextStreamWriter implements AsyncDisposable {
+export class TextStreamWriter implements Disposable {
   private readonly batch: Batcher<TextStreamEventDraft>;
-  private readonly failed = new AbortController();
   private firstQueuedAt = 0;
-  private writing = Promise.resolve();
   readonly signal: AbortSignal;
   constructor({ db, sessionId }: Pick<HostContext, "db" | "sessionId">, signal: AbortSignal) {
-    this.signal = AbortSignal.any([signal, this.failed.signal]);
-    const write = limitAsync(async (drafts: TextStreamEventDraft[]) => {
-      try {
-        for (const event of coalesce(drafts)) {
-          if (this.signal.aborted) {
-            break;
-          }
-          await db.appendStream(sessionId, event);
-        }
-      } catch (error) {
-        this.failed.abort(error);
-      }
-    }, 1);
-    this.batch = new Batcher(
+    const failed = new AbortController();
+    this.signal = AbortSignal.any([signal, failed.signal]);
+    this.batch = new Batcher<TextStreamEventDraft>(
       (drafts) => {
-        this.writing = write(drafts);
+        if (this.signal.aborted) {
+          return;
+        }
+        try {
+          db.appendStreams(sessionId, coalesce(drafts));
+        } catch (error) {
+          failed.abort(error);
+        }
       },
       {
         maxSize: stream.batchSize,
@@ -44,7 +37,7 @@ export class TextStreamWriter implements AsyncDisposable {
       },
     );
   }
-  async add(event: TextStreamEventDraft) {
+  add(event: TextStreamEventDraft) {
     if (!event.value || this.signal.aborted) {
       return;
     }
@@ -52,16 +45,14 @@ export class TextStreamWriter implements AsyncDisposable {
       this.firstQueuedAt = performance.now();
     }
     this.batch.addItem(event);
-    await this.writing;
+    this.signal.throwIfAborted();
   }
-  async flush() {
+  flush() {
     this.batch.flush();
-    await this.writing;
+    this.signal.throwIfAborted();
   }
-  async [Symbol.asyncDispose]() {
+  [Symbol.dispose]() {
     this.batch.cancel();
-    await this.writing;
-    this.failed.signal.throwIfAborted();
   }
 }
 function coalesce(drafts: TextStreamEventDraft[]) {

@@ -29,10 +29,10 @@ toolboxes:
     enabled: true
     defer_loading: false
     name: subagent
-    description: 子代理拥有与你相同的能力。该工具会在其终止后输出回答正文。
+    description: 子代理拥有与你相同的能力。对子代理来说，你的角色是 User，子代理无法直接看到你收到的 User Massages。
     parameters:
       prompt:
-        description: 不要重复发送系统提示词、Skills、项目文档等子代理自己能看的内容。
+        description: 语言不限，格式不限。不应复述系统提示词、Skills、项目文档等子代理自己能看的内容，不应复述对子代理来说已知的规则（比如：“请遵循 Skill 要求”）。
       id:
         description: 留空时新建，指定时继续对话。
   update_title:

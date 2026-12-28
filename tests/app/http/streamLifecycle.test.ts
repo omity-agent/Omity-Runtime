@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 
 import { nextWireEvent, readEventWire } from "../frontend/events/wireReader";
-import { liveApplication } from "./liveApplication";
+import { json, liveApplication } from "./liveApplication";
 test("HTTP shutdown closes pending reads from an active event stream", async () => {
   let disconnected: Promise<PromiseSettledResult<{ done?: boolean }>[]>;
   {
@@ -40,7 +41,7 @@ test("content SSE replays missed deltas before resuming the live session", async
           partId: "text",
           value,
         }),
-      missed = await append("first");
+      missed = append("first");
     await using wire = readEventWire(
       await fetch(`${app.url}/api/sessions/${id}/events/content`, {
         headers: { "Last-Event-ID": transcriptRevision.toString() },
@@ -48,9 +49,28 @@ test("content SSE replays missed deltas before resuming the live session", async
     );
     expect(JSON.parse((await nextWireEvent(wire)).data) as unknown).toEqual(missed);
     expect((await nextWireEvent(wire)).type).toBe("sync");
-    const live = await append("second");
+    const live = append("second");
     expect(JSON.parse((await nextWireEvent(wire)).data) as unknown).toEqual(live);
   } finally {
     finish.resolve();
   }
+});
+
+test("file links reflect the current session workspace without revising the transcript", async () => {
+  await using app = liveApplication();
+  const name = "lib/notes.ts",
+    text = "前言\r\n" + name,
+    { id } = await app.createSession({ message: text }),
+    endpoint = `${app.url}/api/sessions/${id}/file-links/probe`,
+    probe = async (): Promise<unknown> => (await fetch(endpoint, json({ text }))).json();
+  await app.waitForRun(id);
+  const revision = app.controller.transcript(id).transcriptRevision;
+  expect(await probe()).toEqual([]);
+  const path = join(app.root, name);
+  await Bun.write(path, "export {};");
+  expect(await probe()).toMatchObject([
+    { kind: "file", path, position: { start: text.indexOf(name), end: text.length } },
+  ]);
+  expect(app.controller.transcript(id).transcriptRevision).toBe(revision);
+  expect((await fetch(endpoint, json({ text, workspace: app.root }))).status).toBe(400);
 });

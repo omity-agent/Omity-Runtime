@@ -55,7 +55,6 @@ flowchart LR
 export const transcript: TranscriptResponse = {
   control: "running",
   events: [],
-  fileLinks: [],
   messageOffset: 0,
   messages: [
     message(1, 1, "user", "检查这批导星帧有无曝光饱和。"),

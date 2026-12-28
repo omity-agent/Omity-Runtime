@@ -2,7 +2,7 @@ import { chunkBy } from "es-toolkit";
 import { Fragment } from "react";
 import { css } from "styled-system/css";
 
-import type { FilePathMatch } from "../../../../fileLinks/types";
+import type { FilePathMatch } from "../../../../contracts/fileLinks";
 import type { HighlightToken } from "../HighlightedCode/background/tokenization";
 import { FileLinkMenu } from "./Menu";
 const pathText = css({ textStyle: "pathUnderline" });

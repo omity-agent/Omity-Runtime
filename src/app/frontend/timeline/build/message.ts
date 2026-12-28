@@ -1,17 +1,13 @@
-import type { FileLinkSet } from "../../../../fileLinks/types";
 import type { DisplayMessage, ReasoningTranslation, TimelineMessage } from "../projection";
 import { displayToolCallKey } from "../tool/correlation";
 import { type ToolStates, toolTimelinePart } from "../tool/lifecycle";
-import { linksFor } from "./fileLinks";
 export function persistedTimelineMessage(
   message: DisplayMessage,
   complete: boolean,
   lifecycle: ToolStates,
-  fileLinks: FileLinkSet[],
   reasoningTranslations: ReasoningTranslation[],
 ): TimelineMessage {
   const contentParts = message.contentParts ?? (message.content.trim() ? [message.content] : []);
-  let offset = 0;
   return {
     content: message.content,
     ...(message.copyContent === undefined ? {} : { copyContent: message.copyContent }),
@@ -25,7 +21,6 @@ export function persistedTimelineMessage(
         ? [
             {
               content: message.reasoning,
-              ...linksFor(fileLinks, message.sourceId, "reasoning"),
               ...(message.sourceId ? { messageId: message.sourceId } : {}),
               translations: reasoningTranslations.filter(
                 (translation) => translation.source === message.reasoning,
@@ -34,21 +29,11 @@ export function persistedTimelineMessage(
             } as const,
           ]
         : []),
-      ...contentParts.flatMap((content) => {
-        const range = { content, offset };
-        offset += content.length;
-        return content.trim()
-          ? [
-              {
-                content,
-                ...linksFor(fileLinks, message.sourceId, "content", range),
-                type: "content" as const,
-              },
-            ]
-          : [];
-      }),
+      ...contentParts
+        .filter((content) => content.trim())
+        .map((content) => ({ content, type: "content" as const })),
       ...message.toolCalls.map((call) => ({
-        ...toolTimelinePart(call, displayToolCallKey(call), "pending", lifecycle, fileLinks),
+        ...toolTimelinePart(call, displayToolCallKey(call), "pending", lifecycle),
         batch: { complete, messageId: message.id },
       })),
     ],

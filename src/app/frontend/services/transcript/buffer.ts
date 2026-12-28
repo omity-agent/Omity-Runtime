@@ -2,17 +2,14 @@ import type {
   TranscriptResponse,
   TranscriptSnapshot,
 } from "../../../../contracts/transcript/records";
-import type { FileLinkSet } from "../../../../fileLinks/types";
 import { localize } from "../../i18n";
 import { buildTimeline, type DisplayEvent, type TimelineMessage } from "../../timeline";
-import { linkKey } from "../../timeline/build/fileLinks";
 export interface TranscriptData extends TranscriptSnapshot {
   view: TimelineMessage[];
 }
 export const emptyTranscriptData: TranscriptData = {
   control: "running",
   events: [],
-  fileLinks: [],
   messages: [],
   queue: [],
   reasoningTranslations: [],
@@ -50,11 +47,9 @@ export class TranscriptBuffer {
       this.discardThrough(revision);
       return current;
     }
-    const links = accepted.flatMap((event) => event.fileLinkAdditions ?? []),
-      updated = {
+    const updated = {
         ...snapshot,
         events: accepted.length > 0 ? [...snapshot.events, ...accepted] : snapshot.events,
-        fileLinks: appendLinks(snapshot.fileLinks, links),
         transcriptRevision: revision,
       },
       view = buildTimeline(updated);
@@ -83,16 +78,4 @@ function restore({ messageOffset, ...snapshot }: TranscriptResponse, current?: T
         ? current.messages
         : [...current.messages.slice(0, messageOffset), ...snapshot.messages],
   };
-}
-function appendLinks(current: FileLinkSet[], additions: FileLinkSet[]) {
-  if (additions.length === 0) {
-    return current;
-  }
-  const sets = new Map(current.map((link) => [linkKey(link), link]));
-  for (const link of additions) {
-    const key = linkKey(link),
-      previous = sets.get(key);
-    sets.set(key, previous ? { ...link, matches: [...previous.matches, ...link.matches] } : link);
-  }
-  return [...sets.values()];
 }

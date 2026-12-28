@@ -5,7 +5,6 @@ import {
   submissionForm,
 } from "../../../contracts/composition/submission";
 import {
-  activatedFileResponseSchema,
   type BootstrapResponse,
   bootstrapResponseSchema,
   cleanupResponseSchema,
@@ -24,7 +23,6 @@ import {
 } from "../../../contracts/results";
 import { transcriptBaseHeader } from "../../../contracts/transcript/records";
 import type { ControlCommand } from "../../../domain/session/control";
-import type { FileLinkAction } from "../../../fileLinks/types";
 import type { ReasoningTranslation } from "../timeline";
 import { apiPath, request } from "./httpTransport";
 export type { SessionInfo } from "../../../contracts/events";
@@ -87,13 +85,6 @@ export async function loadPredictions(sessionId: string, signal?: AbortSignal) {
     method: "GET",
     sessionId,
     signal,
-  });
-}
-export async function activateFileLink(sessionId: string, path: string, action: FileLinkAction) {
-  return request("/api/sessions/:sessionId/file-links/activate", activatedFileResponseSchema, {
-    body: { action, path },
-    method: "POST",
-    sessionId,
   });
 }
 export function contentEvents(sessionId: string) {

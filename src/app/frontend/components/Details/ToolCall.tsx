@@ -1,33 +1,32 @@
 import { Wrench } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { css } from "styled-system/css";
+import { css, cx } from "styled-system/css";
 
 import { toolPartText } from "../../../../domain/conversation/content";
 import type { ToolOutputSnapshot } from "../../../../domain/conversation/toolContent";
-import { formatToolInput } from "../../../../fileLinks/toolInput";
-import type { FilePathMatch } from "../../../../fileLinks/types";
+import { formatToolInput } from "../../../../domain/tools/toolInput";
 import { formatTokens } from "../../presentation/tokenUnits";
 import { canCancelToolCall, type TimelinePart } from "../../timeline";
-import { linksInRange } from "../../timeline/build/fileLinks";
 import { CopyButton } from "../Chat/messages/CopyButton";
 import { ForkButton } from "../Chat/messages/ForkButton";
+import { useFileLinks } from "../FileLink/useFileLinks";
 import { HighlightedCode } from "../HighlightedCode";
 import { Frame } from "./Frame";
+import { OutputImages } from "./OutputImages";
 import { useToolAccessory } from "./ToolAccessory";
 const ioGrid = css({
     display: "grid",
     gap: "3",
-    gridTemplateColumns: {
-      base: "minmax(0, 1fr)",
-      xl: "repeat(2, minmax(0, 1fr))",
-    },
+    gridTemplateColumns: "minmax(0, 1fr)",
     minWidth: "0",
     padding: "3",
   }),
+  split = css({ xl: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }),
   ioPanel = css({
     alignContent: "start",
     display: "grid",
     gap: "2",
+    gridTemplateColumns: "minmax(0, 1fr)",
     minWidth: "0",
   }),
   panelTitle = css({
@@ -49,8 +48,7 @@ const ioGrid = css({
     minHeight: "toolOutputMinimum",
     whiteSpace: "pre-wrap",
     wordBreak: "break-word",
-  }),
-  outputImage = css({ display: "block", height: "auto", maxWidth: "full" });
+  });
 export function ToolCall({
   part,
   latest,
@@ -62,6 +60,7 @@ export function ToolCall({
 }) {
   const { t } = useTranslation("conversation"),
     { batch, call, output, phase } = part,
+    hasImages = output?.parts.some((item) => item.type === "image"),
     cancellable = canCancelToolCall(phase, call.providerExecuted),
     frameAccessory = useToolAccessory({
       callId: call.id,
@@ -79,7 +78,7 @@ export function ToolCall({
       title={call.name}
       tone="tool"
     >
-      <div className={ioGrid}>
+      <div className={cx(ioGrid, !hasImages && split)}>
         <Panel
           source="input"
           providerExecuted={call.providerExecuted}
@@ -87,7 +86,7 @@ export function ToolCall({
           tokens={call.inputTokens}
           latest={latest}
           content={formatToolInput(call)}
-          fileLinks={call.fileLinks}
+          streaming={phase === "streaming"}
           language={call.rawInput === undefined ? "yaml" : "plaintext"}
         />
         {output || phase === "running" ? (
@@ -97,7 +96,6 @@ export function ToolCall({
             tokens={output ? (output.outputTokens ?? 0) : undefined}
             latest={latest}
             content={output?.parts}
-            fileLinks={output?.fileLinks}
             language={call.providerExecuted ? "yaml" : undefined}
           />
         ) : null}
@@ -107,7 +105,7 @@ export function ToolCall({
 }
 function Panel({
   content,
-  fileLinks,
+  streaming,
   language,
   latest,
   messageId,
@@ -116,7 +114,7 @@ function Panel({
   tokens,
 }: {
   content?: string | ToolOutputSnapshot["parts"];
-  fileLinks?: FilePathMatch[];
+  streaming?: boolean;
   language?: string;
   latest: boolean;
   messageId?: number;
@@ -125,7 +123,7 @@ function Panel({
   tokens?: number;
 }) {
   const { t } = useTranslation("conversation"),
-    { text, blocks } = panelContent(content, fileLinks);
+    { text, blocks } = panelContent(content);
   return (
     <section className={ioPanel}>
       <div className={panelTitle}>
@@ -137,15 +135,15 @@ function Panel({
         {text === undefined ? null : <CopyButton value={text} />}
       </div>
       {blocks.map((part) =>
-        part.type === "image" ? (
-          <img alt="" className={outputImage} key={part.offset} src={part.src} />
+        part.type === "images" ? (
+          <OutputImages key={part.offset} images={part.images} />
         ) : (
-          <HighlightedCode
+          <ToolText
             key={part.offset}
             autoFollow={latest}
             className={codeBlock}
             code={part.text}
-            fileLinkMatches={part.fileLinks}
+            streaming={streaming}
             language={language}
             showCopy={false}
           />
@@ -154,23 +152,41 @@ function Panel({
     </section>
   );
 }
-function panelContent(
-  content: string | ToolOutputSnapshot["parts"] | undefined,
-  fileLinks?: FilePathMatch[],
-) {
+function ToolText({
+  code,
+  streaming,
+  ...props
+}: React.ComponentProps<typeof HighlightedCode> & { streaming?: boolean }) {
+  const matches = useFileLinks(code, streaming);
+  return <HighlightedCode {...props} code={code} fileLinkMatches={matches} />;
+}
+type PanelBlock =
+  | { type: "text"; offset: number; text: string }
+  | { type: "images"; offset: number; images: { src: string; offset: number }[] };
+function panelContent(content: string | ToolOutputSnapshot["parts"] | undefined): {
+  blocks: PanelBlock[];
+  text?: string;
+} {
   if (typeof content === "string" || !content?.length) {
     const text = typeof content === "string" ? content : "";
-    return { blocks: [{ fileLinks, offset: 0, text, type: "text" as const }], text };
+    return { blocks: [{ offset: 0, text, type: "text" }], text };
   }
+  const blocks: PanelBlock[] = [];
   let text = "";
-  const blocks = content.map((part) => {
+  for (const part of content) {
     const offset = text.length;
     text += toolPartText(part);
-    if (part.type === "image") {
-      return { ...part, offset };
+    if (part.type === "text") {
+      blocks.push({ ...part, offset });
+    } else {
+      const previous = blocks.at(-1),
+        image = { offset, src: part.src };
+      if (previous?.type === "images") {
+        previous.images.push(image);
+      } else {
+        blocks.push({ images: [image], offset, type: "images" });
+      }
     }
-    const links = fileLinks && linksInRange(fileLinks, { content: part.text, offset });
-    return { ...part, fileLinks: links?.fileLinks, offset };
-  });
+  }
   return { blocks, text: content.some((part) => part.type === "text") ? text : undefined };
 }

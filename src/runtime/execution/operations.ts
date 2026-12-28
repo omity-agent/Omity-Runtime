@@ -4,8 +4,8 @@ import { type RunCursor, type Transition } from "../../domain/execution/cursor";
 import { hookResult } from "../../hooks/transitions";
 import type { HostContext } from "../context";
 import { createStreamLogState, discardActiveStream } from "../stream";
-import { recordHookToolStarted } from "../stream/invocations";
-import { recordModelStreamPart, recordToolStarted } from "../stream/model";
+import { recordHookToolStarted, recordToolStarted } from "../stream/invocations";
+import { recordModelStreamPart } from "../stream/model";
 import { TextStreamWriter } from "../stream/textWriter";
 import { modelResult, toolResults } from "./actions";
 
@@ -45,21 +45,20 @@ async function invoke(
   const { agent } = ctx;
   if (cursor.kind === "model") {
     const state = createStreamLogState();
-    await using writer = new TextStreamWriter(ctx, signal);
+    using writer = new TextStreamWriter(ctx, signal);
     const response = await agent.requestModel(
       messages,
       writer.signal,
       () => state.activity.waiting(ctx),
-      async (event) => {
+      (event) => {
         if (event.replacePrevious) {
-          await writer.flush();
-          writer.signal.throwIfAborted();
+          writer.flush();
           discardActiveStream(ctx, state, inputId, after);
         }
-        await recordModelStreamPart(ctx, inputId, event, state, writer);
+        recordModelStreamPart(ctx, inputId, event, state, writer);
       },
     );
-    await writer.flush();
+    writer.flush();
     return modelResult(response, ctx.settings.toolExecution.parallel, cursor.outputs);
   }
   ctx.observer?.activity?.(ctx.sessionId, "tool");
@@ -71,7 +70,7 @@ async function invoke(
     return hookResult(cursor, output, messages);
   }
   const batch = pendingToolBatch(messages);
-  recordToolStarted(ctx, batch, inputId);
+  recordToolStarted(ctx, inputId, batch);
   const outputs = await invokeToolBatch(batch, signal, agent.invokeTool);
   return toolResults(cursor, outputs, agent.hooks.enabled ? messages.length : undefined);
 }

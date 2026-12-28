@@ -2,7 +2,7 @@ import type { ModelMessage } from "ai";
 import { isPlainObject } from "es-toolkit";
 
 import { assistantMessage, type AssistantPart } from "../../../domain/conversation/messages";
-import { trimFreeformInput } from "../../../fileLinks/toolInput";
+import { trimFreeformInput } from "../../../domain/tools/toolInput";
 import { localize } from "../../../i18n/server";
 import { omitToolItemIds } from "./providerOptions";
 export function assistantResponse(messages: ModelMessage[], responseId: string) {

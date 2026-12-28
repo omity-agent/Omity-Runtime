@@ -1,5 +1,4 @@
 import type { TranscriptSnapshot } from "../../../contracts/transcript/records";
-import type { FileLinkSet } from "../../../fileLinks/types";
 import { projectPersistedHistory } from "./build/persisted";
 import { syntheticMessage } from "./build/synthetic";
 import { joinTimeline } from "./grouping";
@@ -18,7 +17,6 @@ export type {
 export { canCancelToolCall } from "./projection";
 export function buildTimeline({
   events,
-  fileLinks,
   messages,
   queue,
   reasoningTranslations,
@@ -26,7 +24,6 @@ export function buildTimeline({
   const { calls, history, inputs, lifecycle, sources } = projectPersistedHistory(
       messages,
       events,
-      fileLinks,
       reasoningTranslations,
     ),
     queuedUsers = new Map(
@@ -56,14 +53,7 @@ export function buildTimeline({
         (activeQueueIds.has(event.inputId) &&
           (event.kind === "tool_call_delta" || !sources.has(event.messageId))),
     ),
-    live = timelineTail(
-      liveEvents,
-      queuedUsers,
-      lifecycle,
-      calls,
-      fileLinks,
-      reasoningTranslations,
-    );
+    live = timelineTail(liveEvents, queuedUsers, lifecycle, calls, reasoningTranslations);
   return joinTimeline(history, live);
 }
 function timelineTail(
@@ -71,21 +61,18 @@ function timelineTail(
   pending: Map<number, TimelineMessage>,
   lifecycle: ToolStates,
   persistedToolCalls: ToolCallIndex,
-  fileLinks: FileLinkSet[],
   reasoningTranslations: ReasoningTranslation[],
 ) {
   const result: TimelineMessage[] = [];
   let stream: DisplayEvent[] = [];
   const flushStream = () => {
     result.push(
-      ...streamTimelineMessages(stream, lifecycle, fileLinks, reasoningTranslations).flatMap(
-        (message) => {
-          const parts = message.parts.filter(
-            (part) => part.type !== "tool" || !persistedToolCalls.has(part.call),
-          );
-          return parts.length > 0 ? [{ ...message, parts }] : [];
-        },
-      ),
+      ...streamTimelineMessages(stream, lifecycle, reasoningTranslations).flatMap((message) => {
+        const parts = message.parts.filter(
+          (part) => part.type !== "tool" || !persistedToolCalls.has(part.call),
+        );
+        return parts.length > 0 ? [{ ...message, parts }] : [];
+      }),
     );
     stream = [];
   };

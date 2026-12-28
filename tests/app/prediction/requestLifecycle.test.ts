@@ -7,7 +7,7 @@ test("a new reply replaces an in-flight prediction and all readers receive the n
   await using value = await createPredictionFixture(),
     first = await value.blockRequest();
   const latest = ["新回复的建议一", "新回复的建议二"];
-  await value.appendTurn();
+  value.appendTurn();
   value.replyWith(latest);
   expect(await value.get()).toEqual(latest);
   first.release();
@@ -31,7 +31,7 @@ test("prediction examples adapt when the configured sample count changes", async
   }
   expect(await value.get()).toEqual(value.replies);
   prediction.sampleCount = 2;
-  await value.appendTurn();
+  value.appendTurn();
   expect(await value.get()).toEqual(value.replies);
   const request = JSON.stringify(value.requests[1]);
   expect(request).toContain("历史回复");
@@ -78,7 +78,7 @@ test.each([
   ),
 ])("incomplete conversation endings do not trigger predictions: %j", async (ending) => {
   await using value = await createPredictionFixture();
-  await value.database.syncHistory(value.sessionId, [
+  value.database.syncHistory(value.sessionId, [
     ...value.database.history(value.sessionId).slice(0, -1),
     ending,
   ]);

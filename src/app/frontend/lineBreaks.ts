@@ -1,6 +1,6 @@
 import sortedIndex from "es-toolkit/compat/sortedIndex";
 
-import type { FilePathMatch } from "../../fileLinks/types";
+import type { FilePathMatch } from "../../contracts/fileLinks";
 export const lineBreakPattern = /\r\n|[\r\n\u2028\u2029]/gu;
 export function normalizeLineBreaks(code: string, separator = "\n") {
   return code.replaceAll(lineBreakPattern, separator);

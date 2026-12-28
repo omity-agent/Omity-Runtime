@@ -10,7 +10,7 @@ import { usePendingFork } from "./pendingFork";
 import { useSessionTranscript } from "./query";
 import { useUserMessageSubmissions } from "./submissions";
 function previewFork(
-  { messages, fileLinks, reasoningTranslations }: TranscriptData,
+  { messages, reasoningTranslations }: TranscriptData,
   { messageId, side }: ForkPoint,
 ) {
   const index = messages.findIndex((message) => message.id === messageId),
@@ -29,7 +29,6 @@ function previewFork(
   const { history } = projectPersistedHistory(
     messages.slice(0, index + length),
     [],
-    fileLinks,
     reasoningTranslations,
   );
   return { draft: message.role === "user" ? message.content : "", view: history };

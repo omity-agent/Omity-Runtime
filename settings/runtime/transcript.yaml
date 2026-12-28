@@ -1,4 +1,6 @@
 replayLimit: 256
+fileLinks:
+  maxConcurrentProbes: 4
 stream:
   batchSize: 32
   maxWaitMs: 20

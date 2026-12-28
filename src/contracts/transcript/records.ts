@@ -4,10 +4,8 @@ import { toolOutputSnapshotSchema } from "../../domain/conversation/toolContent"
 import { streamEventSchema } from "../../domain/execution/streamEvent";
 import { controlSchema, runStatusSchema } from "../../domain/session/control";
 import { errorDetailsSchema } from "../../failures/details";
-import { fileLinkSetSchema, filePathMatchSchema } from "../../fileLinks/types";
 const integer = z.number().int(),
   toolCallSchema = z.object({
-    fileLinks: z.array(filePathMatchSchema).optional(),
     id: z.string(),
     index: integer.nonnegative(),
     input: z.unknown(),
@@ -60,7 +58,6 @@ export const transcriptBaseHeader = "x-omity-transcript-revision";
 export const transcriptResponseSchema = z.object({
   control: controlSchema,
   events: z.array(streamEventSchema),
-  fileLinks: z.array(fileLinkSetSchema),
   messageOffset: integer.nonnegative().nullable(),
   messages: z.array(messageSchema),
   queue: z.array(queueSchema),

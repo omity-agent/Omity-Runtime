@@ -4,6 +4,14 @@
     "rendering": "正在渲染 {{language}} 图表…",
     "invalid": "无法渲染 {{language}} 图表。"
   },
+  "image": {
+    "open": "查看第 {{index}} 张图片",
+    "preview": "工具输出图片",
+    "original": "原始尺寸",
+    "scale": "1:1",
+    "fit": "适应窗口",
+    "close": "关闭图片"
+  },
   "openFileLink": "打开",
   "revealFileLink": "在文件夹中显示",
   "confirmProfile": "确认 Profile",

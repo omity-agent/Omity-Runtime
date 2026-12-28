@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
-import type { FilePathMatch } from "../../../../fileLinks/types";
 import { normalizeLineBreaks } from "../../lineBreaks";
 import type { ReasoningTranslation, TimelinePart } from "../../timeline";
 import { MarkdownInline, MarkdownView } from "../Markdown";
@@ -31,11 +30,9 @@ const content = css({
 export function Reasoning({
   part,
   detailKey,
-  fileLinks,
   latest,
 }: {
   detailKey: string;
-  fileLinks?: FilePathMatch[];
   latest: boolean;
   part: Extract<TimelinePart, { type: "reasoning" }>;
 }) {
@@ -52,7 +49,7 @@ export function Reasoning({
       tone="model"
     >
       <div className={content}>
-        <MarkdownView content={reasoning} fileLinks={fileLinks} preserveLineBreaks />
+        <MarkdownView content={reasoning} streaming={part.streaming} preserveLineBreaks />
       </div>
     </Frame>
   );

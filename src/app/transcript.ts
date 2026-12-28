@@ -24,7 +24,6 @@ import {
   firstChangedPosition,
   replayDeltas,
 } from "../infrastructure/database/records/transcript/journal";
-import { loadFileLinkSets } from "../infrastructure/database/records/transcript/matchedFiles";
 import { decodeMessage } from "../infrastructure/database/records/transcript/messages/serialization";
 import { loadReasoningTranslations } from "../infrastructure/database/records/transcript/reasoningTranslations";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
@@ -47,7 +46,6 @@ export function loadTranscript(db: Database, sessionId: string, base?: number) {
     return {
       control: readControlRecord(db, sessionId),
       events: transcriptEvents(db, sessionId),
-      fileLinks: loadFileLinkSets(db, sessionId),
       messageOffset: offset,
       messages,
       queue: transcriptInputRows(db, sessionId),

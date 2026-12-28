@@ -28,7 +28,6 @@ export const fixtureSessions: SessionInfo[] = [
 export const emptyTranscript: TranscriptResponse = {
   control: "running",
   events: [],
-  fileLinks: [],
   messageOffset: 0,
   messages: [],
   queue: [],
@@ -131,6 +130,7 @@ export async function openPreparation(
             "/api/session-preparation": draft,
             "/api/sessions/:id/composer-draft": composer,
             "/api/sessions/:id/predictions": { predictions: suggestions.predictions ?? [] },
+            "/api/sessions/:id/file-links/probe": [],
             "/api/sessions/:id/transcript": emptyTranscript,
             "/api/user-messages": {
               messages: (suggestions.messages ?? []).map((content, createdAt) => ({

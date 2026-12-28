@@ -19,7 +19,7 @@ interface ModelRequestOptions {
   signal?: AbortSignal;
   tools: ToolSet;
   waiting?: () => void;
-  write?: (part: ModelStreamEvent) => void | Promise<void>;
+  write?: (part: ModelStreamEvent) => void;
 }
 export async function streamAiModel(options: ModelRequestOptions) {
   options.signal?.throwIfAborted();

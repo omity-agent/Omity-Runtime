@@ -6,7 +6,6 @@ import type {
 } from "../../../contracts/transcript/records";
 import type { ToolOutputSnapshot } from "../../../domain/conversation/toolContent";
 import type { StreamEvent } from "../../../domain/execution/streamEvent";
-import type { FilePathMatch } from "../../../fileLinks/types";
 export type {
   DisplayMessage,
   DisplayToolCall,
@@ -19,7 +18,7 @@ export function canCancelToolCall(phase: ToolCallPhase, providerExecuted = false
   return !providerExecuted && (phase === "pending" || phase === "running");
 }
 export type DisplayEvent = StreamEvent;
-export type DisplayToolOutput = ToolOutputSnapshot & { fileLinks?: FilePathMatch[] };
+export type DisplayToolOutput = ToolOutputSnapshot;
 export interface TimelineMessage {
   id: number;
   key: string;
@@ -33,11 +32,10 @@ export interface TimelineMessage {
   parts: TimelinePart[];
 }
 export type TimelinePart =
-  | { type: "content"; content: string; fileLinks?: FilePathMatch[] }
+  | { type: "content"; content: string; streaming?: true }
   | {
       type: "reasoning";
       content: string;
-      fileLinks?: FilePathMatch[];
       messageId?: string;
       streaming?: true;
       translations?: ReasoningTranslation[];
