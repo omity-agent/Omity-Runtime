@@ -12,7 +12,6 @@ import { userDataDirectory } from "../../infrastructure/configuration/settings/e
 import { loadAppSettings } from "../../infrastructure/configuration/settings/load";
 import { databasePath } from "../../infrastructure/configuration/storagePaths";
 import { AgentDatabase } from "../../infrastructure/database/agentDatabase";
-import { runTransaction } from "../../infrastructure/database/sqlite/connection";
 import { AppRegistry } from "../registry";
 export interface ControllerOptions {
   settings?: AppSettings;
@@ -23,24 +22,10 @@ export function prepareController(root: string, options: ControllerOptions) {
     settings = options.settings ?? loadAppSettings(settingsContext),
     directory = userDataDirectory();
   mkdirSync(directory, { recursive: true });
-  const database = new AgentDatabase(databasePath(directory)),
-    registry = new AppRegistry(database.db);
+  const database = new AgentDatabase(databasePath(directory));
   try {
-    registry.reload();
-    runTransaction(database.db, () => {
-      for (const session of registry.list()) {
-        if (
-          session.runStatus === "pending" ||
-          session.runStatus === "running" ||
-          session.control === "cancel" ||
-          session.control === "pause_cancel" ||
-          session.control === "step"
-        ) {
-          database.recoverInterruptedSession(session.id);
-          registry.refresh(session.id);
-        }
-      }
-    });
+    database.recoverInterruptedRuns();
+    const registry = new AppRegistry(database.db);
     return { database, registry, settings, settingsContext };
   } catch (error) {
     database.close();

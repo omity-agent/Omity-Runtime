@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import type { SessionDefinition } from "../../domain/session/snapshot";
 import { localize } from "../../i18n/server";
 import { createSessionRecord, touchSessionRecord } from "./records/session/metadata";
+import { notifySessionRemoved } from "./records/transcript/journal";
 import { sessions } from "./schema";
 import { readTempKey, releaseTempFolder } from "./session/folders";
 import { afterCommit, runTransaction, sessionDatabase } from "./sqlite/connection";
@@ -64,6 +65,7 @@ export function deleteSessionStorage(db: Database, sessionId: string) {
   runTransaction(db, () => {
     const key = readTempKey(db, sessionId);
     sessionDatabase(db).delete(sessions).where(eq(sessions.id, sessionId)).run();
+    notifySessionRemoved(db, sessionId);
     afterCommit(db, () => releaseTempFolder(db, key));
   });
 }

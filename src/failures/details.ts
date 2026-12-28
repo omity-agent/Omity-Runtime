@@ -1,9 +1,9 @@
-import { isEqual, isPlainObject as isRecord, omit } from "es-toolkit";
+import { isEqual, isError, isPlainObject, omit } from "es-toolkit";
 import { serializeError } from "serialize-error";
 import { z } from "zod";
 
 import { structuredErrorNames, uninformativeCauseNames } from "./classification";
-import { describeThrownValue } from "./thrownValues";
+import { describeThrownValue, isErrorObject } from "./thrownValues";
 type ErrorValue = z.infer<z.ZodJSONSchema>;
 export interface ErrorDetails {
   name: string;
@@ -19,17 +19,17 @@ interface ErrorSummaryItem {
 interface ErrorSummary extends ErrorSummaryItem {
   causes?: ErrorSummaryItem[];
 }
-const errorValueSchema = z.json();
+const isRecord: (value: unknown) => value is Record<string, unknown> = isPlainObject,
+  errorValuesSchema = z.record(z.string(), z.json());
 export const errorDetailsSchema: z.ZodType<ErrorDetails> = z.lazy(() =>
   z.strictObject({
     cause: errorDetailsSchema.optional(),
-    details: z.record(z.string(), errorValueSchema).optional(),
+    details: errorValuesSchema.optional(),
     message: z.string(),
     name: z.string(),
   }),
 );
-const errorValuesSchema = z.record(z.string(), errorValueSchema),
-  hiddenDetailKeys = ["pregelTaskId"] as const,
+const hiddenDetailKeys = ["pregelTaskId"] as const,
   structuralErrorKeys = ["name", "message", "stack", "cause", ...hiddenDetailKeys] as const;
 export class RunFailure extends Error {
   constructor(readonly details: ErrorDetails) {
@@ -40,22 +40,11 @@ export function captureError(error: unknown): ErrorDetails {
   if (error instanceof RunFailure) {
     return error.details;
   }
-  const serializedError: unknown =
-      error instanceof SuppressedError
-        ? {
-            ...serializeError(error),
-            error: captureError(error.error),
-            suppressed: captureError(error.suppressed),
-          }
-        : serializeError(error),
-    json = JSON.stringify(serializedError),
-    serialized: unknown = JSON.parse(json);
-  if (!(error instanceof Error)) {
+  const serialized = isErrorObject(error) ? serializeThrownObject(error) : undefined;
+  if (!isError(error)) {
     return errorDetailsSchema.parse(describeThrownValue(error, serialized));
   }
-  const captured = errorDetailsSchema.parse(
-      adaptSerializedError(isRecord(serialized) ? serialized : {}),
-    ),
+  const captured = adaptSerializedError(isRecord(serialized) ? serialized : {}),
     { cause } = captured,
     status = captured.details?.["statusCode"];
   if (
@@ -86,56 +75,56 @@ export function summarizeError(error: ErrorDetails): ErrorSummary {
   }
   return causes.length > 0 ? { ...root, causes } : root;
 }
+function serializeThrownObject(error: object): unknown {
+  const serialized = serializeError(error),
+    data =
+      error instanceof SuppressedError
+        ? {
+            ...serialized,
+            error: captureError(error.error),
+            suppressed: captureError(error.suppressed),
+          }
+        : serialized;
+  return JSON.parse(JSON.stringify(data));
+}
 function adaptSerializedError(
   serialized: Record<string, unknown>,
-  inherited: Record<string, ErrorValue> = {},
+  inheritedRequest?: ErrorValue,
 ): ErrorDetails {
-  const { cause } = serialized,
-    parsedDetails = errorValuesSchema.parse(omit(serialized, structuralErrorKeys)),
-    { requestBodyValues } = parsedDetails,
-    details =
-      requestBodyValues === undefined
-        ? parsedDetails
-        : {
-            ...omit(parsedDetails, ["requestBodyValues"]),
-            ...distinctRequestFields({ requestBodyValues }, inherited),
-          };
+  const { cause, message, name } = serialized,
+    { requestBodyValues, ...details } = errorValuesSchema.parse(
+      omit(serialized, structuralErrorKeys),
+    ),
+    distinct = distinctRequestValue(requestBodyValues, inheritedRequest);
+  if (distinct !== undefined) {
+    details["requestBodyValues"] = distinct;
+  }
   return {
-    message: typeof serialized["message"] === "string" ? serialized["message"] : "Unknown error",
-    name: typeof serialized["name"] === "string" ? serialized["name"] : "Error",
+    message: typeof message === "string" ? message : "Unknown error",
+    name: typeof name === "string" ? name : "Error",
     ...(cause === undefined
       ? {}
       : {
-          cause: adaptSerializedError(isRecord(cause) ? cause : serializeError(cause), {
-            ...inherited,
-            ...parsedDetails,
-          }),
+          cause: adaptSerializedError(
+            isRecord(cause) ? cause : serializeError(cause),
+            requestBodyValues === undefined ? inheritedRequest : requestBodyValues,
+          ),
         }),
     ...(Object.keys(details).length > 0 ? { details } : {}),
   };
 }
-function distinctRequestFields(
-  details: Record<string, ErrorValue>,
-  inherited: Record<string, ErrorValue>,
-): Record<string, ErrorValue> {
-  return Object.fromEntries(
-    Object.entries(details).flatMap(([key, value]) => {
-      const previous = inherited[key];
-      if (key in inherited && isEqual(value, previous)) {
-        return [];
-      }
-      if (
-        isRecord(value) &&
-        isRecord(previous) &&
-        !Array.isArray(value) &&
-        !Array.isArray(previous)
-      ) {
-        const nested = distinctRequestFields(value, previous);
-        return Object.keys(nested).length > 0 ? [[key, nested]] : [];
-      }
-      return [[key, value]];
-    }),
-  );
+function distinctRequestValue(value?: ErrorValue, previous?: ErrorValue): ErrorValue | undefined {
+  if (previous === undefined) {
+    return value;
+  }
+  if (isRecord(value) && isRecord(previous)) {
+    const entries = Object.entries(value).flatMap(([key, field]) => {
+      const distinct = distinctRequestValue(field, previous[key]);
+      return distinct === undefined ? [] : [[key, distinct] as const];
+    });
+    return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+  }
+  return isEqual(value, previous) ? undefined : value;
 }
 function summarizeLevel(error: ErrorDetails): ErrorSummaryItem {
   const details = omit(error.details ?? {}, hiddenDetailKeys);

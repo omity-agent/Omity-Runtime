@@ -1,4 +1,5 @@
 import { once } from "es-toolkit";
+import mitt from "mitt";
 import pMap from "p-map";
 
 import { ToolExecutions } from "../../agent/cancellations";
@@ -9,22 +10,25 @@ import type { SettingsContext } from "../../infrastructure/configuration/setting
 import type { AgentDatabase } from "../../infrastructure/database/agentDatabase";
 import { HostNotifications } from "../../runtime/execution/notifications";
 import type { AppMcp } from "../runtime/resources/toolPool";
-import { runSessionHost, stopAtRecoveryBoundary } from "./execution";
-import { type AppHostEvents, createHostObserver, type RunningHost } from "./observation";
-export type { AppHostEvents } from "./observation";
+import { runSessionHost, settleHost, stopAtRecoveryBoundary } from "./execution";
+import { createHostObserver, type HostEvents, type RunningHost } from "./observation";
+export type ChildHosts = Pick<AppHosts, "activate" | "withStoppedHost">;
 export class AppHosts {
   private readonly running = new Map<string, RunningHost>();
   private readonly scheduled = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly errors = new Map<string, ErrorDetails>();
   private readonly mutating = new Set<string>();
   private closing = false;
+  readonly events = mitt<HostEvents>();
+  readonly mcp: AppMcp;
   constructor(
-    private readonly events: AppHostEvents,
     private readonly db: AgentDatabase,
     private readonly shutdownTimeoutMs: number,
-    readonly mcp: AppMcp,
     private readonly settingsContext: SettingsContext,
-  ) {}
+    createPool: (hosts: ChildHosts) => AppMcp,
+  ) {
+    this.mcp = createPool(this);
+  }
   has(sessionId: string) {
     return this.running.has(sessionId);
   }
@@ -35,9 +39,16 @@ export class AppHosts {
     return this.running.get(sessionId)?.activity ?? "idle";
   }
   clearError(sessionId: string) {
-    this.errors.delete(sessionId);
+    if (this.errors.delete(sessionId)) {
+      this.events.emit("changed", sessionId);
+    }
   }
-  scheduleStart(sessionId: string, workspace: string) {
+  activate(sessionId: string, workspace: string) {
+    this.clearError(sessionId);
+    this.notify(sessionId);
+    this.scheduleStart(sessionId, workspace);
+  }
+  private scheduleStart(sessionId: string, workspace: string) {
     if (this.closing || this.isBound(sessionId)) {
       return;
     }
@@ -56,9 +67,7 @@ export class AppHosts {
     if (existing) {
       return existing.ready;
     }
-    if (this.errors.delete(sessionId)) {
-      this.events.changed(sessionId);
-    }
+    this.clearError(sessionId);
     const force = new AbortController(),
       stopping = new AbortController(),
       ready = Promise.withResolvers<void>(),
@@ -133,9 +142,8 @@ export class AppHosts {
     }
     this.scheduled.clear();
     const hosts = [...this.running.entries()];
-    for (const [sessionId, host] of hosts) {
+    for (const [, host] of hosts) {
       host.stopping.abort(new Error(localize("application:hosts.appClosed")));
-      this.events.changed(sessionId);
     }
     await pMap(hosts, ([, host]) => stopAtRecoveryBoundary(host, this.shutdownTimeoutMs), {
       stopOnError: false,
@@ -147,34 +155,23 @@ export class AppHosts {
     signal: AbortSignal,
     ready: PromiseWithResolvers<void>,
   ) {
-    let failure: unknown;
-    try {
-      await hostPromise;
-    } catch (error: unknown) {
-      if (!signal.aborted || error !== signal.reason) {
-        failure = error;
-      }
-    } finally {
-      try {
-        await this.mcp.discardSession(sessionId);
-      } catch (error) {
-        failure =
-          failure === undefined
-            ? error
-            : new AggregateError([failure, error], localize("application:hosts.shutdownFailed"));
-      }
-      if (failure !== undefined) {
-        const error = captureError(failure);
+    const failure = await settleHost(hostPromise, signal, () => this.mcp.discardSession(sessionId));
+    this.running.get(sessionId)?.executions.close();
+    this.running.delete(sessionId);
+    if (failure) {
+      ready.reject(failure.cause);
+      const error = captureError(failure.cause),
+        input = this.db.nextInput(sessionId);
+      if (input) {
+        this.db.pauseRun(sessionId, input.runId, error);
+      } else {
         this.errors.set(sessionId, error);
-        this.events.failure(sessionId, error);
-        ready.reject(failure);
-      } else if (signal.aborted) {
-        ready.reject(signal.reason);
       }
-      this.running.get(sessionId)?.executions.close();
-      this.running.delete(sessionId);
-      this.events.changed(sessionId);
+      this.events.emit("failure", { error, runId: input?.runId, sessionId });
+    } else if (signal.aborted) {
+      ready.reject(signal.reason);
     }
+    this.events.emit("changed", sessionId);
   }
   private isBound(sessionId: string) {
     return this.running.has(sessionId) || this.scheduled.has(sessionId);
@@ -187,7 +184,7 @@ export class AppHosts {
     try {
       await this.ensure(sessionId, workspace);
     } catch {
-      this.events.changed(sessionId);
+      this.events.emit("changed", sessionId);
     }
   }
   private cancelScheduledStart(sessionId: string) {

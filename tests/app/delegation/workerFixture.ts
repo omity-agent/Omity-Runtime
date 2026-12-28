@@ -1,4 +1,6 @@
-import { eventStream } from "../runtime/support/modelEndpoint";
+import { eventStream } from "../../runtime/support/modelEndpoint";
+import { writeFixtureYaml } from "../../support/configuration";
+import { liveApplication } from "../http/liveApplication";
 export const subagent = {
   description: "",
   enabled: true,
@@ -20,4 +22,10 @@ export function delegate(call: string, prompt: string, id?: string) {
     ],
     true,
   );
+}
+export function workerApp(reply: (turn: number) => Response | undefined | Promise<void>) {
+  let turn = 0;
+  const app = liveApplication({ beforeReply: () => Promise.resolve(reply(++turn)) });
+  writeFixtureYaml(app.profileDirectory, "toolbox", { toolboxes: { subagent } });
+  return app;
 }

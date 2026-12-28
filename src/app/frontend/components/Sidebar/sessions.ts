@@ -1,6 +1,7 @@
-import { maxBy } from "es-toolkit";
+import { maxBy, memoize } from "es-toolkit";
 
 import { isRunningStatus } from "../../../../domain/session/control";
+import { compareRecency } from "../../../../domain/session/recency";
 import { uiBehavior } from "../../presentation/preferences";
 import type { SessionInfo } from "../../services/client";
 const dayMs = 86_400_000,
@@ -36,44 +37,34 @@ export function workspaceLabel(workspace: string) {
   const parts = workspace.split(/[\\/]+/u).filter(Boolean);
   return parts.at(-1) ?? workspace;
 }
-export function formatUpdatedAt(updatedAt: number, locale: string, now = Date.now()) {
-  const elapsedSeconds = Math.max(0, Math.floor(now / 1000) - updatedAt),
-    formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  if (elapsedSeconds < 60) {
-    return formatter.format(0, "second");
+const relativeTime = memoize(
+    (locale: string) => new Intl.RelativeTimeFormat(locale, { numeric: "auto" }),
+  ),
+  calendarDate = memoize(
+    (locale: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "numeric" }),
+  ),
+  intervals = [
+    { step: minuteMs, unit: "second", until: minuteMs },
+    { step: minuteMs, unit: "minute", until: hourMs },
+    { step: hourMs, unit: "hour", until: dayMs },
+    { step: dayMs, unit: "day", until: weekMs },
+  ] as const;
+export function sessionTime(updatedAt: number, locale: string, now: number) {
+  const timestamp = updatedAt * 1000,
+    elapsed = Math.max(0, now - timestamp),
+    interval = intervals.find(({ until }) => elapsed < until);
+  if (!interval) {
+    return { label: calendarDate(locale).format(timestamp) };
   }
-  if (elapsedSeconds < 3600) {
-    return formatter.format(-Math.floor(elapsedSeconds / 60), "minute");
-  }
-  if (elapsedSeconds < 86_400) {
-    return formatter.format(-Math.floor(elapsedSeconds / 3600), "hour");
-  }
-  if (elapsedSeconds < 604_800) {
-    return formatter.format(-Math.floor(elapsedSeconds / 86_400), "day");
-  }
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "numeric",
-  }).format(updatedAt * 1000);
-}
-export function updatedAtRefreshDelay(updatedAt: number, now = Date.now()) {
-  const elapsedMs = Math.max(0, now - updatedAt * 1000);
-  if (elapsedMs < minuteMs) {
-    return minuteMs - elapsedMs;
-  }
-  if (elapsedMs < hourMs) {
-    return minuteMs - (elapsedMs % minuteMs);
-  }
-  if (elapsedMs < dayMs) {
-    return hourMs - (elapsedMs % hourMs);
-  }
-  if (elapsedMs < weekMs) {
-    return dayMs - (elapsedMs % dayMs);
-  }
-  return undefined;
+  const { step, unit } = interval,
+    count = Math.floor(elapsed / step);
+  return {
+    label: relativeTime(locale).format(-count, unit),
+    refreshAt: now + step - (elapsed % step),
+  };
 }
 function toGroup([workspace, source]: [string, SessionInfo[]]): WorkspaceGroup {
-  const sessions = [...source].toSorted(compareSessions);
+  const sessions = source.toSorted(compareSessions);
   return {
     createdAt: maxBy(sessions, (session) => session.createdAt)!.createdAt,
     runningCount: sessions.filter(isRunning).length,
@@ -90,11 +81,7 @@ function compareSessions(left: SessionInfo, right: SessionInfo) {
   if (isRunning(left)) {
     return right.createdAt - left.createdAt || left.id.localeCompare(right.id);
   }
-  return (
-    right.updatedAt - left.updatedAt ||
-    right.createdAt - left.createdAt ||
-    left.id.localeCompare(right.id)
-  );
+  return compareRecency(left, right) || left.id.localeCompare(right.id);
 }
 function compareGroups(left: WorkspaceGroup, right: WorkspaceGroup) {
   const runningOrder = Number(right.runningCount > 0) - Number(left.runningCount > 0);

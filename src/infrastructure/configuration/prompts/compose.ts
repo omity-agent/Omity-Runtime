@@ -1,11 +1,18 @@
 import { join } from "node:path";
 
+import { once } from "es-toolkit";
+
 import type { AgentSettings } from "../../../domain/settings/definition";
 import type { PromptSelection } from "../../../domain/settings/promptSelection";
 import { DomainError } from "../../../failures/domain";
 import { localize } from "../../../i18n/server";
-import { abbreviateHomePath } from "../configuredPath";
-import { type PlaceholderOptions, readSettingsText } from "../placeholders";
+import { abbreviateHomePath, portablePath } from "../configuredPath";
+import {
+  formatPlaceholder,
+  namedPlaceholders,
+  type PlaceholderBindings,
+  readSettingsText,
+} from "../placeholders";
 import type { SettingsContext } from "../settings/context";
 import { resolveLayeredSettingsText } from "../settings/files";
 import { readSkillCatalog, renderSkillBlock, renderSkillIndex } from "./skillCatalog";
@@ -14,13 +21,13 @@ export interface PromptComposition {
   selection?: PromptSelection;
 }
 export function resolvePromptTemp(prompt: string, temp: string) {
-  const path = abbreviateHomePath(temp).replaceAll("\\", "/");
-  return prompt.replaceAll("${temp}", () => path);
+  const path = portablePath(temp, abbreviateHomePath);
+  return prompt.replaceAll(formatPlaceholder("temp"), () => path);
 }
 export function composeSystemPrompt(
   context: SettingsContext,
   agent: AgentSettings,
-  placeholders: Omit<PlaceholderOptions, "source">,
+  placeholders: PlaceholderBindings,
   composition?: PromptComposition,
 ) {
   const { disabledPrompts, enabledSkills } = composition?.selection ?? {},
@@ -36,26 +43,13 @@ export function composeSystemPrompt(
       }
     }
   }
-  let catalog: ReturnType<typeof readSkillCatalog> | undefined, index: string | undefined;
-  const skills = () => (catalog ??= readSkillCatalog(agent.skills)),
+  const skills = once(() => readSkillCatalog(agent.skills)),
     options = {
       ...placeholders,
-      dynamic: (name: string) => {
-        switch (name) {
-          case "skills": {
-            return {
-              matched: true,
-              value: (index ??= renderSkillIndex(agent.skills, skills(), included)),
-            };
-          }
-          case "toolOutputMaxTokens": {
-            return { matched: true, value: agent.toolOutput.maxTokens };
-          }
-          default: {
-            return { matched: false };
-          }
-        }
-      },
+      dynamic: namedPlaceholders({
+        skills: once(() => renderSkillIndex(agent.skills, skills(), included)),
+        toolOutputMaxTokens: () => agent.toolOutput.maxTokens,
+      }),
       formatPath: abbreviateHomePath,
     },
     sections = agent.prompts

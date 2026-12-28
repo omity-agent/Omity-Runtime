@@ -1,36 +1,44 @@
-import { eq, sql } from "drizzle-orm";
 import { isEqual } from "es-toolkit";
 
-import { messageContentToText } from "../../../domain/conversation/content";
 import type { ToolResult } from "../../../domain/tools/contract";
 import { localize } from "../../../i18n/server";
 import type { AgentDatabase } from "../../../infrastructure/database/agentDatabase";
-import { readHookUsage } from "../../../infrastructure/database/records/execution/hookUsage";
+import {
+  readCompletedReply,
+  readTurnBoundary,
+} from "../../../infrastructure/database/projections/turnResult";
 import { readDefinitionRecord } from "../../../infrastructure/database/records/session/metadata";
 import { writeSessionConfigurationRecord } from "../../../infrastructure/database/records/session/sessionConfiguration";
-import { messages } from "../../../infrastructure/database/schema";
-import {
-  runTransaction,
-  sessionDatabase,
-} from "../../../infrastructure/database/sqlite/connection";
+import { runTransaction } from "../../../infrastructure/database/sqlite/connection";
 import type {
   DelegationContext,
   SubagentRequest,
 } from "../../../infrastructure/toolbox/loadBuiltIns";
-import type { SessionLifecycle } from "./lifecycle";
+import type { ChildHosts } from "../../hosts";
+import type { AppRegistry } from "../../registry";
+import type { PendingTurns } from "./pendingTurns";
 import { createSessionStorage, withReservedSession } from "./persistence";
 export async function runSubagent(
-  sessions: SessionLifecycle,
+  {
+    database,
+    registry,
+    hosts,
+    calls,
+  }: {
+    database: AgentDatabase;
+    registry: AppRegistry;
+    hosts: ChildHosts;
+    calls: PendingTurns;
+  },
   { id, prompt }: SubagentRequest,
   context: DelegationContext,
 ): Promise<ToolResult> {
-  const { database, registry, hosts, views } = sessions,
-    { sessionId: parentId, callId, signal } = context,
+  const { sessionId: parentId, callId, signal } = context,
     parent = registry.require(parentId),
     child = id ? registry.requireChild(parentId, id) : registry.childForCall(parentId, callId);
   if (
     child &&
-    (views.isWaiting(child.id) ||
+    (calls.has(child.id) ||
       (child.callId !== callId && child.runStatus !== null && child.runStatus !== "paused"))
   ) {
     throw new Error(localize("toolbox:subagent.busy", { sessionId: child.logicalId! }));
@@ -53,7 +61,7 @@ export async function runSubagent(
           definition,
         );
         rollback.defer(() => database.deleteSession(target));
-        views.add(target, false);
+        registry.add(target);
         return Promise.resolve(target);
       },
       parent.tempKey,
@@ -76,23 +84,23 @@ export async function runSubagent(
     }
   }
   signal.throwIfAborted();
-  const logicalId = registry.require(sessionId).logicalId!;
-  if (!database.nextInput(sessionId)) {
-    const last = database.history(sessionId).findLast((message) => message.role === "assistant");
-    if (!last) {
-      throw new Error(localize("runtime:run.finalTextMissing"));
-    }
-    return completedTurn(database, sessionId, logicalId, messageContentToText(last));
-  }
-  const paused = database.control(parentId) === "pause";
-  database.setControl(sessionId, paused ? "pause" : "running");
-  sessions.start(sessionId);
-  views.refresh(sessionId);
-  const completion = views.waitForCompletion(sessionId, signal);
-  if (paused) {
-    views.publishActivity(parentId);
-  }
-  return completedTurn(database, sessionId, logicalId, await completion);
+  const target = registry.require(sessionId),
+    logicalId = target.logicalId!,
+    input = database.nextInput(sessionId),
+    reply = input
+      ? await calls.wait(target, input.runId, signal, () => {
+          database.setControl(
+            sessionId,
+            database.control(parentId) === "pause" ? "pause" : "running",
+          );
+          hosts.activate(sessionId, target.workspace);
+        })
+      : readCompletedReply(database.db, sessionId);
+  return {
+    content: `${logicalId}\n${reply}`,
+    status: "success",
+    subagent: { logicalId, ...readTurnBoundary(database.db, sessionId) },
+  };
 }
 function childDefinition(
   database: AgentDatabase,
@@ -113,24 +121,5 @@ function childDefinition(
         tools: prefix.tools.tools.filter((tool) => !builtIns.has(tool.name)),
       },
     },
-  };
-}
-function completedTurn(
-  database: AgentDatabase,
-  sessionId: string,
-  logicalId: string,
-  reply: string,
-): ToolResult {
-  const orm = sessionDatabase(database.db),
-    { end } = orm
-      .select({ end: sql`max(${messages.position})+1`.mapWith(Number) })
-      .from(messages)
-      .where(eq(messages.sessionId, sessionId))
-      .get()!,
-    usage = readHookUsage(database.db, sessionId);
-  return {
-    content: `${logicalId}\n${reply}`,
-    status: "success",
-    subagent: { end, logicalId, usage },
   };
 }

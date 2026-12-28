@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import initialization from "../../../../dist/database/schema.sql" with { type: "text" };
 import storage from "../../../../settings/runtime/storage.yaml";
+import { errorCode } from "../../../failures/thrownValues";
 import { localize } from "../../../i18n/server";
 const nonnegativeInteger = z.number().int().nonnegative(),
   { deletion, sqlite } = z
@@ -104,7 +105,7 @@ export function reclaimDatabasePages(db: Database) {
     db.run("PRAGMA wal_checkpoint(PASSIVE)");
     return true;
   } catch (error) {
-    if (isSqliteBusy(error)) {
+    if (errorCode(error) === "SQLITE_BUSY") {
       return false;
     }
     throw error;
@@ -123,9 +124,4 @@ export function removeDatabaseDirectory(path: string) {
     recursive: true,
     retryDelay: deletion.retryDelayMs,
   });
-}
-function isSqliteBusy(value: unknown) {
-  return (
-    typeof value === "object" && value !== null && "code" in value && value.code === "SQLITE_BUSY"
-  );
 }

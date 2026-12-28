@@ -17,6 +17,16 @@ test("real HTTP access rejects public reads and cross-site writes while registra
   expect(unauthorized.headers.get("cache-control")).toBe("no-store");
   expect(unauthorized.headers.get("x-content-type-options")).toBe("nosniff");
   expect(await unauthorized.json()).toMatchObject({ error: { code: "AUTH_REQUIRED" } });
+  for (const [chain, status] of [
+    ["10.0.0.3, 203.0.113.9, ::ffff:127.0.0.1", 401],
+    ["127.0.0.1, 127.0.0.1", 400],
+    ["invalid, 203.0.113.9", 400],
+  ] as const) {
+    const response = await fetch(`${app.url}/api/sessions`, {
+      headers: { "x-forwarded-for": chain },
+    });
+    expect(response.status).toBe(status);
+  }
   const crossSite = await fetch(`${app.url}/api/sessions/unknown/control`, {
     body: JSON.stringify({ control: "cancel" }),
     headers: { origin: "https://untrusted.invalid" },

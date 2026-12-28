@@ -25,7 +25,6 @@ export async function performOperation(
     return result;
   } catch (error) {
     ctx.db.discardStreamSegment(inputId, after);
-    ctx.observer?.changed?.(ctx.sessionId);
     if (!execution.interrupted()) {
       throw error;
     }

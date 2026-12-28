@@ -6,6 +6,7 @@ import { isPlainObject as isRecord } from "es-toolkit";
 
 import { localize } from "../../../i18n/server";
 import {
+  type PlaceholderBindings,
   type PlaceholderOptions,
   readSettingsYamlFile,
   resolvePlaceholders,
@@ -31,32 +32,32 @@ interface LayeredSettingsTransforms {
   beforePlaceholders?: (value: unknown) => unknown;
   override?: OverrideTransform;
 }
+function overrideDirectories(context: SettingsContext, scope: SettingsScope) {
+  return scope === "global"
+    ? [context.userDirectory]
+    : context.profiles.map(({ directory }) => directory);
+}
 export function readLayeredSettingsYaml(
   context: SettingsContext,
   scope: SettingsScope,
   relativePath: string,
-  placeholders: Omit<PlaceholderOptions, "source"> = {},
+  placeholders: PlaceholderBindings = {},
   transforms: LayeredSettingsTransforms = {},
 ): LayeredSettingsFile | undefined {
-  const defaultPath = bundledYamlPath(context, relativePath),
-    overrideDirectories =
-      scope === "global"
-        ? [context.userDirectory]
-        : context.profiles.map(({ directory }) => directory),
-    layers = [
-      { override: false, path: defaultPath },
-      ...overrideDirectories.map((directory) => ({
-        override: true,
-        path: resolve(directory, relativePath),
-      })),
-    ]
-      .filter(({ path }) => existsSync(path))
-      .map((layer) => {
-        const file = readSettingsYamlFile(layer.path);
-        return Object.assign(layer, file, {
-          empty: file.empty || (isRecord(file.value) && Object.keys(file.value).length === 0),
-        });
+  const layers = [
+    { override: false, path: bundledYamlPath(context, relativePath) },
+    ...overrideDirectories(context, scope).map((directory) => ({
+      override: true,
+      path: resolve(directory, relativePath),
+    })),
+  ]
+    .filter(({ path }) => existsSync(path))
+    .map((layer) => {
+      const file = readSettingsYamlFile(layer.path);
+      return Object.assign(layer, file, {
+        empty: file.empty || (isRecord(file.value) && Object.keys(file.value).length === 0),
       });
+    });
   if (layers.length === 0) {
     return undefined;
   }
@@ -77,11 +78,9 @@ export function readLayeredSettingsYaml(
   if (value === undefined) {
     value = {};
   }
-  const prepared = transforms.beforePlaceholders ? transforms.beforePlaceholders(value) : value;
-  let resolved = resolvePlaceholders(prepared, {
-    ...placeholders,
-    source,
-  });
+  const prepared = transforms.beforePlaceholders ? transforms.beforePlaceholders(value) : value,
+    options: PlaceholderOptions = { ...placeholders, source };
+  let resolved = resolvePlaceholders(prepared, options);
   if (transforms.override) {
     for (const layer of layers.toReversed()) {
       if (layer.override && !layer.empty) {
@@ -101,7 +100,7 @@ export function requireLayeredSettingsYaml(
   context: SettingsContext,
   scope: SettingsScope,
   relativePath: string,
-  placeholders: Omit<PlaceholderOptions, "source"> = {},
+  placeholders: PlaceholderBindings = {},
   transforms: LayeredSettingsTransforms = {},
 ) {
   const file = readLayeredSettingsYaml(context, scope, relativePath, placeholders, transforms);
@@ -119,10 +118,7 @@ export function resolveLayeredSettingsText(
   scope: SettingsScope,
   relativePath: string,
 ) {
-  const directories =
-      scope === "global"
-        ? [context.bundledDirectory, context.userDirectory]
-        : [context.bundledDirectory, ...context.profiles.map(({ directory }) => directory)],
+  const directories = [context.bundledDirectory, ...overrideDirectories(context, scope)],
     path = directories
       .map((directory) => resolve(directory, relativePath))
       .findLast((candidate) => existsSync(candidate) && statSync(candidate).isFile());

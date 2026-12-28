@@ -1,3 +1,5 @@
+import type { Emitter } from "mitt";
+
 import type { ToolExecutions } from "../../agent/cancellations";
 import type { ModelRetryWarning } from "../../domain/execution/retryWarning";
 import type { HostActivity } from "../../domain/session/control";
@@ -13,15 +15,15 @@ export interface RunningHost {
   ready: Promise<void>;
   stopping: AbortController;
 }
-export interface AppHostEvents {
-  activity: (sessionId: string, activity: HostActivity) => void;
-  changed: (sessionId: string, finalText?: string) => void;
-  failure: (sessionId: string, error: ErrorDetails) => void;
-  warning: (sessionId: string, warning: ModelRetryWarning) => void;
-}
+export type HostEvents = Record<"changed" | "idle", string> & {
+  completed: { sessionId: string; runId: number; text: string };
+  canceled: { sessionId: string; runId: number };
+  failure: { sessionId: string; error: ErrorDetails; runId?: number };
+  warning: ModelRetryWarning;
+};
 export function createHostObserver(
-  events: AppHostEvents,
-  running: Map<string, RunningHost>,
+  events: Emitter<HostEvents>,
+  running: ReadonlyMap<string, RunningHost>,
   force: AbortController,
 ): HostObserver {
   return {
@@ -31,14 +33,16 @@ export function createHostObserver(
         return;
       }
       host.activity = activity;
-      events.activity(sessionId, activity);
+      events.emit("changed", sessionId);
+      if (activity === "idle") {
+        events.emit("idle", sessionId);
+      }
     },
-    changed: events.changed,
-    failure: (sessionId, error) => {
-      events.failure(sessionId, error);
-    },
+    canceled: (sessionId, runId) => events.emit("canceled", { runId, sessionId }),
+    completed: (sessionId, runId, text) => events.emit("completed", { runId, sessionId, text }),
+    failure: (sessionId, error, runId) => events.emit("failure", { error, runId, sessionId }),
     warning: (sessionId, warning) => {
-      events.warning(sessionId, warning);
+      events.emit("warning", { ...warning, details: { ...warning.details, sessionId } });
     },
   };
 }

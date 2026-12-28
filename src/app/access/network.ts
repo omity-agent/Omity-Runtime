@@ -8,9 +8,9 @@ export interface ClientIdentity {
   local: boolean;
 }
 export class ClientNetwork {
-  private readonly trustedProxies: Cidr[];
+  private readonly ranges: { proxy: Cidr[] };
   constructor(trustedProxies: string[]) {
-    this.trustedProxies = trustedProxies.map((cidr) => ipaddr.parseCIDR(cidr));
+    this.ranges = { proxy: trustedProxies.map((cidr) => ipaddr.parseCIDR(cidr)) };
   }
   identify(remoteAddress: string | undefined, forwardedFor: string | undefined): ClientIdentity {
     const remote = parseAddress(remoteAddress),
@@ -30,31 +30,26 @@ export class ClientNetwork {
     if (forwarded === undefined) {
       throw new Error(localize("access:network.forwardedForMissing"));
     }
-    const chain = forwarded.split(",").map((value) => parseAddress(value.trim()));
-    if (chain.length === 0) {
+    if (!forwarded.trim()) {
       throw new Error(localize("access:network.forwardedForEmpty"));
     }
-    let current = remote;
-    for (
-      let index = chain.length - 1;
-      index >= 0 && this.matchesTrustedProxy(current);
-      index -= 1
-    ) {
-      const next = chain[index];
-      if (!next) {
-        throw new Error(localize("access:network.forwardedForInvalid"));
-      }
-      current = next;
-    }
-    if (this.matchesTrustedProxy(current)) {
+    const client = forwarded
+      .split(",")
+      .map((entry) => {
+        const value = entry.trim();
+        if (!value) {
+          throw new Error(localize("access:network.forwardedForInvalid"));
+        }
+        return parseAddress(value);
+      })
+      .findLast((address) => !this.matchesTrustedProxy(address));
+    if (!client) {
       throw new Error(localize("access:network.clientAddressMissingFromChain"));
     }
-    return current;
+    return client;
   }
   private matchesTrustedProxy(address: Address) {
-    return this.trustedProxies.some(
-      ([network, prefix]) => address.kind() === network.kind() && address.match(network, prefix),
-    );
+    return ipaddr.subnetMatch(address, this.ranges) === "proxy";
   }
 }
 function parseAddress(value?: string) {

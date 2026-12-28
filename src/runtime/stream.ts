@@ -18,7 +18,6 @@ export function discardActiveStream(
   after: number,
 ) {
   ctx.db.discardStreamSegment(inputId, after);
-  ctx.observer?.changed?.(ctx.sessionId);
   state.activity = new ModelActivity();
   state.parts = createStreamPartState();
 }

@@ -16,12 +16,26 @@ import { afterCommit, cachedQuery, sessionDatabase } from "../../sqlite/connecti
 const { replayLimit } = z.object({ replayLimit: z.number().int().positive() }).parse(transcript);
 interface TranscriptObserver {
   stream?: (sessionId: string, event: StreamEvent) => void;
-  checkpoint?: (sessionId: string, revision: number) => void;
+  checkpoint?: (sessionId: string, revision: number, position?: number) => void;
+  removed?: (sessionId: string) => void;
   userMessages?: () => void;
 }
-const observers = new WeakMap<Database, TranscriptObserver>();
+const observers = new WeakMap<Database, Set<TranscriptObserver>>();
 export function observeTranscript(db: Database, observer: TranscriptObserver) {
-  observers.set(db, observer);
+  const listeners = observers.getOrInsertComputed(db, () => new Set<TranscriptObserver>());
+  listeners.add(observer);
+  return {
+    [Symbol.dispose]() {
+      listeners.delete(observer);
+    },
+  };
+}
+export function notifySessionRemoved(db: Database, sessionId: string) {
+  afterCommit(db, () => {
+    for (const observer of observers.get(db) ?? []) {
+      observer.removed?.(sessionId);
+    }
+  });
 }
 export function appendCheckpoint(
   db: Database,
@@ -31,12 +45,14 @@ export function appendCheckpoint(
 ) {
   const revision = advance(db, sessionId);
   append(db, sessionId, revision, null, position ?? null);
-  const observer = observers.get(db);
-  if (observer) {
+  const listeners = observers.get(db);
+  if (listeners?.size) {
     afterCommit(db, () => {
-      observer.checkpoint?.(sessionId, revision);
-      if (usersChanged) {
-        observer.userMessages?.();
+      for (const observer of listeners) {
+        observer.checkpoint?.(sessionId, revision, position);
+        if (usersChanged) {
+          observer.userMessages?.();
+        }
       }
     });
   }
@@ -45,9 +61,13 @@ export function appendDelta(db: Database, sessionId: string, draft: StreamEventD
   const id = advance(db, sessionId),
     event = { ...draft, id };
   append(db, sessionId, id, event, null);
-  const observer = observers.get(db);
-  if (observer?.stream) {
-    afterCommit(db, () => observer.stream?.(sessionId, event));
+  const listeners = observers.get(db);
+  if (listeners?.size) {
+    afterCommit(db, () => {
+      for (const observer of listeners) {
+        observer.stream?.(sessionId, event);
+      }
+    });
   }
   return event;
 }

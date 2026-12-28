@@ -114,7 +114,7 @@ export function createApi(
     },
     "/api/sessions/:sessionId/reasoning-translation": {
       PUT: json(reasoningTranslationBody, (body, request) =>
-        controller.views.saveTranslation(sessionId(request), body),
+        controller.saveTranslation(sessionId(request), body),
       ),
     },
     "/api/sessions/:sessionId/temporary-files": {
@@ -137,7 +137,7 @@ export function createApi(
       }),
     },
     "/api/user-messages": {
-      GET: route(() => ({ messages: controller.views.userMessages.read() })),
+      GET: route(() => ({ messages: controller.userMessages() })),
     },
     "/api/workspace-picker": {
       POST: route(async () => ({ workspace: await pickWorkspaceDirectory() })),

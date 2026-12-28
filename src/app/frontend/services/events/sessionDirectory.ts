@@ -4,6 +4,7 @@ import mitt from "mitt";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { isRunningStatus } from "../../../../domain/session/control";
+import { compareRecency } from "../../../../domain/session/recency";
 import { bootstrap, type SessionInfo } from "../client";
 import { transcriptKey } from "../transcript/query";
 import type { readDeletedEvent, readSessionEvent, readSessionsEvent } from "./data";
@@ -36,34 +37,35 @@ class SessionDirectory {
     if (!this.versions.acceptSnapshot(stateId, requestedIn)) {
       return;
     }
+    let changed = false;
     const incoming = new Map(sessions.map((session) => [session.id, session]));
     for (const id of this.entries.keys()) {
       if (!incoming.has(id) && !this.versions.newerThanSnapshot(id)) {
-        this.write(id, undefined);
+        changed = this.write(id, undefined) || changed;
       }
     }
     for (const [id, session] of incoming) {
       if (!this.versions.newerThanSnapshot(id)) {
-        this.write(id, session);
+        changed = this.write(id, session) || changed;
       }
     }
-    this.publish();
+    if (changed) {
+      this.publish();
+    }
   }
   apply(change: Change) {
     const id = "deleted" in change ? change.deleted : change.session.id;
     if (!this.versions.acceptChange(id, change.stateId)) {
       return false;
     }
-    this.write(id, "session" in change ? change.session : undefined);
-    this.publish();
+    if (this.write(id, "session" in change ? change.session : undefined)) {
+      this.publish();
+    }
     return true;
   }
   view(sessionId?: string) {
     this.activeId = sessionId;
-    if (sessionId && this.unread.has(sessionId)) {
-      const unread = new Set(this.unread);
-      unread.delete(sessionId);
-      this.unread = unread;
+    if (sessionId && this.setUnread(sessionId, false)) {
       this.changes.emit("change");
     }
   }
@@ -78,7 +80,7 @@ class SessionDirectory {
   private write(id: string, session: SessionInfo | undefined) {
     const previous = this.entries.get(id);
     if (isEqual(previous, session)) {
-      return;
+      return false;
     }
     if (session) {
       this.entries.set(id, session);
@@ -86,20 +88,28 @@ class SessionDirectory {
       this.entries.delete(id);
       this.removed(id);
     }
-    const unread = new Set(this.unread);
     if (!session || id === this.activeId || isRunningStatus(session.status)) {
-      unread.delete(id);
+      this.setUnread(id, false);
     } else if (isRunningStatus(previous?.status)) {
-      unread.add(id);
+      this.setUnread(id, true);
     }
-    if (unread.size !== this.unread.size) {
-      this.unread = unread;
+    return true;
+  }
+  private setUnread(id: string, value: boolean) {
+    if (this.unread.has(id) === value) {
+      return false;
     }
+    const next = new Set(this.unread);
+    if (value) {
+      next.add(id);
+    } else {
+      next.delete(id);
+    }
+    this.unread = next;
+    return true;
   }
   private publish() {
-    this.sessions = [...this.entries.values()].toSorted(
-      (left, right) => right.updatedAt - left.updatedAt || right.createdAt - left.createdAt,
-    );
+    this.sessions = [...this.entries.values()].toSorted(compareRecency);
     this.changes.emit("change");
   }
 }

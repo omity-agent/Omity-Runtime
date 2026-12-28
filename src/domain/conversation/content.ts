@@ -15,15 +15,17 @@ export function messageContentToText(message: ConversationEntry) {
   if (message.role !== "assistant") {
     return contentToText(message.content);
   }
-  let current = "",
-    previous = "";
-  for (const part of message.content) {
-    if (part.type === "text") {
-      current += part.text;
-    } else {
-      previous = current || previous;
-      current = "";
+  return lastTextGroup(message.content, (part) => (part.type === "text" ? part.text : undefined));
+}
+export function lastTextGroup<T>(parts: readonly T[], textOf: (part: T) => string | undefined) {
+  let text = "";
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = textOf(parts[index]!);
+    if (part !== undefined) {
+      text = part + text;
+    } else if (text) {
+      break;
     }
   }
-  return current || previous;
+  return text;
 }

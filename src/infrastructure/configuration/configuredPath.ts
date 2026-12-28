@@ -4,6 +4,15 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import untildify from "untildify";
 
 import { localize } from "../../i18n/server";
+const identifier = "[A-Za-z_][A-Za-z0-9_]*",
+  captureName = `(?<name>${identifier})`,
+  workspaceVariables = [
+    /%(?<name>[^%]+)%/g,
+    new RegExp(`\\$env:${captureName}`, "gi"),
+    new RegExp(`\\$\\{${captureName}\\}`, "g"),
+    new RegExp(`\\$${captureName}`, "g"),
+  ];
+export const environmentName = new RegExp(`^${identifier}$`);
 export function resolveConfiguredPath(root: string, path: string) {
   const expanded = untildify(path);
   return isAbsolute(expanded) ? resolve(expanded) : resolve(root, expanded);
@@ -25,7 +34,10 @@ export function abbreviateHomePath(path: string) {
   if (outsideRoot(fromHome)) {
     return path;
   }
-  return `~/${fromHome.replaceAll("\\", "/")}`;
+  return `~/${portablePath(fromHome)}`;
+}
+export function portablePath(path: string, format?: (path: string) => string) {
+  return (format?.(path) ?? path).replaceAll("\\", "/");
 }
 export function normalizeWorkspacePath(
   input: string,
@@ -39,21 +51,18 @@ export function normalizeWorkspacePath(
   if (!path) {
     throw new Error(localize("configuration:workspace.empty"));
   }
-  const expand = (_: string, name: string) => environmentValue(name, env),
-    expanded = untildify(
-      path
-        .replaceAll(/%(?<name>[^%]+)%/g, expand)
-        .replaceAll(/\$env:(?<name>[A-Za-z_][A-Za-z0-9_]*)/gi, expand)
-        .replaceAll(/\$\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}/g, expand)
-        .replaceAll(/\$(?<name>[A-Za-z_][A-Za-z0-9_]*)/g, expand),
-    );
+  const expand = (_: string, name: string) => environmentValue(name, env);
+  for (const pattern of workspaceVariables) {
+    path = path.replaceAll(pattern, expand);
+  }
+  const expanded = untildify(path);
   return resolve(
     base,
     process.platform === "win32" && /^[A-Za-z]:$/u.test(expanded) ? `${expanded}\\` : expanded,
   );
 }
 export function environmentValue(name: string, env: NodeJS.ProcessEnv, source?: string) {
-  const exact = env[name];
+  const exact = Object.hasOwn(env, name) ? env[name] : undefined;
   if (exact !== undefined) {
     return exact;
   }

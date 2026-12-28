@@ -44,7 +44,7 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
     this.close();
   }
   observe(observer: Parameters<typeof observeTranscript>[1]) {
-    observeTranscript(this.db, observer);
+    return observeTranscript(this.db, observer);
   }
   resetSession(
     sessionId: string,

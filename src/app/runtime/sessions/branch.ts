@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, lt, sql } from "drizzle-orm";
 
-import type { ForkPoint } from "../../../contracts/commands";
+import { forkMaterializationBody, type ForkPoint } from "../../../contracts/commands";
 import { completedBatchLength } from "../../../contracts/transcript/batchBoundary";
 import {
   inputMessageId,
@@ -109,7 +109,7 @@ function historyPrefix(db: Database, sourceSessionId: string, end: number) {
     }));
 }
 function readForkPoint(db: Database, sessionId: string, { messageId, side }: ForkPoint) {
-  if (!Number.isSafeInteger(messageId) || messageId <= 0) {
+  if (!forkMaterializationBody.shape.messageId.safeParse(messageId).success) {
     throw new Error(
       localize("application:fork.messageIdInvalid", { messageId: messageId.toString() }),
     );

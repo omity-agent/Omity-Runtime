@@ -30,14 +30,15 @@ function formatDuration(durationMs: number) {
       milliseconds: Math.round(durationMs).toString(),
     });
   }
-  const seconds = durationMs / 1000;
+  const seconds = Math.round(durationMs / 100) / 10,
+    wholeSeconds = Math.round(durationMs / 1000);
   return seconds < 60
     ? localize("runtime:duration.seconds", {
-        seconds: Number(seconds.toFixed(1)).toString(),
+        seconds: seconds.toString(),
       })
     : localize("runtime:duration.minutesSeconds", {
-        minutes: Math.floor(seconds / 60).toString(),
-        seconds: Math.round(seconds % 60).toString(),
+        minutes: Math.floor(wholeSeconds / 60).toString(),
+        seconds: (wholeSeconds % 60).toString(),
       });
 }
 export function toolOutputSnapshot(message: ToolMessage): ToolOutputSnapshot {

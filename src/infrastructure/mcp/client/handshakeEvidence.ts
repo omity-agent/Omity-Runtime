@@ -5,9 +5,6 @@ export class HandshakeEvidence {
   private discarded = 0;
   private spawnFailure = false;
   constructor(private readonly maximumErrors: number) {}
-  isRecording() {
-    return this.active;
-  }
   readonly record = (error: Error) => {
     if (!this.active || this.errors.includes(error)) {
       return;

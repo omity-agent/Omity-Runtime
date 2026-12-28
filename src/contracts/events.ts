@@ -3,10 +3,14 @@ import { z } from "zod";
 import { sessionStatusSchema } from "../domain/session/control";
 import { askUserRequestSchema } from "../domain/session/questionnaire";
 import { errorDetailsSchema } from "../failures/details";
+export const revisionHeaderSchema = z
+  .string()
+  .regex(/^(?:0|[1-9]\d*)$/u)
+  .pipe(z.coerce.number<string>().int());
+const stateCursor = z.tuple([z.uuidv4(), revisionHeaderSchema.pipe(z.int().positive())]);
 export const stateIdSchema = z
   .string()
-  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[1-9]\d*$/iu)
-  .refine((id) => Number.isSafeInteger(Number(id.split(":")[1])));
+  .refine((id) => stateCursor.safeParse(id.split(":")).success);
 export const sessionInfoSchema = z.object({
   askUser: askUserRequestSchema.nullable().optional(),
   createdAt: z.number().int(),

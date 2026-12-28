@@ -6,10 +6,9 @@ import { isPlainObject as isRecord } from "es-toolkit";
 import { parseAllDocuments } from "yaml";
 
 import { localize } from "../../i18n/server";
-import { environmentValue } from "./configuredPath";
+import { environmentName, environmentValue, portablePath } from "./configuredPath";
 const embeddedPlaceholder = /\$\{(?<name>[^}]+)\}/g,
-  environmentName = /^[A-Za-z_][A-Za-z0-9_]*$/,
-  exactPlaceholder = /^\$\{(?<name>[^}]+)\}$/;
+  exactPlaceholder = new RegExp(`^${embeddedPlaceholder.source}$`);
 export interface SessionPlaceholders {
   cwd?: string;
   temp?: string;
@@ -18,16 +17,24 @@ interface PlaceholderResolution {
   matched: boolean;
   value?: unknown;
 }
-export interface PlaceholderOptions {
+export interface PlaceholderBindings {
   deferSession?: boolean;
   deferred?: (name: string) => boolean;
   dynamic?: (name: string) => PlaceholderResolution;
   formatPath?: (path: string) => string;
   session?: SessionPlaceholders;
+}
+export interface PlaceholderOptions extends PlaceholderBindings {
   source: string;
 }
-export function readSettingsText(path: string, options: Omit<PlaceholderOptions, "source">) {
-  const value = resolveString(readFileSync(path, "utf8"), { ...options, source: path });
+export function namedPlaceholders(resolvers: Record<string, () => unknown>) {
+  return (name: string): PlaceholderResolution => {
+    const resolve = Object.hasOwn(resolvers, name) ? resolvers[name] : undefined;
+    return resolve ? { matched: true, value: resolve() } : { matched: false };
+  };
+}
+export function readSettingsText(path: string, options: PlaceholderBindings = {}) {
+  const value = resolveString(readFileSync(path, "utf8"), options, path);
   if (typeof value !== "string") {
     throw new TypeError(localize("configuration:placeholders.textMustBeString", { path }));
   }
@@ -59,29 +66,21 @@ export function readSettingsYamlFile(path: string) {
   };
 }
 export function resolvePlaceholders(value: unknown, options: PlaceholderOptions): unknown {
-  if (typeof value === "string") {
-    return resolveString(value, options);
-  }
-  if (Array.isArray(value)) {
-    return value.map((item, index) =>
-      resolvePlaceholders(item, {
-        ...options,
-        source: `${options.source}[${index.toString()}]`,
-      }),
+  function visit(item: unknown, source: string): unknown {
+    if (typeof item === "string") {
+      return resolveString(item, options, source);
+    }
+    if (Array.isArray(item)) {
+      return item.map((child, index) => visit(child, `${source}[${index.toString()}]`));
+    }
+    if (!isRecord(item)) {
+      return item;
+    }
+    return Object.fromEntries(
+      Object.entries(item).map(([key, child]) => [key, visit(child, `${source}.${key}`)]),
     );
   }
-  if (!isRecord(value)) {
-    return value;
-  }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      resolvePlaceholders(item, {
-        ...options,
-        source: `${options.source}.${key}`,
-      }),
-    ]),
-  );
+  return visit(value, options.source);
 }
 function appDataRoot() {
   if (process.platform === "win32") {
@@ -96,61 +95,58 @@ function appDataRoot() {
   }
   return process.env["XDG_DATA_HOME"] ?? join(homedir(), ".local", "share");
 }
-function resolveString(value: string, options: PlaceholderOptions) {
+function resolveString(value: string, options: PlaceholderBindings, source: string) {
   const exact = exactPlaceholder.exec(value);
   if (exact) {
-    const resolved = resolveVariable(exact[1]!, options);
-    return resolved.matched ? resolved.value : value;
+    return resolveVariable(exact[1]!, options, source);
   }
   return value.replaceAll(embeddedPlaceholder, (placeholder, name: string) => {
-    const resolved = resolveVariable(name, options);
-    if (!resolved.matched) {
-      return placeholder;
-    }
-    if (!isScalar(resolved.value)) {
+    const resolved = resolveVariable(name, options, source);
+    if (!isScalar(resolved)) {
       throw new Error(
         localize("configuration:placeholders.nonScalarEmbedded", {
-          path: options.source,
+          path: source,
           placeholder,
         }),
       );
     }
-    return String(resolved.value);
+    return String(resolved);
   });
 }
-function resolveVariable(name: string, options: PlaceholderOptions): PlaceholderResolution {
+function resolveVariable(name: string, options: PlaceholderBindings, source: string): unknown {
   if (name === "appData") {
-    return { matched: true, value: formatResolvedPath(appDataRoot(), options) };
+    return portablePath(appDataRoot(), options.formatPath);
   }
   if (name === "cwd" || name === "temp") {
-    const value = options.session?.[name];
+    const { session } = options,
+      value = session && Object.hasOwn(session, name) ? session[name] : undefined;
     if (value !== undefined) {
-      return { matched: true, value: formatResolvedPath(value, options) };
+      return portablePath(value, options.formatPath);
     }
     if (options.deferSession) {
-      return { matched: false };
+      return formatPlaceholder(name);
     }
     throw new Error(
       localize("configuration:placeholders.sessionValueMissing", {
-        path: options.source,
+        path: source,
         placeholder: formatPlaceholder(name),
       }),
     );
   }
   const dynamic = options.dynamic?.(name);
   if (dynamic?.matched) {
-    return dynamic;
+    return dynamic.value;
   }
   if (options.deferred?.(name)) {
-    return { matched: false };
+    return formatPlaceholder(name);
   }
   if (environmentName.test(name)) {
-    const value = environmentValue(name, process.env, options.source);
-    return { matched: true, value: options.formatPath?.(value) ?? value };
+    const value = environmentValue(name, process.env, source);
+    return options.formatPath?.(value) ?? value;
   }
   throw new Error(
     localize("configuration:placeholders.unknown", {
-      path: options.source,
+      path: source,
       placeholder: formatPlaceholder(name),
     }),
   );
@@ -163,9 +159,6 @@ function isScalar(value: unknown): value is string | number | boolean | null {
     typeof value === "boolean"
   );
 }
-function formatResolvedPath(path: string, options: PlaceholderOptions) {
-  return (options.formatPath?.(path) ?? path).replaceAll("\\", "/");
-}
-function formatPlaceholder(name: string) {
+export function formatPlaceholder(name: string) {
   return `\${${name}}`;
 }

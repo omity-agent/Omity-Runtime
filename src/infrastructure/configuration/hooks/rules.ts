@@ -3,7 +3,7 @@ import { z } from "zod";
 import { emptyAs } from "../../../domain/settings/fieldSchemas";
 import type { HookRule } from "../../../domain/settings/hookPolicy";
 import { localize } from "../../../i18n/server";
-import type { PlaceholderOptions } from "../placeholders";
+import type { PlaceholderBindings } from "../placeholders";
 import type { SettingsContext } from "../settings/context";
 import { readLayeredSettingsYaml } from "../settings/files";
 import { isHookOutputVariable } from "./variables";
@@ -37,7 +37,7 @@ const hookSchema = z.strictObject({
     });
 export function loadConfiguredHookRules(
   context: SettingsContext,
-  placeholders: Omit<PlaceholderOptions, "source"> = { deferSession: true },
+  placeholders: PlaceholderBindings = { deferSession: true },
 ): HookRule[] {
   const file = readLayeredSettingsYaml(context, "profile", "hooks.yaml", {
     ...placeholders,

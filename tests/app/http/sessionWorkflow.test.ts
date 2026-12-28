@@ -105,6 +105,17 @@ test("HTTP validation rejects malformed or ambiguous submissions before session 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: { code: "BAD_REQUEST" } });
   }
+  for (const [type, status] of [
+    ["application/json;broken", 400],
+    ["application/json, text/plain", 400],
+    ['application/vnd.example.v2+json; charset="utf-8"', 404],
+  ] as const) {
+    const response = await fetch(draftEndpoint, {
+      ...json({ content: "draft", revision: 1 }),
+      headers: { "content-type": type },
+    });
+    expect(response.status).toBe(status);
+  }
   const oversized = await fetch(
     draftEndpoint,
     json({ content: "x".repeat(requestBodyLimit), revision: 1 }),

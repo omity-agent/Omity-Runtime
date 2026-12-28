@@ -1,5 +1,6 @@
 import {
   deletedEventSchema,
+  revisionHeaderSchema,
   sessionFailureSchema,
   sessionInfoSchema,
   sessionsEventSchema,
@@ -71,11 +72,11 @@ function readEventData<T>(event: Event, schema: z.ZodType<T>, name: string) {
   return parsed.data;
 }
 function readNumericEventId(event: Event, name: string) {
-  const id = Number(readEventId(event, name));
-  if (!Number.isSafeInteger(id) || id < 0) {
+  const result = revisionHeaderSchema.safeParse(readEventId(event, name));
+  if (!result.success) {
     throw new Error(localize("diagnostics:events.idInvalid", { eventName: name }));
   }
-  return id;
+  return result.data;
 }
 function readStateEventId(event: Event, name: string) {
   const result = stateIdSchema.safeParse(readEventId(event, name));

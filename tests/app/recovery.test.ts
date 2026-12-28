@@ -66,6 +66,15 @@ test("resume reloads the current MCP configuration", async () => {
     });
     await controller.close();
     expect(failures).toHaveBeenCalledTimes(1);
+    const restored = new AppController(fixture.root, { settingsContext: fixture.context });
+    try {
+      expect(restored.sessions()[0]).toMatchObject({
+        error: failures.mock.calls[0]![0].error,
+        status: "error",
+      });
+    } finally {
+      await restored.close();
+    }
   } finally {
     await controller.close();
     failures.mockRestore();

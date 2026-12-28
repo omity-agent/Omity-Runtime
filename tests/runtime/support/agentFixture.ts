@@ -76,18 +76,20 @@ export function agentFixture({
       db.setControl(sessionId, "running");
       return run();
     },
-    runUntil(done: () => boolean) {
+    async runUntil(done: () => boolean) {
       const stopping = new AbortController();
       context.stopping = stopping.signal;
-      context.observer = {
-        changed: () => {
-          if (done()) {
-            stopping.abort();
-          }
-        },
-        token: () => {},
-      };
-      return run();
+      using subscriptions = new DisposableStack();
+      subscriptions.use(
+        db.observe({
+          checkpoint: () => {
+            if (done()) {
+              stopping.abort();
+            }
+          },
+        }),
+      );
+      await run();
     },
     expectUserTurn(texts: string[]) {
       expect(model.doStreamCalls).toHaveLength(1);

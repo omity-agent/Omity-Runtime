@@ -49,5 +49,10 @@ export function observeStdioProcess(
     }
     await close();
   };
-  return () => ({ ...state });
+  return {
+    snapshot: () => ({ ...state }),
+    stopRecording() {
+      child?.stdout?.off("data", recordStdout);
+    },
+  };
 }

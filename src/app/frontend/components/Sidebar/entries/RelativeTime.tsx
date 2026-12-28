@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { formatUpdatedAt, updatedAtRefreshDelay } from "../sessions";
+import { sessionTime } from "../sessions";
 interface Props {
   className?: string;
   locale: string;
@@ -17,28 +17,18 @@ export function RelativeTime({ className, locale, updatedAt }: Props) {
   );
 }
 function RelativeTimeValue({ className, locale, updatedAt }: Props) {
-  const now = useUpdatedAtClock(updatedAt);
+  const [now, setNow] = useState(Date.now),
+    { label, refreshAt } = sessionTime(updatedAt, locale, now);
+  useEffect(() => {
+    if (refreshAt === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, refreshAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [refreshAt]);
   return (
     <time className={className} dateTime={new Date(updatedAt * 1000).toISOString()}>
-      {formatUpdatedAt(updatedAt, locale, now)}
+      {label}
     </time>
   );
-}
-function useUpdatedAtClock(updatedAt: number) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const delay = updatedAtRefreshDelay(updatedAt, now);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (delay !== undefined) {
-      timer = setTimeout(() => {
-        setNow(Date.now());
-      }, delay);
-    }
-    return () => {
-      if (timer !== undefined) {
-        clearTimeout(timer);
-      }
-    };
-  }, [now, updatedAt]);
-  return now;
 }

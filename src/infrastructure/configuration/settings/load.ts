@@ -14,7 +14,7 @@ import {
 } from "../../../domain/settings/schema";
 import { normalizeWorkspacePath, resolveConfiguredPath } from "../configuredPath";
 import { loadConfiguredHookRules } from "../hooks/rules";
-import { readSettingsText } from "../placeholders";
+import { namedPlaceholders, readSettingsText } from "../placeholders";
 import { composeSystemPrompt, type PromptComposition } from "../prompts/compose";
 import { createSettingsContext, type SettingsContext } from "./context";
 import { userDataDirectory } from "./environment";
@@ -96,16 +96,12 @@ export function loadMainSettings(context: SettingsContext, model: Settings["mode
       "global",
       "main.yaml",
       {
-        dynamic: (name) =>
-          name === "predictionTask"
-            ? {
-                matched: true,
-                value: readSettingsText(
-                  resolveLayeredSettingsText(context, "global", "prompts/prediction.md"),
-                  {},
-                ).trimEnd(),
-              }
-            : { matched: false },
+        dynamic: namedPlaceholders({
+          predictionTask: () =>
+            readSettingsText(
+              resolveLayeredSettingsText(context, "global", "prompts/prediction.md"),
+            ).trimEnd(),
+        }),
       },
       { beforePlaceholders: (value) => prepareMainSettings(value, model) },
     ).value,

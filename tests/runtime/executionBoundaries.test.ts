@@ -51,13 +51,18 @@ test.each(["model", "tool"] as const)(
           idle.resolve(db.runStatus(runId));
         }
       },
-      changed: () => {
-        if (db.runStatus(runId) === "paused") {
-          paused.resolve();
-        }
-      },
       token: () => started.resolve(model.doStreamCalls[0]?.abortSignal),
     };
+    using subscriptions = new DisposableStack();
+    subscriptions.use(
+      db.observe({
+        checkpoint: () => {
+          if (db.runStatus(runId) === "paused") {
+            paused.resolve();
+          }
+        },
+      }),
+    );
     const running = hostLoop(context);
     try {
       const signal = required(await wait(started.promise));

@@ -110,3 +110,31 @@ export async function stopAtRecoveryBoundary({ done, force }: RunningHost, timeo
     clearTimeout(timer);
   }
 }
+export async function settleHost(
+  execution: Promise<unknown>,
+  signal: AbortSignal,
+  release: () => Promise<unknown>,
+) {
+  const failures: unknown[] = [];
+  try {
+    await execution;
+  } catch (error) {
+    if (!signal.aborted || error !== signal.reason) {
+      failures.push(error);
+    }
+  }
+  try {
+    await release();
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length === 0) {
+    return undefined;
+  }
+  return {
+    cause:
+      failures.length === 1
+        ? failures[0]
+        : new AggregateError(failures, localize("application:hosts.shutdownFailed")),
+  };
+}

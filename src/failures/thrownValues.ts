@@ -1,8 +1,11 @@
+import { isError, isJSONValue } from "es-toolkit";
+import { isObjectLike } from "es-toolkit/compat";
+
 export function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message || error.name : String(error);
+  return isError(error) ? error.message || error.name : String(error);
 }
 export function isErrorObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return isObjectLike(value);
 }
 export function* errorChain(
   error: unknown,
@@ -23,33 +26,28 @@ export function* errorChain(
     }
   }
 }
+export function errorCode(value: unknown) {
+  return isErrorObject(value) && "code" in value ? value["code"] : undefined;
+}
 export function hasErrorCode(error: unknown, code: string) {
-  return error instanceof Error && "code" in error && error.code === code;
+  return isError(error) && errorCode(error) === code;
 }
 export function describeThrownValue(value: unknown, serialized: unknown) {
+  const message = String(value);
   return {
-    details: { value: nonErrorValue(value, serialized) },
-    message: String(value),
+    details: { value: isErrorObject(value) ? serialized : scalarDetail(value, message) },
+    message,
     name: valueName(value),
   };
 }
-function nonErrorValue(value: unknown, serialized: unknown): unknown {
-  if (value === null || ["string", "boolean"].includes(typeof value)) {
-    return value;
-  }
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : String(value);
-  }
-  if (typeof value === "bigint" || typeof value === "symbol") {
-    return String(value);
-  }
+function scalarDetail(value: unknown, message: string): unknown {
   if (value === undefined) {
     return "[undefined]";
   }
   if (typeof value === "function") {
     return `[Function ${value.name || "anonymous"}]`;
   }
-  return serialized;
+  return isJSONValue(value) ? value : message;
 }
 function valueName(value: unknown) {
   if (value === null) {

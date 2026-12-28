@@ -1,5 +1,3 @@
-import { Writable } from "node:stream";
-
 import type { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
@@ -7,6 +5,7 @@ import { localize } from "../../../i18n/server";
 import type { StdioConnection } from "../configuration/connections";
 import type { McpDiagnosticLimits } from "../configuration/declaration";
 import { reportMcpFailure } from "../failures/reportConstruction";
+import { createSecretFilter } from "../failures/secretFilter";
 import { ProcessOutputCapture } from "./diagnostics";
 import { HandshakeEvidence } from "./handshakeEvidence";
 import { observeStdioProcess } from "./processObservation";
@@ -46,11 +45,7 @@ export const connectStdioClient: StdioConnector = async (
     { stderr } = transport,
     diagnostics = new ProcessOutputCapture(limits.stderrBytes),
     stdout = new ProcessOutputCapture(limits.stdoutBytes),
-    processSnapshot = observeStdioProcess(transport, (chunk) => {
-      if (evidence.isRecording()) {
-        stdout.append(chunk);
-      }
-    });
+    observation = observeStdioProcess(transport, stdout.append);
   if (stderr === null) {
     throw reportMcpFailure(new Error(localize("mcp:connection.stderrUnavailable")), {
       connection: { kind: "stdio", options: connection },
@@ -58,14 +53,7 @@ export const connectStdioClient: StdioConnector = async (
       stage: "spawn",
     });
   }
-  stderr.pipe(
-    new Writable({
-      write(chunk: unknown, _encoding, done) {
-        diagnostics.append(chunk);
-        done();
-      },
-    }),
-  );
+  stderr.on("data", diagnostics.append);
   const closed = Promise.withResolvers<void>();
   let isClosed = false;
   const closeTransport = () => {
@@ -85,11 +73,12 @@ export const connectStdioClient: StdioConnector = async (
         closeTransport();
       },
       closed: closed.promise,
-      diagnostics: () => diagnostics.text(),
+      diagnostics: () =>
+        createSecretFilter({ kind: "stdio", options: connection }).text(diagnostics.text()),
       isClosed: () => isClosed,
     };
   } catch (error) {
-    const process = processSnapshot();
+    const process = observation.snapshot();
     throw reportMcpFailure(error, {
       ...evidence.snapshot(),
       connection: { kind: "stdio", options: connection },
@@ -100,6 +89,7 @@ export const connectStdioClient: StdioConnector = async (
       stdout: stdout.snapshot(),
     });
   } finally {
+    observation.stopRecording();
     evidence.stop();
   }
 };

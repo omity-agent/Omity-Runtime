@@ -1,9 +1,17 @@
+import { safeParse as parseContentType } from "fast-content-type-parse";
 import { z } from "zod";
 
+import { revisionHeaderSchema } from "../../../contracts/events";
 import { localize } from "../../../i18n/server";
 import { safeId } from "../../../infrastructure/configuration/storagePaths";
 import { HttpError } from "../errors";
-const jsonContentType = /^application\/(?:[a-z.-]+\+)?json(?:;\s*[a-z0-9-]+=[^;]+)*$/iu;
+function isJsonContentType(header: string) {
+  const { type } = parseContentType(header);
+  return (
+    type === "application/json" ||
+    (type.startsWith("application/") && type.endsWith("+json") && type !== "application/+json")
+  );
+}
 export async function limitedBody(request: Request, maxBytes: number, attachment: boolean) {
   function checkSize(size: number) {
     if (size > maxBytes) {
@@ -33,7 +41,7 @@ export async function limitedBody(request: Request, maxBytes: number, attachment
   return new Response(buffer.end(), { headers });
 }
 export async function readJson(body: Request | Response): Promise<unknown> {
-  if (!jsonContentType.test(body.headers.get("content-type") ?? "")) {
+  if (!isJsonContentType(body.headers.get("content-type") ?? "")) {
     throw invalidBody();
   }
   try {
@@ -91,9 +99,9 @@ export function readRevision(raw: string | null) {
   if (raw === null) {
     return undefined;
   }
-  const revision = Number(raw);
-  if (!Number.isSafeInteger(revision) || revision < 0 || raw !== revision.toString()) {
+  const revision = revisionHeaderSchema.safeParse(raw);
+  if (!revision.success) {
     throw new HttpError(400, localize("http:request.invalidRevision"));
   }
-  return revision;
+  return revision.data;
 }

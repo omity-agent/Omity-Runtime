@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
-import { rejects } from "node:assert/strict";
 
-import { readDefinitionRecord } from "../../src/infrastructure/database/records/session/metadata";
-import { fixtureTools } from "../support/builtins";
-import { writeFixtureYaml } from "../support/configuration";
-import { liveApplication } from "./http/liveApplication";
-import { delegate, subagent } from "./workerFixture";
+import { readDefinitionRecord } from "../../../src/infrastructure/database/records/session/metadata";
+import { fixtureTools } from "../../support/builtins";
+import { writeFixtureYaml } from "../../support/configuration";
+import { liveApplication } from "../http/liveApplication";
+import { delegate, subagent, workerApp } from "./workerFixture";
 test.each(["pause", "force_pause"] as const)(
   "delegation isolates tools, resumes the same child, and cascades %s and deletion",
   async (pause) => {
@@ -69,21 +68,13 @@ test.each(["pause", "force_pause"] as const)(
   },
 );
 test("only the owning parent can continue or cascade to its children", async () => {
-  let childId = "",
-    turn = 0;
-  await using app = liveApplication({
-    beforeReply() {
-      turn += 1;
-      if (turn === 1 || turn === 3) {
-        return Promise.resolve(delegate(`task-${turn.toString()}`, "work"));
-      }
-      if (turn === 6) {
-        return Promise.resolve(delegate("unrelated", "unrelated", childId));
-      }
-      return Promise.resolve();
-    },
+  let childId = "";
+  await using app = workerApp((turn) => {
+    if (turn === 1 || turn === 3) {
+      return delegate(`task-${turn.toString()}`, "work");
+    }
+    return turn === 6 ? delegate("unrelated", "unrelated", childId) : undefined;
   });
-  writeFixtureYaml(app.profileDirectory, "toolbox", { toolboxes: { subagent } });
   const { controller } = app,
     owner = await app.createSession();
   await app.waitForRun(owner.id);
@@ -104,28 +95,20 @@ test("only the owning parent can continue or cascade to its children", async () 
   expect(controller.sessions().map((session) => session.id)).toEqual([other.id]);
 });
 test("a branch routes the same logical ID to the child prefix at the selected tool boundary", async () => {
-  let logicalId = "",
-    turn = 0;
-  await using app = liveApplication({
-    beforeReply() {
-      turn += 1;
-      if (turn === 1) {
-        return Promise.resolve(delegate("first", "initial"));
-      }
-      if (turn === 3) {
-        logicalId = app.controller
-          .transcript(owner.id)
-          .messages.find((message) => message.role === "tool")!
-          .content.split("\n")[0]!;
-        return Promise.resolve(delegate("second", "later", logicalId));
-      }
-      if (turn === 5) {
-        return Promise.resolve(delegate("third", "other"));
-      }
-      return Promise.resolve();
-    },
+  let logicalId = "";
+  await using app = workerApp((turn) => {
+    if (turn === 1) {
+      return delegate("first", "initial");
+    }
+    if (turn === 3) {
+      logicalId = app.controller
+        .transcript(owner.id)
+        .messages.find((message) => message.role === "tool")!
+        .content.split("\n")[0]!;
+      return delegate("second", "later", logicalId);
+    }
+    return turn === 5 ? delegate("third", "other") : undefined;
   });
-  writeFixtureYaml(app.profileDirectory, "toolbox", { toolboxes: { subagent } });
   const { controller } = app,
     owner = await app.createSession();
   await app.waitForRun(owner.id);
@@ -160,50 +143,4 @@ test("a branch routes the same logical ID to the child prefix at the selected to
   expect(
     controller.transcript(copy.id).messages.findLast((message) => message.role === "tool")?.content,
   ).toBe(`${logicalId}\nworkflow answer`);
-});
-test("child failures suspend the calling run and resume the pending delegation exactly once", async () => {
-  const resumed = Promise.withResolvers<void>();
-  let turn = 0;
-  await using app = liveApplication({
-    beforeReply() {
-      turn += 1;
-      if (turn === 3) {
-        resumed.resolve();
-      }
-      if (turn === 1) {
-        return Promise.resolve(delegate("first", "try once"));
-      }
-      if (turn === 2) {
-        return Promise.resolve(
-          Response.json(
-            { error: { message: "child rejected", type: "invalid_request_error" } },
-            { status: 400 },
-          ),
-        );
-      }
-      return Promise.resolve();
-    },
-  });
-  writeFixtureYaml(app.profileDirectory, "toolbox", { toolboxes: { subagent } });
-  const { controller } = app,
-    owner = await app.createSession();
-  await rejects(app.waitForRun(owner.id), /child rejected/u);
-  const child = controller.sessions().find((item) => item.parentId === owner.id)!;
-  expect(controller.database.control(owner.id)).toBe("pause");
-  expect(controller.sessions().find((item) => item.id === owner.id)?.error).toEqual(child.error);
-  expect(controller.database.history(owner.id).some((message) => message.role === "tool")).toBe(
-    false,
-  );
-  await controller.control(owner.id, "running");
-  await resumed.promise;
-  await app.waitForRun(owner.id);
-  expect(controller.sessions()).toHaveLength(2);
-  expect(controller.database.history(child.id).map((message) => message.role)).toEqual([
-    "user",
-    "assistant",
-  ]);
-  expect(controller.database.history(owner.id).at(-2)).toMatchObject({
-    role: "tool",
-    status: "success",
-  });
 });

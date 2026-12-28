@@ -10,8 +10,8 @@ import { tempDirectory } from "../../src/infrastructure/configuration/storagePat
 import { readTempKey, reserveTempFolder } from "../../src/infrastructure/database/session/folders";
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
 import { writeFixtureYaml } from "../support/configuration";
+import { delegate, subagent } from "./delegation/workerFixture";
 import { liveApplication } from "./http/liveApplication";
-import { delegate, subagent } from "./workerFixture";
 test("a fork keeps shared attachments until the last committed deletion", async () => {
   await using app = liveApplication();
   const { controller } = app,
@@ -40,17 +40,28 @@ test("a fork keeps shared attachments until the last committed deletion", async 
   await rejects(
     materializeAppFork(database, registry, source, point, () => Promise.reject(new Error("pause"))),
   );
-  registry.reload();
-  expect(registry.list()).toHaveLength(1);
+  expect(new AppRegistry(db).list()).toHaveLength(1);
   const copy = (await controller.materializeFork(source, point)).session.id;
   expect(readTempKey(db, copy)).toBe(readTempKey(db, source));
   await controller.deleteSession(source);
+  const status = () => controller.sessions()[0]?.status,
+    before = controller.events.stateId;
   expect(() =>
     runTransaction(db, () => {
+      database.setControl(copy, "running");
       database.deleteSession(copy);
       throw new Error("rollback");
     }),
   ).toThrow("rollback");
+  expect(status()).toBe("paused");
+  expect(controller.events.stateId).toBe(before);
+  runTransaction(db, () => {
+    database.setControl(copy, "step");
+    expect(status()).toBe("paused");
+    expect(controller.events.stateId).toBe(before);
+  });
+  expect(status()).toBe("stepping");
+  expect(controller.events.stateId).not.toBe(before);
   expect(readFileSync(path, "utf8")).toBe("attachment");
   await controller.deleteSession(copy);
   expect(existsSync(directory)).toBe(false);
@@ -109,11 +120,9 @@ test("registry restoration is independent of disk contents and stale reservation
   const { id } = await app.createSession();
   await app.waitForRun(id);
   const { db } = app.controller.database,
-    registry = new AppRegistry(db),
     key = readTempKey(db, id);
   rmSync(tempDirectory(key), { recursive: true });
-  registry.reload();
-  expect(registry.require(id).tempKey).toBe(key);
+  expect(new AppRegistry(db).require(id).tempKey).toBe(key);
   await app.controller.clearTemporaryFiles(id);
   const orphan = tempDirectory(reserveTempFolder(db, key));
   await app.controller.close();

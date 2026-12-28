@@ -29,7 +29,7 @@ export function finishRun(
     throw new Error(localize("runtime:run.queueItemMissing"));
   }
   finalizeRun(ctx, run, "done");
-  ctx.observer?.changed?.(ctx.sessionId, content);
+  ctx.observer?.completed?.(ctx.sessionId, run.id, content);
   ctx.logger.info(localize("runtime:run.completed"), {
     chars: content.length,
     inputId: lastItem.id,
@@ -38,7 +38,7 @@ export function finishRun(
 export function cancelRun(ctx: HostContext, run: ActiveRun) {
   finalizeRun(ctx, run, "canceled");
   ctx.controller.abort(new CanceledRunError(localize("runtime:run.cancelled")));
-  ctx.observer?.changed?.(ctx.sessionId);
+  ctx.observer?.canceled?.(ctx.sessionId, run.id);
   ctx.logger.warn(localize("runtime:run.queueCancelled"), { inputId: run.items[0].id });
 }
 function finalizeRun(ctx: HostContext, run: ActiveRun, status: "done" | "canceled") {
@@ -55,9 +55,8 @@ export function setRunStatus(
   } else {
     ctx.db.setRunStatus(run.id, status, error);
   }
-  ctx.observer?.changed?.(ctx.sessionId);
 }
 export function pauseFailedRun(ctx: HostContext, run: ActiveRun, error: ErrorDetails) {
   setRunStatus(ctx, run, "paused", error);
-  ctx.observer?.failure?.(ctx.sessionId, error);
+  ctx.observer?.failure?.(ctx.sessionId, error, run.id);
 }

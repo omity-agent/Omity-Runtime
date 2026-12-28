@@ -1,9 +1,9 @@
+import { attempt } from "es-toolkit";
 import isNetworkError from "is-network-error";
 
 import { localize } from "../i18n/server";
 import {
   nonRetryableApiErrorTypes,
-  retryableApiCodes,
   retryableApiErrorTypes,
   retryableCodes,
   retryableHttpStatuses,
@@ -20,36 +20,26 @@ export class ModelEmptyResponseError extends Error {
 export function isRetryableModelError(error: unknown): boolean {
   let retryable = false;
   for (const current of errorChain(error, modelErrorFields)) {
-    retryable ||= isNetworkError(current) || current["isRetryable"] === true;
-    const { type } = current;
-    if (typeof type === "string") {
-      if (nonRetryableApiErrorTypes.has(type)) {
-        return false;
-      }
-      if (retryableApiErrorTypes.has(type)) {
-        retryable = true;
-      }
+    const { type, name } = current;
+    if (typeof type === "string" && nonRetryableApiErrorTypes.has(type)) {
+      return false;
     }
-    const { name } = current;
     if (typeof name === "string" && retryableNames.has(name)) {
-      const metadata = isErrorObject(current["details"]) ? current["details"] : current;
+      const { details } = current,
+        metadata = isErrorObject(details) ? details : current;
       if (metadata["isRetryable"] === false) {
         return false;
       }
       retryable = true;
     }
-    const { code } = current;
-    if (typeof code === "string" && (retryableCodes.has(code) || retryableApiCodes.has(code))) {
-      retryable = true;
-    }
-    const { status } = current;
-    if (typeof status === "number" && retryableHttpStatuses.has(status)) {
-      retryable = true;
-    }
-    const { message } = current;
-    if (typeof message === "string" && retryableMessages.has(message)) {
-      retryable = true;
-    }
+    const { code, status, message } = current;
+    retryable ||=
+      isNetworkError(current) ||
+      current["isRetryable"] === true ||
+      (typeof type === "string" && retryableApiErrorTypes.has(type)) ||
+      (typeof code === "string" && retryableCodes.has(code)) ||
+      (typeof status === "number" && retryableHttpStatuses.has(status)) ||
+      (typeof message === "string" && retryableMessages.has(message));
   }
   return retryable;
 }
@@ -67,9 +57,5 @@ function parseResponseBody(responseBody: unknown): unknown {
   if (typeof responseBody !== "string" || !responseBody) {
     return undefined;
   }
-  try {
-    return JSON.parse(responseBody);
-  } catch {
-    return undefined;
-  }
+  return attempt<unknown>(() => JSON.parse(responseBody))[1];
 }

@@ -1,11 +1,11 @@
 import type { Database } from "bun:sqlite";
 
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, or } from "drizzle-orm";
 
 import type { ProgressUpdate, Transition } from "../../../../domain/execution/cursor";
 import type { HookQuota } from "../../../../domain/execution/runStore";
 import type { ErrorDetails } from "../../../../failures/details";
-import { activeStreams, runProgress } from "../../schema";
+import { activeStreams, runProgress, sessions } from "../../schema";
 import { activeRuns, inputs, runs } from "../../schema/execution";
 import { reclaimDatabasePages, runTransaction, sessionDatabase } from "../../sqlite/connection";
 import {
@@ -144,6 +144,29 @@ export class ExecutionStore {
       pauseRunRecord(this.db, sessionId, runId);
       return true;
     });
+  }
+  recoverInterruptedRuns() {
+    const { db } = this;
+    runTransaction(
+      db,
+      () => {
+        const interrupted = sessionDatabase(db)
+          .select({ id: sessions.id })
+          .from(sessions)
+          .leftJoin(runs, and(eq(runs.sessionId, sessions.id), activeRuns()))
+          .where(
+            or(
+              inArray(runs.status, ["pending", "running"]),
+              inArray(sessions.control, ["cancel", "pause_cancel", "step"]),
+            ),
+          )
+          .all();
+        for (const { id } of interrupted) {
+          recoverInterruptedSessionRecord(db, id);
+        }
+      },
+      "immediate",
+    );
   }
   recoverInterruptedSession(sessionId: string) {
     return runTransaction(this.db, () => recoverInterruptedSessionRecord(this.db, sessionId));

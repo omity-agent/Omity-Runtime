@@ -48,7 +48,7 @@ export function reportMcpFailure(error: unknown, context: FailureContext) {
   if (error instanceof McpFailureError) {
     return error;
   }
-  const { connection, cwd, transportErrors, ...details } = context,
+  const { connection, cwd, stderr, stdout, transportErrors, ...details } = context,
     filter = createSecretFilter(connection),
     issues = collectReadableZodIssues(error),
     target =
@@ -72,15 +72,9 @@ export function reportMcpFailure(error: unknown, context: FailureContext) {
     error: filter.error(error),
     ...(target ? { connection: target } : {}),
     ...(issues.length > 0 ? { issues: issues.map(filter.text) } : {}),
-    ...(details.stderr
-      ? { stderr: { ...details.stderr, text: filter.text(details.stderr.text) } }
-      : {}),
-    ...(details.stdout
-      ? { stdout: { ...details.stdout, text: filter.text(details.stdout.text) } }
-      : {}),
-    ...(transportErrors?.length
-      ? { transportErrors: transportErrors.map((failure) => filter.error(failure)) }
-      : {}),
+    ...(stderr ? { stderr: filter.output(stderr) } : {}),
+    ...(stdout ? { stdout: filter.output(stdout) } : {}),
+    ...(transportErrors?.length ? { transportErrors: transportErrors.map(filter.error) } : {}),
   });
 }
 export function createMcpLoadError(errors: unknown[]) {

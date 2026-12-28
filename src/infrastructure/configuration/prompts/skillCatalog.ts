@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import type { AgentSettings } from "../../../domain/settings/definition";
 import { localize } from "../../../i18n/server";
-import { abbreviateHomePath } from "../configuredPath";
+import { abbreviateHomePath, portablePath } from "../configuredPath";
 const skillMetaSchema = z.object({
   description: z.string().min(1),
   name: z.string().min(1),
@@ -59,10 +59,10 @@ export function renderSkillIndex(
         !inlined.has(name) && (!Object.hasOwn(skillEnabled, name) || skillEnabled[name]),
     ),
     lines = [
-      abbreviateHomePath(directory).replaceAll("\\", "/"),
+      portablePath(directory, abbreviateHomePath),
       ...skills.map(
         ({ source, description }, index) =>
-          `${index === skills.length - 1 ? "└──" : "├──"} ${relative(directory, source).replaceAll("\\", "/")} # ${description}`,
+          `${index === skills.length - 1 ? "└──" : "├──"} ${portablePath(relative(directory, source))} # ${description}`,
       ),
     ];
   if (skills.length === 0) {

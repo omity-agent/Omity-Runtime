@@ -96,7 +96,6 @@ export async function executeRun(ctx: HostContext, run: ActiveRun) {
     if (result.messages) {
       const delta = applyMessages(messages, result.messages);
       db.syncHistory(sessionId, messages, { ...progress, ...delta });
-      ctx.observer?.changed?.(sessionId);
     } else if (current.kind !== "hooks") {
       db.saveProgress(sessionId, progress);
     }

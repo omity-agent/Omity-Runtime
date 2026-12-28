@@ -1,7 +1,7 @@
 import { isEqual } from "es-toolkit";
 import { type MouseEvent, startTransition, useCallback, useEffect, useRef, useState } from "react";
 
-import type { ForkPoint } from "../../contracts/commands";
+import { forkMaterializationBody, type ForkPoint } from "../../contracts/commands";
 export function navigateLink(
   event: Pick<
     MouseEvent<HTMLAnchorElement>,
@@ -46,19 +46,9 @@ function pageFromHash(hash: string): Page {
   }
   if (path.startsWith(forkPrefix)) {
     const [source, id, edge, extra] = path.slice(forkPrefix.length).split("/"),
-      messageId = Number(id);
-    if (
-      source &&
-      (edge === undefined || edge === "after") &&
-      extra === undefined &&
-      Number.isSafeInteger(messageId) &&
-      messageId > 0
-    ) {
-      return {
-        kind: "fork",
-        point: { messageId, side: edge ?? "before" },
-        sourceSessionId: decodeURIComponent(source),
-      };
+      point = forkMaterializationBody.safeParse({ messageId: Number(id), side: edge ?? "before" });
+    if (source && extra === undefined && edge !== "before" && point.success) {
+      return forkPage(decodeURIComponent(source), point.data);
     }
   }
   return { kind: "new" };
