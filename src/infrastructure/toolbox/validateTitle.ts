@@ -1,14 +1,14 @@
-import { tool, type ToolRunnableConfig } from "@langchain/core/tools";
 import { z } from "zod";
 
 import { countTokens } from "../../runtime/tokenizer";
+import { defineTool } from "../../runtime/tools/contract";
 import type { BuiltInPreferences } from "./metadata";
 export function createTitleTool(settings: NonNullable<BuiltInPreferences["update_title"]>) {
   const { title } = settings.parameters,
     range = `${title.minTokens.toString()}–${title.maxTokens.toString()} tokens`,
-    titleTool = tool(
-      ({ title: input }, config: ToolRunnableConfig) => {
-        config.signal?.throwIfAborted();
+    titleTool = defineTool(
+      ({ title: input }, config) => {
+        config.signal.throwIfAborted();
         const normalized = input.trim(),
           tokens = countTokens(normalized);
         if (tokens < title.minTokens || tokens > title.maxTokens) {
@@ -17,8 +17,8 @@ export function createTitleTool(settings: NonNullable<BuiltInPreferences["update
         return "ok";
       },
       {
+        builtInTool: "update_title",
         description: settings.description,
-        metadata: { builtInTool: "update_title" },
         name: settings.name,
         schema: z.strictObject({
           title: z.string().describe(title.description),

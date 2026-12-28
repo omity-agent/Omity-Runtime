@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 
 import { readProgress } from "../../src/infrastructure/database/records/execution/runs/progress";
+import { contentToText } from "../../src/runtime/content";
 import { cleanupDatabaseDirs, makeDb, required, runOf, workspace } from "../support/database";
 afterEach(cleanupDatabaseDirs);
 test("database rejects cross-session input ownership and simultaneous active runs", () => {
@@ -21,7 +22,7 @@ test("database rejects cross-session input ownership and simultaneous active run
   expect(() =>
     db.db.run(
       `INSERT INTO messages (session_id, source_id, input_id, message_json, created_at)
-       VALUES ('first', 'invalid', ?, '{"type":"human","content":"invalid"}', 0)`,
+       VALUES ('first', 'invalid', ?, '{"role":"user","content":"invalid"}', 0)`,
       [second],
     ),
   ).toThrow("FOREIGN KEY");
@@ -55,7 +56,7 @@ test("completed runs release recovery state while preserving pending input and h
   const pending = db.appendUser("session", "next");
   db.setRunStatus(item.runId, "done");
   expect(readProgress(db.db, item.runId)).toBeUndefined();
-  expect(db.history("session").map(({ text }) => text)).toEqual(["first"]);
+  expect(db.history("session").map(({ content }) => contentToText(content))).toEqual(["first"]);
   expect(db.nextInput("session")).toMatchObject({
     content: "next",
     id: pending,

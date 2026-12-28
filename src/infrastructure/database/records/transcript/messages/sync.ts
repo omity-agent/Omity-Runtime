@@ -1,28 +1,22 @@
 import type { Database } from "bun:sqlite";
-import { randomUUID } from "node:crypto";
 
-import type { BaseMessage } from "@langchain/core/messages";
-
+import { type ConversationMessage } from "../../../../../agent/messages/conversation";
 import { transcriptMessageRows } from "../../../projections/transcriptRows";
 import { messageInputId, storePreparedMessage } from "./history";
-import { decodeMessage } from "./hydration";
-import { messageInsert, messageTokenCount, serializeMessage } from "./serialization";
+import { decodeMessage, messageInsert, messageTokenCount, serializeMessage } from "./serialization";
 import { messageMutations, pruneUnreferencedMessages } from "./writing";
 export interface MessageDelta {
   position: number;
-  previous: BaseMessage[];
+  previous: ConversationMessage[];
 }
 export function prepareMessageDelta(
   db: Database,
   sessionId: string,
-  messages: BaseMessage[],
+  messages: ConversationMessage[],
   delta: MessageDelta,
 ) {
   const updated = messages.slice(delta.position),
-    items = updated.map((message) => {
-      message.id ??= randomUUID();
-      return messageInsert(message);
-    });
+    items = updated.map((message) => messageInsert(message));
   return {
     ...delta,
     changed: true,
@@ -34,11 +28,12 @@ export function prepareMessageDelta(
     updated,
   };
 }
-export function prepareMessageSync(db: Database, sessionId: string, messages: BaseMessage[]) {
-  const items = messages.map((message) => {
-      message.id ??= randomUUID();
-      return { message, stored: serializeMessage(message) };
-    }),
+export function prepareMessageSync(
+  db: Database,
+  sessionId: string,
+  messages: ConversationMessage[],
+) {
+  const items = messages.map((message) => ({ message, stored: serializeMessage(message) })),
     existing = transcriptMessageRows(db, sessionId),
     changedAt = firstChangedIndex(existing, items),
     changed = changedAt !== items.length || changedAt !== existing.length;

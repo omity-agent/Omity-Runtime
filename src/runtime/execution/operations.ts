@@ -1,5 +1,4 @@
-import type { BaseMessage } from "@langchain/core/messages";
-
+import { type ConversationMessage } from "../../agent/messages/conversation";
 import { invokeToolBatch, pendingToolBatch } from "../../agent/toolBatch";
 import { hookResult } from "../../hooks/transitions";
 import type { HostContext } from "../context";
@@ -15,7 +14,7 @@ export async function performOperation(
   ctx: HostContext,
   inputId: number,
   cursor: Operation,
-  messages: BaseMessage[],
+  messages: ConversationMessage[],
 ): Promise<Transition | undefined> {
   using execution = ctx.notifications.startOperation(ctx.controller.signal);
   const { signal } = execution,
@@ -39,7 +38,7 @@ async function invoke(
   ctx: HostContext,
   inputId: number,
   cursor: Operation,
-  messages: BaseMessage[],
+  messages: ConversationMessage[],
   signal: AbortSignal,
   after: number,
 ) {

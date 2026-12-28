@@ -45,7 +45,9 @@ test.each(modelFailures)("handles $name during model execution", async (failure)
     expect(model.doStreamCalls).toHaveLength(failure.retryable ? 2 : 1);
     if (failure.retryable) {
       expect(db.nextInput("target")).toBeNull();
-      expect(db.history("target").at(-1)?.text).toBe("recovered");
+      expect(db.history("target").at(-1)?.content).toMatchObject([
+        { text: "recovered", type: "text" },
+      ]);
       expect(model.doStreamCalls[0]?.prompt).not.toContainEqual({
         content: [{ text: "follow-up during retry", type: "text" }],
         role: "user",
@@ -129,7 +131,9 @@ test.each(websocketFailures)("handles $name during model execution", async (fail
   expect(model.doStreamCalls).toHaveLength(failure.retryable ? 2 : 1);
   let error: ErrorDetails;
   if (failure.retryable) {
-    expect(db.history("target").at(-1)?.text).toBe("recovered");
+    expect(db.history("target").at(-1)?.content).toMatchObject([
+      { text: "recovered", type: "text" },
+    ]);
     expect(db.nextInput("target")).toBeNull();
     expect(loggedError).not.toHaveBeenCalled();
     expect(reportedFailures).toEqual([]);

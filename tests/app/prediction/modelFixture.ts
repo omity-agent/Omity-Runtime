@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 
-import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { z } from "zod";
 
+import {
+  assistantMessage,
+  toolMessage,
+  userMessage,
+} from "../../../src/agent/messages/conversation";
 import { PredictionService } from "../../../src/app/prediction/service";
 import { sessionPaths } from "../../../src/infrastructure/configuration/sessionPaths";
 import { AgentDatabase } from "../../../src/infrastructure/database/agentDatabase";
@@ -57,16 +61,18 @@ export async function createPredictionFixture(outputCount = 2) {
   };
   database.createSession(sessionId, process.cwd());
   await database.syncHistory(sessionId, [
-    new HumanMessage({ content: "请分析这段代码并给出详细设计", id: "first-user" }),
-    new AIMessage({ content: "历史回复 <sample>", id: "sample-assistant" }),
-    new HumanMessage({ content: "请继续实现 <latest-user>", id: "sample-user" }),
-    new AIMessage({
-      content: "准备执行",
-      id: "working-assistant",
-      tool_calls: [{ args: {}, id: "work-call", name: "work" }],
-    }),
-    new ToolMessage({ content: "执行结果", id: "work-result", tool_call_id: "work-call" }),
-    new AIMessage({ content: "当前回复 <current>", id: "current-assistant" }),
+    userMessage("请分析这段代码并给出详细设计", "first-user"),
+    assistantMessage("历史回复 <sample>", "sample-assistant"),
+    userMessage("请继续实现 <latest-user>", "sample-user"),
+    assistantMessage(
+      [
+        { text: "准备执行", type: "text" },
+        { input: {}, toolCallId: "work-call", toolName: "work", type: "tool-call" },
+      ],
+      "working-assistant",
+    ),
+    toolMessage("work-call", "work", "执行结果", "success", "work-result"),
+    assistantMessage("当前回复 <current>", "current-assistant"),
   ]);
   const service = new PredictionService(database.db, () => settings.prediction);
   cleanup.defer(() => service.close());

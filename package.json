@@ -32,7 +32,6 @@
     "@codemirror/view": "latest",
     "@eslint-community/regexpp": "latest",
     "@hono/zod-validator": "latest",
-    "@langchain/core": "latest",
     "@lezer/highlight": "latest",
     "@modelcontextprotocol/client": "latest",
     "@modelcontextprotocol/sdk": "latest",

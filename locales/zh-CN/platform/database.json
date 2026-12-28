@@ -30,7 +30,7 @@
     "positionUnavailable": "无法分配消息位置",
     "typeUnsupported": "不支持持久化消息类型：{{messageType}}",
     "tokenTotalUnsafe": "消息总 token 数超出安全整数范围",
-    "persistentIdMissing": "LangChain 消息缺少持久化 ID"
+    "persistentIdMissing": "消息缺少持久化 ID"
   },
   "execution": {
     "progressConflict": "运行进度写入冲突",

@@ -6,7 +6,7 @@ import { messageReasoning } from "../../../../runtime/reasoning";
 import { messages, reasoningTranslations } from "../../schema";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { touchSessionRecord } from "../session/metadata";
-import { decodeMessage } from "./messages/hydration";
+import { decodeMessage } from "./messages/serialization";
 export interface ReasoningTranslation {
   messageId: string;
   source: string;

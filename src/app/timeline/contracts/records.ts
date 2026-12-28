@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { errorDetailsSchema } from "../../../failures/details";
 import { fileLinkSetSchema, filePathMatchSchema } from "../../../fileLinks/types";
-import { toolOutputSnapshotSchema } from "../../../infrastructure/database/schema/streamEvent";
+import { toolOutputSnapshotSchema } from "../../../runtime/tools/output";
 import { controlSchema, runStatusSchema, streamEventSchema } from "../../../types";
 const integer = z.number().int(),
   toolCallSchema = z.object({

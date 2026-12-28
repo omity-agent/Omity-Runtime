@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { AIMessage } from "@langchain/core/messages";
-
+import { assistantMessage } from "../../src/agent/messages/conversation";
 import { loadTranscript } from "../../src/app/transcript";
 import { captureError } from "../../src/failures/details";
 import { storeMessage } from "../../src/infrastructure/database/records/transcript/messages/history";
@@ -30,7 +29,7 @@ test("stream links survive reconstruction and yield to sparse canonical message 
     suffix = `\nplain\n${secondPath}\n`,
     text = prefix + middle + suffix;
   db.consumeInput("session", required(db.nextInput("session")));
-  storeMessage(db.db, "session", new AIMessage({ content: firstPath, id: "seed" }), 1);
+  storeMessage(db.db, "session", assistantMessage(firstPath, "seed"), 1);
   const append = (value: string) => ({
     inputId,
     kind: "assistant_text_delta" as const,
@@ -51,7 +50,7 @@ test("stream links survive reconstruction and yield to sparse canonical message 
       start: text.indexOf(path),
     })),
   );
-  const settled = new AIMessage({ content: text, id: "settled" }),
+  const settled = assistantMessage(text, "settled"),
     history = [...db.history("session"), settled];
   await resumed.syncHistory("session", history);
   const canonical = loadTranscript(resumed.db, "session");
@@ -61,13 +60,13 @@ test("stream links survive reconstruction and yield to sparse canonical message 
     { input_id: null },
     { input_id: null },
   ]);
-  settled.content = "replacement without file paths";
+  settled.content = [{ text: "replacement without file paths", type: "text" }];
   await resumed.syncHistory("session", history);
   expect(loadTranscript(resumed.db, "session").fileLinks.map((link) => link.ownerId)).toEqual([
     "seed",
   ]);
   db.resetSession("session", workspace);
-  await db.syncHistory("session", [new AIMessage({ content: secondPath, id: "reset" })]);
+  await db.syncHistory("session", [assistantMessage(secondPath, "reset")]);
   expect(loadTranscript(db.db, "session").fileLinks[0]?.ownerId).toBe("reset");
 });
 test("persisted run failures deduplicate nested request input without dropping distinct details", () => {
@@ -95,11 +94,7 @@ test("translations derive their source from the canonical message and follow mes
   using db = makeDb();
   db.createSession("session", workspace);
   await db.syncHistory("session", [
-    new AIMessage({
-      additional_kwargs: { aiSdkContent: [{ text: "canonical reasoning", type: "reasoning" }] },
-      content: "",
-      id: "reasoning",
-    }),
+    assistantMessage([{ text: "canonical reasoning", type: "reasoning" }], "reasoning"),
   ]);
   storeReasoningTranslation(db.db, "session", {
     messageId: "reasoning",

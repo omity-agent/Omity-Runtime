@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { structuredRequestOptions } from "../../../src/agent/model/provider";
 import { aiModelTools } from "../../../src/agent/model/tools";
+import { contentToText } from "../../../src/runtime/content";
 import { anyValue } from "../../support/asymmetric";
 import { echoDefinition, geminiApis, geminiWire } from "./endpointFixture";
 import { replyStream, structuredReply } from "./exchangeSamples";
@@ -22,7 +23,7 @@ test.each([...geminiApis])(
         output: Output.object({ schema: z.object({ reply: z.string() }) }),
         prompt: "Predict a reply",
       });
-    expect(response.text).toBe("Finished");
+    expect(contentToText(response.content)).toBe("Finished");
     expect(prediction.output).toEqual({ reply: "predicted" });
     expect(wire.requests).toHaveLength(2);
     for (const { body, headers } of wire.requests) {

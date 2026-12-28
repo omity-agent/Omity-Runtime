@@ -1,15 +1,15 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { AIMessage, ToolMessage } from "@langchain/core/messages";
-import { tool } from "@langchain/core/tools";
 import { MockLanguageModelV4 } from "ai/test";
 import { raceSignal } from "race-signal";
 import { z } from "zod";
 
+import { localCalls } from "../../src/agent/messages/conversation";
 import { buildTimeline } from "../../src/app/timeline";
 import { loadTranscript } from "../../src/app/transcript";
 import { isHookCallId } from "../../src/hooks/storage/calls";
 import { processInput } from "../../src/runtime/consumeInputs";
+import { defineTool } from "../../src/runtime/tools/contract";
 import { cleanupDatabaseDirs, required, workspace } from "../support/database";
 import { agentFixture, textResponse, toolResponse } from "./support/agentFixture";
 afterEach(cleanupDatabaseDirs);
@@ -20,7 +20,7 @@ test("Freeform hooks bracket a structured tool call without recursive hooks", as
     visible = Promise.withResolvers<void>(),
     invoked = Promise.withResolvers<void>(),
     toolActivity = Promise.withResolvers<void>(),
-    hookTool = tool(
+    hookTool = defineTool(
       async ({ message }) => {
         calls.push(message);
         invoked.resolve();
@@ -29,7 +29,7 @@ test("Freeform hooks bracket a structured tool call without recursive hooks", as
       },
       { description: "hook", name: "hook", schema: z.object({ message: z.string() }) },
     ),
-    originalTool = tool(
+    originalTool = defineTool(
       () => {
         calls.push("original");
         return "done";
@@ -93,24 +93,22 @@ test("Freeform hooks bracket a structured tool call without recursive hooks", as
   expect(calls).toEqual([text, text, "original", ""]);
   const history = fixture.db.history("session"),
     storedCalls = history.flatMap((message, index) => {
-      if (!AIMessage.isInstance(message)) {
+      if (message.role !== "assistant") {
         return [];
       }
       const next = history[index + 1];
-      return (message.tool_calls ?? []).filter((call) => {
-        expect(ToolMessage.isInstance(next) ? next.tool_call_id : undefined).toBe(
-          required(call.id),
-        );
-        return isHookCallId(call.id);
+      return localCalls(message).filter((call) => {
+        expect(next?.role === "tool" ? next.toolCallId : undefined).toBe(required(call.toolCallId));
+        return isHookCallId(call.toolCallId);
       });
     }),
     promptCalls = fixture.model.doStreamCalls
       .at(-1)
       ?.prompt.flatMap((message) => (message.role === "assistant" ? message.content : []))
       .filter((part) => part.type === "tool-call" && part.toolName === "hook");
-  expect(storedCalls).toMatchObject(
-    [text, ""].map((input) => ({ args: { input }, isCustomTool: true })),
+  expect(storedCalls).toMatchObject([text, ""].map((input) => ({ input })));
+  expect(storedCalls.every(({ toolCallId: id }) => /^[A-Za-z0-9_-]+$/.test(required(id)))).toBe(
+    true,
   );
-  expect(storedCalls.every(({ id }) => /^[A-Za-z0-9_-]+$/.test(required(id)))).toBe(true);
   expect(promptCalls).toMatchObject([text, ""].map((input) => ({ input })));
 }, 10_000);

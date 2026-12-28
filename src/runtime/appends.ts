@@ -1,5 +1,4 @@
-import { type BaseMessage, HumanMessage } from "@langchain/core/messages";
-
+import { type ConversationMessage, userMessage } from "../agent/messages/conversation";
 import { agentPlan } from "../hooks/plan";
 import { localize } from "../i18n/server";
 import { inputMessageId } from "../infrastructure/database/records/transcript/messages/history";
@@ -12,7 +11,7 @@ export function acceptInputs(
   run: ActiveRun,
   version: number,
   cursor: RunCursor,
-  messages: BaseMessage[],
+  messages: ConversationMessage[],
 ) {
   if (
     cursor.kind !== "model" &&
@@ -29,7 +28,7 @@ export function acceptInputs(
     next: RunCursor = { kind: "hooks", plan: agentPlan("before", sources) },
     ids = db.consumeInputs(sessionId, pending, { next, runId: run.id, version });
   for (const [index, item] of pending.entries()) {
-    messages.push(new HumanMessage({ content: item.content, id: sources[index] }));
+    messages.push(userMessage(item.content, sources[index]));
     const consumed = { ...item, status: "running" as const, userMessageId: ids[index]! };
     if (item.id === run.items[0].id) {
       run.items[0] = consumed;

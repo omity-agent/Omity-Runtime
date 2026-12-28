@@ -67,8 +67,15 @@ test.each([true, false])(
           !prefixToolNameWithServerName,
         );
         const tool = restored.tools.find(({ name }) => name === "frozen_tool")!;
-        expect(tool.extras?.["defer_loading"]).toBe(prefixToolNameWithServerName);
-        expect(await tool.invoke({ input: "after restart" })).toContain("after restart");
+        expect(tool.deferLoading).toBe(prefixToolNameWithServerName);
+        expect(
+          (
+            await tool.execute(
+              { input: "after restart" },
+              { callId: "ping", sessionId: "test", signal: new AbortController().signal },
+            )
+          ).content,
+        ).toContain("after restart");
       } finally {
         await restored.close();
       }
@@ -137,11 +144,14 @@ test("session server selections override changed configuration activation flags"
         snapshot.tools.map(({ name }) => name),
       );
       expect(
-        await restored.tools
-          .find(({ name }) => name === "selected__identity")!
-          .invoke({
-            input: "selected session",
-          }),
+        (
+          await restored.tools
+            .find(({ name }) => name === "selected__identity")!
+            .execute(
+              { input: "selected session" },
+              { callId: "ping", sessionId: "test", signal: new AbortController().signal },
+            )
+        ).content,
       ).toContain("selected session");
     } finally {
       await restored.close();

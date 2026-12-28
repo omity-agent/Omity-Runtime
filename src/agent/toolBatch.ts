@@ -1,13 +1,8 @@
-import { AIMessage, type BaseMessage, type ToolCall } from "@langchain/core/messages";
-
-import { requireCallId } from "../hooks/plan";
 import { localize } from "../i18n/server";
-type IdentifiedToolCall = ToolCall & { id: string };
-export function pendingToolBatch(messages: BaseMessage[]): IdentifiedToolCall[] {
+import { type ConversationMessage, localCalls, type ToolCall } from "./messages/conversation";
+export function pendingToolBatch(messages: ConversationMessage[]): ToolCall[] {
   const request = messages.at(-1),
-    calls = (request && AIMessage.isInstance(request) ? (request.tool_calls ?? []) : []).filter(
-      identifiedToolCall,
-    );
+    calls = request?.role === "assistant" ? localCalls(request) : [];
   if (calls.length === 0) {
     throw new Error(localize("agent:batch.noPendingToolCalls"));
   }
@@ -26,8 +21,4 @@ export async function invokeToolBatch<T>(
     outputs.push(result.value);
   }
   return outputs;
-}
-function identifiedToolCall(call: ToolCall): call is IdentifiedToolCall {
-  requireCallId(call);
-  return true;
 }

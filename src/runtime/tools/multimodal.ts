@@ -5,7 +5,7 @@ import { isPlainObject as isRecord } from "es-toolkit";
 import { localize } from "../../i18n/server";
 import type { ToolOutputSnapshot } from "../../types";
 import { countTokens } from "../tokenizer";
-import { isTextBlock, unwrapToolContent } from "./blocks";
+import { isTextBlock } from "./blocks";
 type OutputPart = ToolOutputSnapshot["parts"][number];
 type ToolImage = Extract<OutputPart, { type: "image" }>;
 
@@ -21,8 +21,7 @@ export function toolOutputParts(value: unknown) {
   collect(value);
   return parts;
 
-  function collect(input: unknown) {
-    const content = unwrapToolContent(input);
+  function collect(content: unknown) {
     if (Array.isArray(content)) {
       for (const child of content) {
         collect(child);

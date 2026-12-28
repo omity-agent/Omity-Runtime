@@ -1,8 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import { ToolMessage } from "@langchain/core/messages";
-import { tool } from "@langchain/core/tools";
 import { MockLanguageModelV4 } from "ai/test";
 import { raceSignal } from "race-signal";
 import { z } from "zod";
@@ -13,6 +11,7 @@ import { localize } from "../../src/i18n/server";
 import { requestControlRecord } from "../../src/infrastructure/database/records/execution/control";
 import { processInput } from "../../src/runtime/consumeInputs";
 import { hostLoop } from "../../src/runtime/loop";
+import { defineTool } from "../../src/runtime/tools/contract";
 import { cleanupDatabaseDirs, required, workspace } from "../support/database";
 import { agentFixture, textResponse, toolResponse } from "./support/agentFixture";
 afterEach(cleanupDatabaseDirs);
@@ -30,7 +29,7 @@ test.each(["model", "tool"] as const)(
         requestControlRecord(db.db, "target", control);
         context.notifications.notify(control);
       },
-      echo = tool(
+      echo = defineTool(
         (_, { signal }) => {
           if (++toolCalls === 1) {
             started.resolve(signal instanceof AbortSignal ? signal : undefined);
@@ -90,7 +89,9 @@ test.each(["model", "tool"] as const)(
       expect(await wait(idle.promise)).toBe("done");
       expect(model.doStreamCalls).toHaveLength(2);
       expect(toolCalls).toBe(mode === "tool" ? 2 : 0);
-      expect(db.history("target").at(-1)?.text).toBe("continued");
+      expect(db.history("target").at(-1)?.content).toMatchObject([
+        { text: "continued", type: "text" },
+      ]);
       if (mode === "tool") {
         expect(
           model.doStreamCalls[1]?.prompt
@@ -108,7 +109,7 @@ test.each(["model", "tool"] as const)(
 test("cancellation before tool execution is visible immediately and survives host reconstruction", async () => {
   const cancellation = localize("runtime:tool.cancelledBeforeStart");
   let called = 0;
-  const echo = tool(
+  const echo = defineTool(
     () => {
       called += 1;
       return "must not execute";
@@ -156,13 +157,17 @@ test("cancellation before tool execution is visible immediately and survives hos
   await processInput(resumed.context, required(db.nextInput("target")));
   expect(called).toBe(0);
   expect(db.nextInput("target")).toBeNull();
-  expect(db.history("target").find((message) => ToolMessage.isInstance(message))?.text).toBe(
+  expect(db.history("target").find((message) => message.role === "tool")?.content).toBe(
     cancellation,
   );
   expect(resumed.model.doStreamCalls).toHaveLength(1);
 });
 test("responses reusing provider block ids keep separate tool streams", async () => {
-  const echo = tool(() => "done", { description: "echo", name: "echo", schema: z.object({}) });
+  const echo = defineTool(() => "done", {
+    description: "echo",
+    name: "echo",
+    schema: z.object({}),
+  });
   using fixture = agentFixture({
     model: new MockLanguageModelV4({
       doStream: ["first", "second"].map((id) => toolResponse([{ id, name: "echo" }], "thinking")),

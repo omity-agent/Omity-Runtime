@@ -1,15 +1,17 @@
 import type { Database } from "bun:sqlite";
 
-import { AIMessage } from "@langchain/core/messages";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { localCalls } from "../../../../agent/messages/conversation";
 import { contentToText, messageContentToText } from "../../../../runtime/content";
 import { inputPredictions } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
-import { decodeMessage } from "../transcript/messages/hydration";
+import { decodeMessage } from "../transcript/messages/serialization";
 interface ContextRow {
   message_json: string;
+  source_id: string;
+  user_id: string;
   transcript_revision: number;
   user_json: string;
 }
@@ -17,13 +19,13 @@ const candidatesSchema = z.array(z.string().trim().min(1)).min(1);
 export function readPredictionContext(db: Database, sessionId: string) {
   const row = db
     .query<ContextRow, [string]>(
-      `SELECT m.message_json, u.message_json AS user_json, s.transcript_revision
+      `SELECT m.source_id,u.source_id as user_id,m.message_json, u.message_json AS user_json, s.transcript_revision
        FROM sessions s JOIN messages m ON m.session_id = s.id
        JOIN messages u ON u.session_id = s.id
          AND u.position = (
            SELECT MAX(position) FROM messages
            WHERE session_id = s.id AND position < m.position
-             AND json_extract(message_json, '$.type') = 'human'
+             AND json_extract(message_json, '$.role') = 'user'
          )
        WHERE s.id = ? AND s.control = 'running'
          AND m.position = (SELECT MAX(position) FROM messages WHERE session_id = s.id)
@@ -35,8 +37,8 @@ export function readPredictionContext(db: Database, sessionId: string) {
   if (!row) {
     return undefined;
   }
-  const message = decodeMessage(row.message_json);
-  if (!AIMessage.isInstance(message) || message.tool_calls?.length) {
+  const message = decodeMessage(row.message_json, row.source_id);
+  if (message?.role !== "assistant" || localCalls(message).length > 0) {
     return undefined;
   }
   const assistant = messageContentToText(message);
@@ -44,7 +46,7 @@ export function readPredictionContext(db: Database, sessionId: string) {
     ? {
         assistant,
         revision: row.transcript_revision,
-        user: contentToText(decodeMessage(row.user_json).content),
+        user: contentToText(decodeMessage(row.user_json, row.user_id).content),
       }
     : undefined;
 }

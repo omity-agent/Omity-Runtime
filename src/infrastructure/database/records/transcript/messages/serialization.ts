@@ -1,26 +1,30 @@
-import { type BaseMessage, HumanMessage } from "@langchain/core/messages";
-
+import {
+  type ConversationMessage,
+  conversationSchema,
+} from "../../../../../agent/messages/conversation";
 import { localize } from "../../../../../i18n/server";
-import { contentToText } from "../../../../../runtime/content";
 import { countTokens } from "../../../../../runtime/tokenizer";
-import { encodeMessage } from "./payload";
+export function decodeMessage(value: string, id: string): ConversationMessage {
+  return { ...conversationSchema.parse(JSON.parse(value) as unknown), id };
+}
 export interface MessageInsert {
   messageJson: string;
   sourceId: string;
   tokenCount: number | null;
 }
-export function messageInsert(message: BaseMessage): MessageInsert {
+export function messageInsert(message: ConversationMessage): MessageInsert {
   return { ...serializeMessage(message), tokenCount: messageTokenCount(message) };
 }
-export function serializeMessage(message: BaseMessage) {
+export function serializeMessage(message: ConversationMessage) {
   if (!message.id) {
     throw new Error(localize("database:messages.persistentIdMissing"));
   }
+  const { id, ...entry } = message;
   return {
-    messageJson: JSON.stringify(encodeMessage(message)),
-    sourceId: message.id,
+    messageJson: JSON.stringify(entry),
+    sourceId: id,
   };
 }
-export function messageTokenCount(message: BaseMessage) {
-  return HumanMessage.isInstance(message) ? countTokens(contentToText(message.content)) : null;
+export function messageTokenCount(message: ConversationMessage) {
+  return message?.role === "user" ? countTokens(message.content) : null;
 }

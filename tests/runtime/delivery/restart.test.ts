@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { HumanMessage } from "@langchain/core/messages";
-import { tool } from "@langchain/core/tools";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
 
 import { processInput } from "../../../src/runtime/consumeInputs";
+import { contentToText } from "../../../src/runtime/content";
+import { defineTool } from "../../../src/runtime/tools/contract";
 import { cleanupDatabaseDirs, required, workspace } from "../../support/database";
 import { agentFixture, toolResponse } from "../support/agentFixture";
 afterEach(cleanupDatabaseDirs);
@@ -35,8 +35,8 @@ test("host reconstruction combines committed messages with newly queued input", 
   expect(
     db
       .history("target")
-      .filter((message) => HumanMessage.isInstance(message))
-      .map(({ text }) => text),
+      .filter((message) => message.role === "user")
+      .map(({ content }) => contentToText(content)),
   ).toEqual(texts);
   expect(db.nextInput("target")).toBeNull();
 });
@@ -55,7 +55,7 @@ test("a reserved hook resumes once and keeps the original sequential tool plan",
       },
     ],
     tools = [
-      tool(
+      defineTool(
         () => {
           calls.push("prepare");
           if (calls.length === 1) {
@@ -65,9 +65,9 @@ test("a reserved hook resumes once and keeps the original sequential tool plan",
         },
         { name: "prepare", schema: z.object({}) },
       ),
-      tool(
+      defineTool(
         (_, config) => {
-          calls.push(z.object({ id: z.string() }).parse(config.toolCall).id);
+          calls.push(config.callId);
           return "done";
         },
         { name: "echo", schema: z.object({}) },
@@ -91,13 +91,13 @@ test("a reserved hook resumes once and keeps the original sequential tool plan",
   db.setControl("target", "running");
   await processInput(second.context, required(db.nextInput("target")));
   expect(calls).toEqual(["prepare", "prepare", "one", "two"]);
-  expect(db.history("target").map((m) => m.type)).toEqual([
-    "human",
-    "ai",
+  expect(db.history("target").map((m) => m.role)).toEqual([
+    "user",
+    "assistant",
     "tool",
-    "ai",
+    "assistant",
     "tool",
-    "ai",
+    "assistant",
   ]);
   expect(db.nextInput("target")).toBeNull();
 });

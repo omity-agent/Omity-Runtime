@@ -1,17 +1,17 @@
-import { AIMessage, type BaseMessage, HumanMessage } from "@langchain/core/messages";
 import { type LanguageModel, streamText, type TextStreamPart, type ToolSet } from "ai";
 
 import { ModelEmptyResponseError } from "../../../runtime/transientErrors";
 import type { Settings } from "../../../types";
-import { fromModelMessages } from "../../messages/decode";
+import { type ConversationMessage, isLocalCall } from "../../messages/conversation";
+import { assistantResponse } from "../../messages/decode";
 import { toModelMessages } from "../../messages/encode";
 import { buildAiModel, conversationRequestOptions, modelApi } from "../provider";
 import { estimateCacheHitRate } from "../usage/cacheExpectation";
-import { readReportedUsage } from "../usage/reportedTokens";
+import { reportedModelUsage } from "../usage/providerCounts";
 import { raceModelStreams } from "./race";
 interface ModelRequestOptions {
   freeformToolNames?: ReadonlySet<string>;
-  messages: BaseMessage[];
+  messages: ConversationMessage[];
   model?: LanguageModel;
   sessionId: string;
   settings: Settings;
@@ -31,7 +31,7 @@ export async function streamAiModel(options: ModelRequestOptions) {
     api = modelApi(options.settings),
     modelMessages = toModelMessages(options.messages, api),
     estimatedCacheHitRate = estimateCacheHitRate(options.messages, modelMessages),
-    turnId = options.messages.findLast((message) => HumanMessage.isInstance(message))?.id;
+    turnId = options.messages.findLast((message) => message?.role === "user")?.id;
   return raceModelStreams(
     options.settings.model,
     options.signal,
@@ -51,21 +51,17 @@ export async function streamAiModel(options: ModelRequestOptions) {
       return {
         async finish() {
           const step = await result.finalStep,
-            messages = fromModelMessages(step.response.messages, step.response.id, step.usage, api),
-            response = messages.findLast((message) => AIMessage.isInstance(message));
+            response = assistantResponse(step.response.messages, step.response.id);
           if (
-            !response ||
-            (!response.tool_calls?.length &&
-              !response.text &&
-              step.rawFinishReason !== "pause_turn")
+            !response.content.some(
+              (part) => isLocalCall(part) || (part.type === "text" && part.text),
+            ) &&
+            step.rawFinishReason !== "pause_turn"
           ) {
             throw new ModelEmptyResponseError();
           }
-          response.response_metadata["rawFinishReason"] = step.rawFinishReason;
-          response.response_metadata["usage"] = {
-            ...readReportedUsage(response),
-            estimatedCacheHitRate,
-          };
+          response.rawFinishReason = step.rawFinishReason;
+          response.usage = { ...reportedModelUsage(step.usage, api), estimatedCacheHitRate };
           return response;
         },
         stream: result.stream,

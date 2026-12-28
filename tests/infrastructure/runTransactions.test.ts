@@ -1,8 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { AIMessage } from "@langchain/core/messages";
-
+import { assistantMessage } from "../../src/agent/messages/conversation";
 import {
   readProgress,
   saveProgress,
@@ -51,7 +50,7 @@ test("stale progress cannot publish messages over a competing commit", async () 
     version,
   });
   await rejects(
-    db.syncHistory("target", [...db.history("target"), new AIMessage("stale")], {
+    db.syncHistory("target", [...db.history("target"), assistantMessage("stale")], {
       next: { kind: "model" },
       position: 1,
       previous: [],
@@ -59,7 +58,7 @@ test("stale progress cannot publish messages over a competing commit", async () 
       version,
     }),
   );
-  expect(db.history("target").map((m) => m.text)).toEqual(["hello"]);
+  expect(db.history("target").map((m) => m.content)).toEqual(["hello"]);
   const saved = required(readProgress(db.db, runId));
   saved.action.outputs?.pop();
   expect(readProgress(db.db, runId)?.action.outputs).toEqual([

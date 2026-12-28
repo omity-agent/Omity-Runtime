@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { HumanMessage, ToolMessage } from "@langchain/core/messages";
-
+import { localCalls, toolMessage, userMessage } from "../../../src/agent/messages/conversation";
 import { toModelMessages } from "../../../src/agent/messages/encode";
 import { type ModelStreamEvent, streamAiModel } from "../../../src/agent/model/request";
 import { aiModelTools } from "../../../src/agent/model/tools";
 import { buildTimeline } from "../../../src/app/timeline";
 import { loadTranscript } from "../../../src/app/transcript";
+import { contentToText } from "../../../src/runtime/content";
 import { containingItems } from "../../support/asymmetric";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../../support/database";
 import { echoDefinition, geminiApis, geminiWire } from "./endpointFixture";
@@ -17,7 +17,7 @@ test.each([...geminiApis])(
   async (api) => {
     await using wire = geminiWire(api, [toolStream(api), replyStream(api)]);
     using db = makeDb();
-    const user = new HumanMessage("Echo hello"),
+    const user = userMessage("Echo hello"),
       events: string[] = [],
       options = {
         sessionId: "gemini",
@@ -28,27 +28,23 @@ test.each([...geminiApis])(
         },
       },
       response = await streamAiModel({ ...options, messages: [user] });
-    expect(response.tool_calls).toEqual([
-      { args: { text: "hello" }, id: "echo-call", name: "echo", type: "tool_call" },
+    expect(localCalls(response)).toMatchObject([
+      { input: { text: "hello" }, toolCallId: "echo-call", toolName: "echo", type: "tool-call" },
     ]);
     expect(events).toEqual<unknown>(
       containingItems(["reasoning-delta", "tool-input-delta", "tool-call"]),
     );
-    expect(response.response_metadata["usage"]).toMatchObject({
+    expect(response.usage).toMatchObject({
       cacheRead: 3,
       input: 10,
       output: 7,
     });
     db.createSession("gemini", workspace);
-    const tool = new ToolMessage({
-      content: [
-        { text: "hello", type: "text" },
-        { data: "aGVsbG8=", mimeType: "image/png", type: "image" },
-        { text: "after", type: "text" },
-      ],
-      name: "echo",
-      tool_call_id: "echo-call",
-    });
+    const tool = toolMessage("echo-call", "echo", [
+      { text: "hello", type: "text" },
+      { mimeType: "image/png", src: "data:image/png;base64,aGVsbG8=", type: "image" },
+      { text: "after", type: "text" },
+    ]);
     await db.syncHistory("gemini", [user, response, tool]);
     const history = db.history("gemini"),
       timeline = buildTimeline(loadTranscript(db.db, "gemini")),
@@ -60,7 +56,7 @@ test.each([...geminiApis])(
       { text: "after", type: "text" },
     ]);
     expect(toModelMessages(history, api)).toEqual(toModelMessages([user, response, tool], api));
-    expect(result.text).toBe("Finished");
+    expect(contentToText(result.content)).toBe("Finished");
     expect(events).toContain("text-delta");
     const request = required(wire.requests[1]);
     expect(request.headers.get("x-goog-api-key")).toBe("gemini-test-key");

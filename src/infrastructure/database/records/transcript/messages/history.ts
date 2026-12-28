@@ -1,13 +1,10 @@
 import type { Database } from "bun:sqlite";
-import { randomUUID } from "node:crypto";
 
-import { type BaseMessage, HumanMessage } from "@langchain/core/messages";
-
+import { type ConversationMessage, userMessage } from "../../../../../agent/messages/conversation";
 import { localize } from "../../../../../i18n/server";
 import { transcriptMessageRows } from "../../../projections/transcriptRows";
 import { requireSessionRecord } from "../../session/metadata";
-import { decodeMessage } from "./hydration";
-import { messageInsert } from "./serialization";
+import { decodeMessage, messageInsert } from "./serialization";
 import { messageMutations } from "./writing";
 export function insertUserMessage(
   db: Database,
@@ -19,7 +16,7 @@ export function insertUserMessage(
     id = storeMessage(
       db,
       sessionId,
-      new HumanMessage({ content, id: inputMessageId(sessionId, inputId) }),
+      userMessage(content, inputMessageId(sessionId, inputId)),
       position,
       inputId,
     );
@@ -28,8 +25,8 @@ export function insertUserMessage(
 export function inputMessageId(sessionId: string, inputId: number) {
   return `input:${sessionId}:${inputId.toString()}`;
 }
-export function messageInputId(sessionId: string, message: BaseMessage) {
-  if (message.type !== "human" || !message.id?.startsWith("input:")) {
+export function messageInputId(sessionId: string, message: ConversationMessage) {
+  if (message.role !== "user" || !message.id?.startsWith("input:")) {
     return undefined;
   }
   const prefix = `input:${sessionId}:`;
@@ -50,7 +47,7 @@ export function messageInputId(sessionId: string, message: BaseMessage) {
   }
   return inputId;
 }
-export function loadMessages(db: Database, sessionId: string): BaseMessage[] {
+export function loadMessages(db: Database, sessionId: string): ConversationMessage[] {
   requireSessionRecord(db, sessionId);
   return transcriptMessageRows(db, sessionId).map((row) =>
     decodeMessage(row.messageJson, row.sourceId),
@@ -59,12 +56,11 @@ export function loadMessages(db: Database, sessionId: string): BaseMessage[] {
 export function storeMessage(
   db: Database,
   sessionId: string,
-  message: BaseMessage,
+  message: ConversationMessage,
   position?: number,
   inputId?: number,
   createdAt?: number,
 ) {
-  message.id ??= randomUUID();
   return storePreparedMessage(db, sessionId, messageInsert(message), position, inputId, createdAt);
 }
 export function storePreparedMessage(

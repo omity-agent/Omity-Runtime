@@ -2,7 +2,6 @@ import { Database } from "bun:sqlite";
 import assert from "node:assert/strict";
 
 import { createOpenAI } from "@ai-sdk/openai";
-import { StructuredTool } from "@langchain/core/tools";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 import { AppController } from "../../../src/app/controller";
@@ -41,7 +40,6 @@ export class MethodTracing {
       this.install(AgentDatabase.prototype, "syncHistory", "历史同步");
       this.install(FileLinkIndexer.prototype, "prepareHistory", "文件链接索引准备");
       this.install(FileLinkIndexer.prototype, "prepareDelta", "增量文件链接索引");
-      this.install(StructuredTool.prototype, "invoke", "工具参数校验及结果封装");
       this.install(RestartingStdioClient.prototype, "invoke", "MCP 连接及调用管理");
       this.install(StdioClientTransport.prototype, "send", "JSON-RPC 编码及管道发送");
       this.install(StdioClientTransport.prototype, "processReadBuffer", "JSON-RPC 接收解析");

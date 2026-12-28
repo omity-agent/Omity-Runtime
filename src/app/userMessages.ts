@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import { decodeMessage } from "../infrastructure/database/records/transcript/messages/hydration";
+import { decodeMessage } from "../infrastructure/database/records/transcript/messages/serialization";
 import { queryAll } from "../infrastructure/database/sqlite/connection";
 import { contentToText } from "../runtime/content";
 interface UserMessageRow {
@@ -25,7 +25,7 @@ function loadUserMessages(db: Database) {
     db,
     `SELECT id, source_id, message_json, created_at
      FROM messages
-     WHERE position IS NOT NULL AND json_extract(message_json, '$.type') = 'human'
+     WHERE position IS NOT NULL AND json_extract(message_json, '$.role') = 'user'
      ORDER BY created_at, id`,
   ).map((row) => {
     const message = decodeMessage(row.message_json, row.source_id);

@@ -1,47 +1,33 @@
-import { AIMessage, type BaseMessage } from "@langchain/core/messages";
 import { isPlainObject } from "es-toolkit";
 
-import { assistantContent } from "../../../agent/messages/assistantContent";
+import { type ConversationMessage } from "../../../agent/messages/conversation";
 import { toolResultValue } from "../../../agent/messages/toolResults";
 import { countTokens } from "../../../runtime/tokenizer";
-import {
-  displayToolInput,
-  freeformCallInput,
-  toolValueText,
-} from "../../../runtime/tools/arguments";
+import { displayToolInput, toolValueText } from "../../../runtime/tools/arguments";
 import { providerOutputSnapshot } from "../../../runtime/tools/snapshots";
 import type { DisplayMessage, DisplayToolCall } from "../contracts/projection";
 export function extractToolActivity(
-  message: BaseMessage,
+  message: ConversationMessage,
 ): Pick<DisplayMessage, "toolCalls" | "toolOutputs"> {
   const toolCalls: DisplayToolCall[] = [];
-  if (!AIMessage.isInstance(message)) {
+  if (message?.role !== "assistant") {
     return { toolCalls };
   }
   const outputs = new Map<string, ReturnType<typeof providerOutputSnapshot>>();
-  for (const part of assistantContent(message)) {
+  for (const part of message.content) {
     if (part.type === "tool-result") {
       outputs.set(part.toolCallId, providerOutputSnapshot(toolResultValue(part.output)));
     } else if (part.type === "tool-call") {
-      const input = displayToolInput(part.input),
+      const input = part.providerExecuted ? displayToolInput(part.input) : part.input,
         text = toolValueText(input);
       toolCalls.push({
         ...identity(part.toolCallId, part.toolName),
         input,
         inputTokens: countTokens(text),
-        providerExecuted: true,
+        ...(part.providerExecuted ? { providerExecuted: true as const } : {}),
         ...(isPlainObject(input) ? {} : { rawInput: text }),
       });
     }
-  }
-  for (const call of message.tool_calls ?? []) {
-    const rawInput = freeformCallInput(call);
-    toolCalls.push({
-      ...identity(call.id, call.name),
-      input: call.args,
-      inputTokens: countTokens(rawInput ?? toolValueText(call.args)),
-      ...(rawInput === undefined ? {} : { rawInput }),
-    });
   }
   return { toolCalls, ...(outputs.size > 0 ? { toolOutputs: Object.fromEntries(outputs) } : {}) };
   function identity(id: string | undefined, name: string) {

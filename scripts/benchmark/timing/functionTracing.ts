@@ -29,7 +29,7 @@ export class FunctionTracing {
       buildModel: modelProvider.buildAiModel,
       countTokens: tokenizer.countTokens,
       fileSources: fileSources.messageFileLinkSources,
-      fromModel: incomingMessages.fromModelMessages,
+      fromModel: incomingMessages.assistantResponse,
       options: modelProvider.conversationRequestOptions,
       output: largeOutput.redirectLargeToolOutput,
       request: modelRequests.streamAiModel,
@@ -45,7 +45,7 @@ export class FunctionTracing {
             this.wrap(originals.toModel, "历史转换为模型消息"),
           ),
         () =>
-          spyOn(incomingMessages, "fromModelMessages").mockImplementation(
+          spyOn(incomingMessages, "assistantResponse").mockImplementation(
             this.wrap(originals.fromModel, "模型响应转换为会话消息"),
           ),
         () =>

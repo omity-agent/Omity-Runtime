@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 
-import { AIMessage, type BaseMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { sum } from "es-toolkit";
 
-import type { StoredAssistantPart } from "../../src/agent/messages/assistantContent";
+import {
+  assistantMessage,
+  type AssistantPart,
+  type ConversationMessage,
+  toolMessage,
+  userMessage,
+} from "../../src/agent/messages/conversation";
 import type { ModelToolDefinition } from "../../src/infrastructure/mcp/tools/definitions";
 import { countTokens } from "../../src/runtime/tokenizer";
 import type { TypicalContext } from "./typicalProfile";
@@ -65,15 +70,13 @@ export function createTypicalHistory(context: TypicalContext) {
     reasoning = distribute(context.reasoningTokens, context.reasoningParts).map(syntheticText),
     reasoningGroups = distribute(context.reasoningParts, context.reasoningMessages),
     encrypted = distribute(context.encryptedReasoningCharacters, context.reasoningMessages),
-    messages: BaseMessage[] = [];
+    messages: ConversationMessage[] = [];
   let assistantIndex = 0,
     humanIndex = 0,
     reasoningIndex = 0;
   for (let index = 0; index < rounds; index += 1) {
     if (humanIndex < humans.length - 1 && index >= (humanIndex * rounds) / (humans.length - 1)) {
-      messages.push(
-        new HumanMessage({ content: humans[humanIndex]!, id: `user-${humanIndex.toString()}` }),
-      );
+      messages.push(userMessage(humans[humanIndex]!, `user-${humanIndex.toString()}`));
       humanIndex += 1;
     }
     const callId = `history-call-${index.toString()}`,
@@ -86,24 +89,21 @@ export function createTypicalHistory(context: TypicalContext) {
           : regularIndex,
       { name, freeform } = tools[toolIndex]!,
       message = assistant();
-    message.tool_calls = [
-      {
-        args: argumentsList[index]!,
-        id: callId,
-        name,
-        type: "tool_call" as const,
-        ...(freeform ? { isCustomTool: true } : {}),
-      },
-    ];
+    message.content.push({
+      input: freeform ? argumentsList[index]!.input : argumentsList[index]!,
+      toolCallId: callId,
+      toolName: name,
+      type: "tool-call",
+    });
     messages.push(
       message,
-      new ToolMessage({
-        content: syntheticText(results[index]!),
-        id: `result-${index.toString()}`,
-        metadata: freeform ? { customTool: true } : undefined,
+      toolMessage(
+        callId,
         name,
-        tool_call_id: callId,
-      }),
+        syntheticText(results[index]!),
+        "success",
+        `result-${index.toString()}`,
+      ),
     );
   }
   for (let index = 0; index < context.assistantOnlyMessages; index += 1) {
@@ -134,7 +134,7 @@ export function createTypicalHistory(context: TypicalContext) {
         index < context.assistantTextMessages - context.assistantOnlyMessages || index >= rounds
           ? texts[textIndex]!
           : "",
-      parts: StoredAssistantPart[] = [];
+      parts: AssistantPart[] = [];
     if (index < reasoningGroups.length) {
       const count = reasoningGroups[index]!;
       for (let part = 0; part < count; part += 1) {
@@ -155,11 +155,7 @@ export function createTypicalHistory(context: TypicalContext) {
     if (content) {
       parts.push({ text: content, type: "text" });
     }
-    return new AIMessage({
-      additional_kwargs: { aiSdkContent: parts },
-      content,
-      id: `assistant-${index.toString()}`,
-    });
+    return assistantMessage(parts, `assistant-${index.toString()}`);
   }
 }
 export type TypicalHistory = ReturnType<typeof createTypicalHistory>;

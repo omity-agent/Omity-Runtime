@@ -1,10 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
-import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 
+import {
+  type AssistantMessage,
+  assistantMessage,
+  toolMessage,
+} from "../../src/agent/messages/conversation";
 import { streamAiModel } from "../../src/agent/model/request";
 import { forkConversation } from "../../src/app/runtime/sessions/branch";
 import { transcriptMessageRows } from "../../src/infrastructure/database/projections/transcriptRows";
@@ -20,6 +23,7 @@ import {
 } from "../../src/infrastructure/database/session/sessionDefinition";
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
 import { processInput } from "../../src/runtime/consumeInputs";
+import { defineTool } from "../../src/runtime/tools/contract";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../support/database";
 import { agentFixture } from "./support/agentFixture";
 import { modelEndpoint } from "./support/modelEndpoint";
@@ -28,26 +32,26 @@ test.each(["", "unsent draft"])(
   "fork continues without submitting the composer: %j",
   async (draft) => {
     using target = makeDb();
-    await prepareFork(target, new AIMessage("previous answer"));
+    await prepareFork(target, assistantMessage("previous answer"));
     writeComposerDraftRecord(target.db, "target", draft, 2);
     using fixture = agentFixture({ db: target });
-    const before = target.history("target").filter((message) => HumanMessage.isInstance(message));
+    const before = target.history("target").filter((message) => message.role === "user");
     expect(target.nextInput("target")?.status).toBe("paused");
     target.setControl("target", "running");
     await processInput(fixture.context, required(target.nextInput("target")));
     expect(fixture.model.doStreamCalls).toHaveLength(1);
     expect(target.nextInput("target")).toBeNull();
-    expect(target.history("target").filter((message) => HumanMessage.isInstance(message))).toEqual(
-      before,
-    );
+    expect(target.history("target").filter((message) => message.role === "user")).toEqual(before);
     expect(readComposerDraftRecord(target.db, "target").content).toBe(draft);
-    expect(target.history("target").at(-1)?.text).toBe("continued");
+    expect(target.history("target").at(-1)?.content).toMatchObject([
+      { text: "continued", type: "text" },
+    ]);
   },
 );
 test("fork resumes pending tools before requesting the model", async () => {
   using target = makeDb();
   let called = 0;
-  const echo = tool(
+  const echo = defineTool(
     () => {
       called += 1;
       return "echoed";
@@ -63,20 +67,18 @@ test("fork resumes pending tools before requesting the model", async () => {
   target.consumeInput("source", required(target.nextInput("source")));
   await target.syncHistory("source", [
     ...target.history("source"),
-    new AIMessage({ content: "", tool_calls: [{ args: {}, id: "echo-call", name: "echo" }] }),
-    new ToolMessage({ content: "original", tool_call_id: "echo-call" }),
+    assistantMessage([{ input: {}, toolCallId: "echo-call", toolName: "echo", type: "tool-call" }]),
+    toolMessage("echo-call", "echo", "original"),
   ]);
   branch(target, "source", "target", required(transcriptMessageRows(target.db, "source")[1]).id);
-  expect(target.history("target").map((message) => message.type)).toEqual(["human", "ai"]);
+  expect(target.history("target").map((message) => message.role)).toEqual(["user", "assistant"]);
   using fixture = agentFixture({ db: target, tools: [echo] });
   target.setControl("target", "running");
   await processInput(fixture.context, required(target.nextInput("target")));
   expect(called).toBe(1);
   expect(target.nextInput("target")).toBeNull();
   expect(fixture.model.doStreamCalls).toHaveLength(1);
-  expect(
-    target.history("target").filter((message) => ToolMessage.isInstance(message)),
-  ).toHaveLength(1);
+  expect(target.history("target").filter((message) => message.role === "tool")).toHaveLength(1);
 });
 test.each(["responses-sse", "codex"] as const)(
   "nested forks share cache routing over %s",
@@ -87,7 +89,7 @@ test.each(["responses-sse", "codex"] as const)(
     if (adapter === "codex") {
       definition.prefix.model = { adapter, model: "test" };
     }
-    await prepareFork(db, new AIMessage("answer"), definition);
+    await prepareFork(db, assistantMessage("answer"), definition);
     branch(db, "target", "nested");
     for (const sessionId of ["source", "target", "nested"]) {
       const settings = restoreSessionOverrides(
@@ -114,7 +116,7 @@ test.each(["responses-sse", "codex"] as const)(
 );
 async function prepareFork(
   db: ReturnType<typeof makeDb>,
-  response: AIMessage,
+  response: AssistantMessage,
   definition = emptySessionDefinition(),
 ) {
   db.resetSession("source", workspace, [], definition);

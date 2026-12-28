@@ -36,9 +36,16 @@ test("session MCP pipelines overlap while preserving tool order and reusing the 
       "third__identity",
       "third__hidden",
     ]);
-    expect(loaded.tools[0]!.extras?.["defer_loading"]).toBe(true);
-    expect(loaded.tools[1]!.extras?.["defer_loading"]).not.toBe(true);
-    expect(await loaded.tools[0]!.invoke({})).toContain(fixture.processes.get("first")!.toString());
+    expect(loaded.tools[0]!.deferLoading).toBe(true);
+    expect(loaded.tools[1]!.deferLoading).not.toBe(true);
+    expect(
+      (
+        await loaded.tools[0]!.execute(
+          {},
+          { callId: "ping", sessionId: "test", signal: new AbortController().signal },
+        )
+      ).content,
+    ).toContain(fixture.processes.get("first")!.toString());
     expect(
       await fixture.mcp.loadSession(
         "parallel-session",

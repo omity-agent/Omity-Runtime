@@ -8,7 +8,7 @@ export interface BuiltInToolOptions {
 export function loadBuiltInTools(settings: BuiltInPreferences, options: BuiltInToolOptions) {
   const tools = createAskUserTools(settings, (request, config) =>
     options.askUser
-      ? options.askUser(request, requireSessionId(config), config.signal)
+      ? options.askUser(request, config.sessionId, config.signal)
       : Promise.reject(new Error(localize("toolbox:askUser.channelUnavailable"))),
   );
   if (settings.update_title?.enabled) {
@@ -18,16 +18,9 @@ export function loadBuiltInTools(settings: BuiltInPreferences, options: BuiltInT
     if (preferences?.defer_loading) {
       const tool = tools.find(({ name }) => name === preferences.name);
       if (tool) {
-        tool.extras = { ...tool.extras, defer_loading: true };
+        tool.deferLoading = true;
       }
     }
   }
   return tools;
-}
-function requireSessionId(config: { configurable?: Record<string, unknown> }) {
-  const sessionId = config.configurable?.["sessionId"];
-  if (typeof sessionId !== "string" || sessionId.length === 0) {
-    throw new Error(localize("toolbox:askUser.sessionIdMissing"));
-  }
-  return sessionId;
 }

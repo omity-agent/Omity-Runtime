@@ -1,4 +1,4 @@
-import type { ContentBlock, MessageContent } from "@langchain/core/messages";
+type ContentBlock = Record<string, unknown> & { type: string };
 import { isPlainObject as isRecord } from "es-toolkit";
 
 export function isTextBlock(
@@ -15,16 +15,6 @@ export function isContentBlockArray(value: unknown): value is ContentBlock[] {
 }
 function isContentBlock(value: unknown): value is ContentBlock {
   return isRecord(value) && typeof value["type"] === "string";
-}
-export function normalizeToolContent(content: MessageContent): MessageContent {
-  const value = unwrapToolContent(content);
-  if (isTextBlock(value)) {
-    return value.text;
-  }
-  if (!isContentBlockArray(value)) {
-    return content;
-  }
-  return value.every(isTextBlock) ? value.map(({ text }) => text).join("") : value;
 }
 export function unwrapToolContent(input: unknown): unknown {
   const parsed = typeof input === "string" ? parseStructuredString(input) : input;

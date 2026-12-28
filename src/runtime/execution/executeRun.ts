@@ -1,5 +1,4 @@
-import type { BaseMessage } from "@langchain/core/messages";
-
+import { type ConversationMessage } from "../../agent/messages/conversation";
 import { advanceHooks } from "../../hooks/transitions";
 import {
   readProgress,
@@ -118,8 +117,8 @@ async function commitMessages(
   ctx: HostContext,
   runId: number,
   version: number,
-  messages: BaseMessage[],
-  updates: BaseMessage[],
+  messages: ConversationMessage[],
+  updates: ConversationMessage[],
   next: RunCursor,
 ) {
   const replace = updates[0]?.id && updates[0].id === messages.at(-1)?.id,

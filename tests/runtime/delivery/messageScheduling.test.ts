@@ -1,17 +1,17 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { HumanMessage } from "@langchain/core/messages";
-import { tool } from "@langchain/core/tools";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
 
 import { processInput } from "../../../src/runtime/consumeInputs";
+import { contentToText } from "../../../src/runtime/content";
+import { defineTool } from "../../../src/runtime/tools/contract";
 import { cleanupDatabaseDirs, required, workspace } from "../../support/database";
 import { agentFixture, textResponse } from "../support/agentFixture";
 afterEach(cleanupDatabaseDirs);
 test("queued messages enter the first model request and each runs its before hook once", async () => {
   let hooks = 0;
-  const before = tool(
+  const before = defineTool(
     () => {
       hooks += 1;
       return "ready";
@@ -47,8 +47,8 @@ test("queued messages enter the first model request and each runs its before hoo
   expect(
     db
       .history("target")
-      .filter((message) => HumanMessage.isInstance(message))
-      .map(({ text }) => text),
+      .filter((message) => message.role === "user")
+      .map(({ content }) => contentToText(content)),
   ).toEqual(texts);
   expect(db.nextInput("target")).toBeNull();
 });
@@ -83,7 +83,7 @@ test("an arriving message waits for the active request without aborting or repla
       content: [{ text: "arrived while running", type: "text" }],
       role: "user",
     });
-    expect(db.history("target").map(({ text }) => text)).toEqual([
+    expect(db.history("target").map(({ content }) => contentToText(content))).toEqual([
       "initial",
       "first reply",
       "arrived while running",

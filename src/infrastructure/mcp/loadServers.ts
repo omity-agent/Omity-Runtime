@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 
-import type { StructuredToolInterface } from "@langchain/core/tools";
 import pMap from "p-map";
 
+import type { RuntimeTool } from "../../runtime/tools/contract";
 import type { SettingsContext } from "../configuration/settings/context";
 import type { McpClientPool } from "./client/pool";
 import type { McpConfiguration } from "./configuration";
@@ -14,7 +14,7 @@ import { overrideMcpToolDescriptions } from "./tools/descriptions";
 import { configureFreeformMcpTools } from "./tools/freeform";
 interface ServerCatalog {
   freeformToolParameters: ReadonlyMap<string, string>;
-  tools: StructuredToolInterface[];
+  tools: RuntimeTool[];
 }
 interface ServerLoadOptions {
   context: SettingsContext;
@@ -65,7 +65,7 @@ async function loadServerCatalog(
     }
     if (configuration.defer_loading) {
       for (const tool of serverTools) {
-        tool.extras = { ...tool.extras, defer_loading: true };
+        tool.deferLoading = true;
       }
     }
     return {
@@ -85,7 +85,7 @@ async function loadServerCatalog(
   }
 }
 function configureServerTools(
-  tools: StructuredToolInterface[],
+  tools: RuntimeTool[],
   configuration: McpConfiguration["mcpServers"][string],
   context: SettingsContext,
 ) {

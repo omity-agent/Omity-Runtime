@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { HumanMessage } from "@langchain/core/messages";
 import type { ToolSet } from "ai";
 import { encode } from "eventsource-encoder";
 import { z } from "zod";
 
+import { userMessage } from "../../../src/agent/messages/conversation";
 import { buildConfiguredAiModel } from "../../../src/agent/model/provider";
 import { streamAiModel } from "../../../src/agent/model/request";
 import type { ModelAdapter } from "../../../src/types";
@@ -69,7 +69,7 @@ export function modelEndpoint(adapter: ModelAdapter, modelName: string, response
       settings,
       requestModel: (tools: ToolSet = {}, prompt = "Check request policy") =>
         streamAiModel({
-          messages: [new HumanMessage(prompt)],
+          messages: [userMessage(prompt)],
           sessionId: "wire",
           settings,
           tools,

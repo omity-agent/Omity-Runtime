@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { tool } from "@langchain/core/tools";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
 
@@ -8,6 +7,7 @@ import { buildTimeline } from "../../src/app/timeline";
 import { loadTranscript } from "../../src/app/transcript";
 import { processInput } from "../../src/runtime/consumeInputs";
 import type { HostContext } from "../../src/runtime/context";
+import { defineTool } from "../../src/runtime/tools/contract";
 import type { StreamEvent } from "../../src/types";
 import { cleanupDatabaseDirs, required, workspace } from "../support/database";
 import { agentFixture, textResponse, toolResponse } from "./support/agentFixture";
@@ -19,9 +19,9 @@ test.each(["streamed", "complete"] as const)(
       delivered: StreamEvent[] = [],
       invoked = Promise.withResolvers<string>(),
       release = Promise.withResolvers<string>(),
-      echo = tool(
+      echo = defineTool(
         (_, config) => {
-          const { id } = z.object({ id: z.string() }).parse(config.toolCall);
+          const id = config.callId;
           calls.push(id);
           invoked.resolve(id);
           return release.promise;

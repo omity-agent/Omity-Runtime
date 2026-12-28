@@ -1,22 +1,21 @@
-import { AIMessage, type BaseMessage, type ToolMessage } from "@langchain/core/messages";
-
+import {
+  type AssistantMessage,
+  assistantMessage,
+  type ConversationMessage,
+  isLocalCall,
+  localCalls,
+} from "../agent/messages/conversation";
+import type { ExecutionResult } from "../agent/toolExecution";
 import { localize } from "../i18n/server";
 import type { RunCursor, Transition } from "../runtime/execution/actions";
 import type { HookRule } from "../types";
-import {
-  type HookPlan,
-  nextToolStage,
-  originalResponse,
-  requireCallId,
-  type ToolHookPlan,
-} from "./plan";
-import { partitionToolResponse } from "./responsePartition";
+import { type HookPlan, nextToolStage, originalResponse, type ToolHookPlan } from "./plan";
 import type { HookRuntime } from "./runtime";
 import { readToolOutput, resolveOutputs } from "./storage/outputs";
 
 export function advanceHooks(
   cursor: Extract<RunCursor, { kind: "hooks" }>,
-  messages: BaseMessage[],
+  messages: ConversationMessage[],
   hooks: HookRuntime,
   runId: number,
 ): Transition {
@@ -45,19 +44,19 @@ export function advanceHooks(
       }
       sourceId = source;
     } else {
-      const call = original?.tool_calls?.[plan.toolIndex];
+      const call = original && localCalls(original)[plan.toolIndex];
       if (!original || !call) {
         return { next: { kind: "model", outputs } };
       }
       if (plan.stage === "original") {
         return prepareBatch(plan, original, outputs);
       }
-      rule = hooks.ruleAt(call.name, plan.stage, plan.hookIndex);
+      rule = hooks.ruleAt(call.toolName, plan.stage, plan.hookIndex);
       if (!rule) {
-        plan = nextToolStage(plan, original.tool_calls?.length ?? 0);
+        plan = nextToolStage(plan, localCalls(original).length);
         continue;
       }
-      sourceId = requireCallId(call);
+      sourceId = call.toolCallId;
     }
     const call = hooks.reserve(rule, sourceId, runId, resolveOutputs(outputs ?? [], messages));
     plan.hookIndex += 1;
@@ -69,15 +68,15 @@ export function advanceHooks(
 
 function prepareBatch(
   plan: ToolHookPlan,
-  original: AIMessage,
+  original: AssistantMessage,
   outputs: RunCursor["outputs"],
 ): Transition {
-  const all = original.tool_calls!,
+  const all = localCalls(original),
     calls = plan.parallel ? all : [all[plan.toolIndex]!],
     intact = calls.length === all.length && plan.replaceMessageId !== undefined,
     nextPlan = {
       ...plan,
-      original: intact ? plan.original : original.toDict(),
+      original: intact ? plan.original : original,
       replaceMessageId: undefined,
       responseEmitted: true,
     };
@@ -85,11 +84,17 @@ function prepareBatch(
     messages: intact
       ? undefined
       : [
-          new AIMessage({
-            id: plan.replaceMessageId,
-            tool_calls: calls,
-            ...partitionToolResponse(original, calls.map(requireCallId), !plan.responseEmitted),
-          }),
+          {
+            ...assistantMessage(
+              original.content.filter((part) =>
+                isLocalCall(part) ? calls.includes(part) : !plan.responseEmitted,
+              ),
+              plan.replaceMessageId,
+            ),
+            ...(plan.responseEmitted
+              ? {}
+              : { rawFinishReason: original.rawFinishReason, usage: original.usage }),
+          },
         ],
     next: { kind: "tools", outputs, plan: nextPlan },
   };
@@ -97,15 +102,15 @@ function prepareBatch(
 
 export function hookResult(
   cursor: Extract<RunCursor, { kind: "hook" }>,
-  output: ToolMessage,
-  messages: BaseMessage[],
+  output: ExecutionResult,
+  messages: ConversationMessage[],
 ): Transition {
   const { plan, mode, call } = cursor,
     takeover = mode === "takeover",
     replace = takeover && plan.kind === "tools" && plan.replaceMessageId;
   return {
     messages: takeover
-      ? [new AIMessage({ content: "", id: replace || undefined, tool_calls: [call] }), output]
+      ? [assistantMessage([call], replace || undefined), output.message]
       : undefined,
     next: {
       kind: "hooks",
@@ -116,7 +121,7 @@ export function hookResult(
       plan: replace
         ? {
             ...plan,
-            original: originalResponse(plan, messages).toDict(),
+            original: originalResponse(plan, messages),
             replaceMessageId: undefined,
           }
         : plan,

@@ -1,16 +1,14 @@
-import { type BaseMessage, type ToolCall, ToolMessage } from "@langchain/core/messages";
-import type { StructuredToolInterface } from "@langchain/core/tools";
 import { raceSignal } from "race-signal";
 
 import { errorMessage } from "../failures/thrownValues";
-import { requireCallId } from "../hooks/plan";
 import { localize } from "../i18n/server";
 import { findMcpStdioUnavailable } from "../infrastructure/mcp/client/availability";
 import { rawFreeformInput } from "../runtime/tools/arguments";
-import { isContentBlockArray } from "../runtime/tools/blocks";
+import type { RuntimeTool } from "../runtime/tools/contract";
 import { redirectLargeToolOutput } from "../runtime/tools/redirect";
-import { cancelledToolMessage } from "../runtime/tools/snapshots";
+import { cancellationText } from "../runtime/tools/snapshots";
 import type { Settings } from "../types";
+import { type ToolCall, type ToolMessage, toolMessage } from "./messages/conversation";
 import type { ToolExecutions } from "./toolExecutions";
 interface ToolInvokerOptions {
   freeformToolParameters: ReadonlyMap<string, string>;
@@ -18,21 +16,25 @@ interface ToolInvokerOptions {
   settings: Settings;
   toolExecutions?: ToolExecutions;
 }
-type ToolInvoker = (call: ToolCall, signal: AbortSignal) => Promise<ToolMessage>;
-export function createToolInvoker(
-  tools: StructuredToolInterface[],
-  options: ToolInvokerOptions,
-): ToolInvoker {
+export interface ExecutionResult {
+  message: ToolMessage;
+  structuredOutput?: unknown;
+}
+type ToolInvoker = (call: ToolCall, signal: AbortSignal) => Promise<ExecutionResult>;
+export function createToolInvoker(tools: RuntimeTool[], options: ToolInvokerOptions): ToolInvoker {
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   return async (call, parent) => {
-    const callId = requireCallId(call),
-      tool = byName.get(call.name);
+    const callId = call.toolCallId,
+      tool = byName.get(call.toolName);
     if (!tool) {
-      throw new Error(localize("agent:tool.notFound", { toolName: call.name }));
+      throw new Error(localize("agent:tool.notFound", { toolName: call.toolName }));
     }
-    const execution = options.toolExecutions?.begin(callId, parent);
+    const cancelled = (duration?: number) => ({
+        message: toolMessage(callId, call.toolName, cancellationText(duration), "error"),
+      }),
+      execution = options.toolExecutions?.begin(callId, parent);
     if (execution === "cancelledBeforeStart") {
-      return cancelledToolMessage(callId, call.name);
+      return cancelled();
     }
     const signal = execution?.signal ?? parent,
       outputOptions = {
@@ -41,27 +43,31 @@ export function createToolInvoker(
       };
     try {
       signal.throwIfAborted();
-      const raw: unknown = await raceSignal(
-          tool.invoke(materializeFreeformInput(call, options.freeformToolParameters), {
-            configurable: { sessionId: options.sessionId },
+      const result = await raceSignal(
+          tool.execute(materializeFreeformInput(call, options.freeformToolParameters), {
+            callId,
+            sessionId: options.sessionId,
             signal,
-            toolCall: call,
           }),
           signal,
         ),
         duration = execution?.cancellationDurationMs();
       execution?.complete();
       if (duration !== undefined) {
-        return cancelledToolMessage(callId, call.name, duration);
+        return cancelled(duration);
       }
-      const message = ToolMessage.isInstance(raw)
-        ? raw
-        : toolMessage(messageContent(raw), call, callId);
-      return await redirectLargeToolOutput(message, outputOptions);
+      const message = toolMessage(callId, call.toolName, result.content, result.status);
+      if (tool.builtInTool) {
+        message.builtInTool = tool.builtInTool;
+      }
+      return {
+        message: await redirectLargeToolOutput(message, outputOptions),
+        structuredOutput: result.structuredOutput,
+      };
     } catch (error) {
       const duration = execution?.cancellationDurationMs();
       if (duration !== undefined) {
-        return cancelledToolMessage(callId, call.name, duration);
+        return cancelled(duration);
       }
       if (parent.aborted) {
         throw error;
@@ -70,35 +76,26 @@ export function createToolInvoker(
       if (unavailable) {
         throw unavailable;
       }
-      return redirectLargeToolOutput(
-        toolMessage(errorMessage(error), call, callId, "error"),
-        outputOptions,
-      );
+      return {
+        message: await redirectLargeToolOutput(
+          toolMessage(callId, call.toolName, errorMessage(error), "error"),
+          outputOptions,
+        ),
+      };
     } finally {
       execution?.complete();
     }
   };
 }
 function materializeFreeformInput(call: ToolCall, parameters: ReadonlyMap<string, string>) {
-  const parameter = parameters.get(call.name);
-  return parameter === undefined ? call.args : { [parameter]: rawFreeformInput(call.args) };
-}
-function toolMessage(
-  content: BaseMessage["content"],
-  call: ToolCall,
-  callId: string,
-  status?: "error",
-) {
-  return new ToolMessage({
-    content,
-    name: call.name,
-    status,
-    tool_call_id: callId,
-  });
-}
-function messageContent(value: unknown): BaseMessage["content"] {
-  if (typeof value === "string" || isContentBlockArray(value)) {
-    return value;
+  const parameter = parameters.get(call.toolName);
+  if (parameter !== undefined) {
+    return { [parameter]: rawFreeformInput(call.input) };
   }
-  return JSON.stringify(value);
+  if (typeof call.input === "string") {
+    throw new TypeError(
+      localize("agent:stream.structuredInputNotObject", { toolName: call.toolName }),
+    );
+  }
+  return call.input;
 }

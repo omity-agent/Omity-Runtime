@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { and, eq, exists } from "drizzle-orm";
 
 import { localize } from "../../../../../i18n/server";
-import type { RunCursor } from "../../../../../runtime/execution/actions";
+import { type RunCursor, runCursorSchema } from "../../../../../runtime/execution/actions";
 import { activeRuns, runProgress, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
 import { streamEventCursor } from "../../transcript/streamEvents";
@@ -14,7 +14,12 @@ export interface ProgressUpdate {
   next: RunCursor;
 }
 export function readProgress(db: Database, runId: number) {
-  return sessionDatabase(db).select().from(runProgress).where(eq(runProgress.runId, runId)).get();
+  const row = sessionDatabase(db)
+    .select()
+    .from(runProgress)
+    .where(eq(runProgress.runId, runId))
+    .get();
+  return row && { ...row, action: runCursorSchema.parse(row.action) };
 }
 export function saveProgress(
   db: Database,

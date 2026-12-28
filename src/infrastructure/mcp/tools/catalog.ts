@@ -1,8 +1,8 @@
-import type { StructuredToolInterface } from "@langchain/core/tools";
 import { omit } from "es-toolkit";
 
 import { DomainError } from "../../../failures/domain";
 import { localize } from "../../../i18n/server";
+import type { RuntimeTool } from "../../../runtime/tools/contract";
 import type { SessionPlaceholders } from "../../configuration/placeholders";
 import { createSettingsContext, type SettingsContext } from "../../configuration/settings/context";
 import type { Logger } from "../../logging/logger";
@@ -24,7 +24,7 @@ export interface LoadedMcp {
   close: () => Promise<void>;
   freeformToolParameters: ReadonlyMap<string, string>;
   modelTools: (session: Required<SessionPlaceholders>) => ReturnType<typeof sessionModelTools>;
-  tools: StructuredToolInterface[];
+  tools: RuntimeTool[];
 }
 export interface LoadMcpOptions extends BuiltInToolOptions, ToolboxOverrides {
   cwd?: string;
@@ -91,7 +91,7 @@ async function connectMcp(
   names: string[],
   context: SettingsContext,
   logger: Logger,
-  builtInTools: StructuredToolInterface[],
+  builtInTools: RuntimeTool[],
   cwd: string,
   snapshot?: McpToolSnapshot,
 ): Promise<LoadedMcp> {
@@ -139,9 +139,7 @@ async function connectMcp(
       close: () => connectedPool.close(),
       configuration,
       freeformToolParameters,
-      modelTools: snapshot
-        ? () => tools
-        : (session) => sessionModelTools(tools, freeformToolParameters, session),
+      modelTools: snapshot ? () => tools : (session) => sessionModelTools(tools, session),
       tools,
     };
   } catch (error) {

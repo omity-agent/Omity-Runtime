@@ -1,9 +1,9 @@
 import type { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 
-import { HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { and, eq, lt, sql } from "drizzle-orm";
 
+import { localCalls } from "../../../agent/messages/conversation";
 import { DomainError } from "../../../failures/domain";
 import { copyHookUsage } from "../../../hooks/storage/usage";
 import { localize } from "../../../i18n/server";
@@ -17,7 +17,7 @@ import {
   inputMessageId,
   storeMessage,
 } from "../../../infrastructure/database/records/transcript/messages/history";
-import { decodeMessage } from "../../../infrastructure/database/records/transcript/messages/hydration";
+import { decodeMessage } from "../../../infrastructure/database/records/transcript/messages/serialization";
 import { inputs, messages } from "../../../infrastructure/database/schema";
 import { sessionDatabase } from "../../../infrastructure/database/sqlite/connection";
 import { contentToText } from "../../../runtime/content";
@@ -45,16 +45,19 @@ export function forkConversation(
     definition = readDefinitionRecord(db, sourceSessionId),
     boundary = readForkPoint(db, sourceSessionId, point),
     history = orm
-      .select({ createdAt: messages.createdAt, messageJson })
+      .select({ createdAt: messages.createdAt, messageJson, sourceId: messages.sourceId })
       .from(messages)
       .where(and(eq(messages.sessionId, sourceSessionId), lt(messages.position, boundary.end)))
       .orderBy(messages.position)
       .all()
-      .map((row) => ({ createdAt: row.createdAt, message: decodeMessage(row.messageJson) }));
+      .map((row) => ({
+        createdAt: row.createdAt,
+        message: decodeMessage(row.messageJson, row.sourceId),
+      }));
   if (boundary.batch) {
     const length = completedBatchLength(boundary.batch, (offset) => {
       const result = history[boundary.start + offset]?.message;
-      return result && ToolMessage.isInstance(result) ? result.tool_call_id : undefined;
+      return result && result?.role === "tool" ? result.toolCallId : undefined;
     });
     if (length === undefined || boundary.start + length !== boundary.end) {
       throw new DomainError("FORK_POINT_INVALID", localize("application:fork.batchIncomplete"));
@@ -83,7 +86,7 @@ function readForkPoint(db: Database, sessionId: string, { messageId, side }: For
     );
   }
   const row = sessionDatabase(db)
-    .select({ messageJson, position: messages.position })
+    .select({ messageJson, position: messages.position, sourceId: messages.sourceId })
     .from(messages)
     .where(and(eq(messages.sessionId, sessionId), eq(messages.id, messageId)))
     .get();
@@ -93,16 +96,16 @@ function readForkPoint(db: Database, sessionId: string, { messageId, side }: For
       localize("application:fork.messageMissing", { messageId: messageId.toString() }),
     );
   }
-  const message = decodeMessage(row.messageJson);
-  if (HumanMessage.isInstance(message) && side === "before") {
+  const message = decodeMessage(row.messageJson, row.sourceId);
+  if (message?.role === "user" && side === "before") {
     return { content: contentToText(message.content), end: row.position };
   }
   const activity = extractToolActivity(message);
-  if (message.type !== "ai" || activity.toolCalls.length === 0) {
+  if (message.role !== "assistant" || activity.toolCalls.length === 0) {
     throw new DomainError("FORK_POINT_INVALID", localize("application:fork.invalidTarget"));
   }
   if (side === "before") {
-    if (!message.tool_calls?.length) {
+    if (localCalls(message).length === 0) {
       throw new DomainError("FORK_POINT_INVALID", localize("application:fork.invalidTarget"));
     }
     return { content: "", end: row.position + 1 };
@@ -110,7 +113,7 @@ function readForkPoint(db: Database, sessionId: string, { messageId, side }: For
   return {
     batch: activity,
     content: "",
-    end: row.position + 1 + (message.tool_calls?.length ?? 0),
+    end: row.position + 1 + localCalls(message).length,
     start: row.position,
   };
 }
@@ -119,7 +122,7 @@ function seedBranch(
   sessionId: string,
   history: { createdAt: number; message: ReturnType<typeof decodeMessage> }[],
 ) {
-  const lastUserIndex = history.findLastIndex(({ message }) => HumanMessage.isInstance(message)),
+  const lastUserIndex = history.findLastIndex(({ message }) => message?.role === "user"),
     lastUser = history[lastUserIndex]?.message;
   if (!lastUser) {
     throw new Error(localize("application:fork.userInputMissing"));
@@ -141,7 +144,7 @@ function seedBranch(
     const continuation = position === lastUserIndex;
     message.id = continuation ? inputMessageId(sessionId, inputId) : randomUUID();
     storeMessage(db, sessionId, message, position, continuation ? inputId : undefined, createdAt);
-    if (HumanMessage.isInstance(message)) {
+    if (message?.role === "user") {
       userMessages.push(contentToText(message.content));
     }
   }

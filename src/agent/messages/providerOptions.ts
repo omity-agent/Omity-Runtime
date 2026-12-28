@@ -1,8 +1,5 @@
 import type { SharedV4ProviderOptions as ProviderOptions } from "@ai-sdk/provider";
-import { isJSONObject, isPlainObject, omit } from "es-toolkit";
-export function isProviderOptions(value: unknown): value is ProviderOptions {
-  return isPlainObject(value) && Object.values(value).every(isJSONObject);
-}
+import { omit } from "es-toolkit";
 export function omitToolItemIds(value: ProviderOptions): ProviderOptions | undefined {
   const cleanedProviders = Object.entries(value).flatMap(([provider, options]) => {
     const cleaned = omit(options, ["itemId"]);

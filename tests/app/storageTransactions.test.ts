@@ -12,6 +12,7 @@ import { materializeAppFork } from "../../src/app/runtime/sessions/provision";
 import { databasePath, sessionPaths } from "../../src/infrastructure/configuration/sessionPaths";
 import { AgentDatabase } from "../../src/infrastructure/database/agentDatabase";
 import { emptySessionDefinition } from "../../src/infrastructure/database/session/sessionDefinition";
+import { contentToText } from "../../src/runtime/content";
 import { createTestDirectory } from "../support/artifacts";
 import { testSettings } from "../support/configuration";
 import { required, workspace } from "../support/database";
@@ -61,7 +62,7 @@ test.each(operations)(
     }
     initialize();
     expect(db.hasSession("target")).toBe(true);
-    expect(db.history("target").map(({ text }) => text)).toEqual([
+    expect(db.history("target").map(({ content }) => contentToText(content))).toEqual([
       "first user",
       "first answer",
       "second user",
@@ -120,7 +121,7 @@ test("an attachment shared by initial history and the pending message is written
     workspace,
   });
   const paths = sessionPaths("target"),
-    first = required(db.history("target")[0]).text;
+    first = contentToText(required(db.history("target")[0]).content);
   expect(db.nextInput("target")?.content).toBe(first);
   expect(readFileSync(first.slice("read ".length), "utf8")).toBe("attachment");
   expect(readdirSync(join(paths.dir, "attachments"))).toHaveLength(1);

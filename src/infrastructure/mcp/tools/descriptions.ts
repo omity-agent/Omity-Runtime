@@ -1,14 +1,13 @@
 import { resolve } from "node:path";
 
-import type { StructuredToolInterface } from "@langchain/core/tools";
-
 import { localize } from "../../../i18n/server";
+import type { RuntimeTool } from "../../../runtime/tools/contract";
 import { isWithin, resolveConfiguredPath } from "../../configuration/configuredPath";
 import { readSettingsText } from "../../configuration/placeholders";
 type McpToolNameOverrides = Record<string, string>;
 type McpToolDescriptionOverrides = Record<string, string>;
-const sessionDescriptions = new WeakMap<StructuredToolInterface, string>();
-export function renameMcpTools(tools: StructuredToolInterface[], overrides: McpToolNameOverrides) {
+const sessionDescriptions = new WeakMap<RuntimeTool, string>();
+export function renameMcpTools(tools: RuntimeTool[], overrides: McpToolNameOverrides) {
   indexMcpTools(tools);
   const names = new Map(Object.entries(overrides)),
     finalNames = new Set<string>();
@@ -28,7 +27,7 @@ export function renameMcpTools(tools: StructuredToolInterface[], overrides: McpT
   return tools;
 }
 export function overrideMcpToolDescriptions(
-  tools: StructuredToolInterface[],
+  tools: RuntimeTool[],
   overrides: McpToolDescriptionOverrides,
   root: string,
   sessionPromptRoots = [resolve(root, "settings", "prompts")],
@@ -75,10 +74,10 @@ export function overrideMcpToolDescriptions(
   }
   return tools;
 }
-export function hasSessionDescription(tool: StructuredToolInterface) {
+export function hasSessionDescription(tool: RuntimeTool) {
   return sessionDescriptions.has(tool);
 }
-export function sessionDescription(tool: StructuredToolInterface) {
+export function sessionDescription(tool: RuntimeTool) {
   const description = sessionDescriptions.get(tool);
   if (description === undefined) {
     throw new Error(
@@ -87,8 +86,8 @@ export function sessionDescription(tool: StructuredToolInterface) {
   }
   return description;
 }
-function indexMcpTools(tools: StructuredToolInterface[]) {
-  const toolsByName = new Map<string, StructuredToolInterface>();
+function indexMcpTools(tools: RuntimeTool[]) {
+  const toolsByName = new Map<string, RuntimeTool>();
   for (const tool of tools) {
     if (toolsByName.has(tool.name)) {
       throw new Error(

@@ -1,10 +1,10 @@
 import type { Database } from "bun:sqlite";
 
-import { type BaseMessage, ToolMessage } from "@langchain/core/messages";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 
+import { type ConversationMessage } from "../../../../agent/messages/conversation";
 import { toolNotRunning } from "../../../../failures/rejections";
-import { cancelledToolMessage, toolOutputSnapshot } from "../../../../runtime/tools/snapshots";
+import { cancellationText, providerOutputSnapshot } from "../../../../runtime/tools/snapshots";
 import { events, inputs, runs, toolCancellations } from "../../schema";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { touchSessionRecord } from "../session/metadata";
@@ -53,7 +53,7 @@ function persistCancellation(db: Database, sessionId: string, callId: string) {
       kind: "tool_finished",
       messageId: cancellable.messageId,
       partId: cancellable.partId,
-      value: { callId, output: toolOutputSnapshot(cancelledToolMessage(callId)) },
+      value: { callId, output: providerOutputSnapshot(cancellationText()) },
     });
   }
   touchSessionRecord(db, sessionId);
@@ -69,11 +69,11 @@ export function readToolCancellation(db: Database, sessionId: string, callId: st
 export function clearCompletedCancellations(
   db: Database,
   sessionId: string,
-  messages: BaseMessage[],
+  messages: ConversationMessage[],
 ) {
   const completed = messages
-    .filter((message) => ToolMessage.isInstance(message))
-    .map((message) => message.tool_call_id);
+    .filter((message) => message?.role === "tool")
+    .map((message) => message.toolCallId);
   if (completed.length === 0) {
     return;
   }

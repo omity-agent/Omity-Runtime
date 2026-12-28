@@ -1,4 +1,3 @@
-import type { StructuredToolInterface } from "@langchain/core/tools";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 
@@ -8,6 +7,7 @@ import { HookRuntime } from "../../../src/hooks/runtime";
 import { Logger } from "../../../src/infrastructure/logging/logger";
 import type { HostContext } from "../../../src/runtime/context";
 import { HostNotifications } from "../../../src/runtime/execution/notifications";
+import type { RuntimeTool } from "../../../src/runtime/tools/contract";
 import type { HookRule } from "../../../src/types";
 import { testSettings } from "../../support/configuration";
 import { makeDb, workspace } from "../../support/database";
@@ -24,7 +24,7 @@ export function agentFixture({
   hooks?: HookRule[];
   model?: MockLanguageModelV4;
   sessionId?: string;
-  tools?: StructuredToolInterface[];
+  tools?: RuntimeTool[];
 } = {}) {
   const db = existingDatabase ?? makeDb(),
     settings = testSettings({

@@ -1,5 +1,4 @@
-import type { BaseMessage } from "@langchain/core/messages";
-
+import { type ConversationMessage } from "../agent/messages/conversation";
 import type { ErrorDetails } from "../failures/details";
 import { localize } from "../i18n/server";
 import { consumeStepControlRecord } from "../infrastructure/database/records/session/metadata";
@@ -17,11 +16,11 @@ export interface ActiveRun {
 export function finishRun(
   ctx: HostContext,
   run: ActiveRun,
-  messages: BaseMessage[],
+  messages: ConversationMessage[],
   finalMessageId: string,
 ) {
   const last = messages.findLast(
-      (message) => message.type === "ai" && message.id === finalMessageId,
+      (message) => message.role === "assistant" && message.id === finalMessageId,
     ),
     content = last ? messageContentToText(last) : "";
   if (!content) {

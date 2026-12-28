@@ -1,22 +1,21 @@
-import { type StructuredToolInterface, tool, type ToolRunnableConfig } from "@langchain/core/tools";
 import { z } from "zod";
 
-import { localize } from "../../i18n/server";
+import { defineTool, type RuntimeTool, type ToolContext } from "../../runtime/tools/contract";
 import type { BuiltInPreferences } from "./metadata";
 import type { AskUserRequest } from "./questionnaire";
 export type { AskUserRequest } from "./questionnaire";
-type AskUserHandler = (request: AskUserRequest, config: ToolRunnableConfig) => Promise<unknown>;
+type AskUserHandler = (request: AskUserRequest, config: ToolContext) => Promise<unknown>;
 export function createAskUserTools(settings: BuiltInPreferences, handler: AskUserHandler) {
-  const tools: StructuredToolInterface[] = [],
+  const tools: RuntimeTool[] = [],
     { choice } = settings,
     open = settings.open_ended;
   if (choice?.enabled) {
     const { multiple, options, question } = choice.parameters;
     tools.push(
-      tool(
+      defineTool(
         async (input, config) =>
           JSON.stringify(
-            await handler({ ...input, callId: requireToolCallId(config), kind: "choice" }, config),
+            await handler({ ...input, callId: config.callId, kind: "choice" }, config),
           ),
         {
           description: choice.description,
@@ -36,13 +35,10 @@ export function createAskUserTools(settings: BuiltInPreferences, handler: AskUse
   if (open?.enabled) {
     const { question } = open.parameters;
     tools.push(
-      tool(
+      defineTool(
         async (input, config) =>
           JSON.stringify(
-            await handler(
-              { ...input, callId: requireToolCallId(config), kind: "open_ended" },
-              config,
-            ),
+            await handler({ ...input, callId: config.callId, kind: "open_ended" }, config),
           ),
         {
           description: open.description,
@@ -55,11 +51,4 @@ export function createAskUserTools(settings: BuiltInPreferences, handler: AskUse
     );
   }
   return tools;
-}
-function requireToolCallId(config: ToolRunnableConfig) {
-  const id = config.toolCall?.id;
-  if (!id) {
-    throw new Error(localize("toolbox:askUser.callIdMissing"));
-  }
-  return id;
 }

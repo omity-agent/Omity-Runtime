@@ -1,44 +1,27 @@
-import type { BaseMessage } from "@langchain/core/messages";
-import { isPlainObject as isRecord } from "es-toolkit";
-interface ReasoningPart {
-  index?: number;
-  text: string;
-}
-interface ReasoningSummary {
-  id?: string;
-  parts: ReasoningPart[];
-}
+import { type ConversationMessage } from "../agent/messages/conversation";
 export interface ReasoningStreamState {
-  breakBeforeNext: boolean;
   hasText: boolean;
   itemId?: string;
   lastCharacter: string;
-  partIndex?: number;
+
   pendingAsterisks: string;
   trailingNewlines: number;
 }
-export function messageReasoning(message: BaseMessage) {
-  const metadata: unknown = message.response_metadata,
-    output: unknown = isRecord(metadata) ? metadata["output"] : undefined,
-    outputParts = Array.isArray(output)
-      ? output.flatMap((item) => readReasoningSummary(item)?.parts ?? [])
-      : [];
-  if (outputParts.length > 0) {
-    return joinReasoningParts(outputParts);
+export function messageReasoning(message: ConversationMessage) {
+  if (message.role !== "assistant") {
+    return "";
   }
-  const summary = readReasoningSummary(message.additional_kwargs["reasoning"]);
-  if (summary && summary.parts.length > 0) {
-    return joinReasoningParts(summary.parts);
+  const state = createReasoningStreamState();
+  let text = "";
+  for (const [index, part] of message.content.entries()) {
+    if (part.type === "reasoning") {
+      text += appendReasoningDelta(index.toString(), part.text, state);
+    }
   }
-  const aiSdkParts = reasoningParts(message.additional_kwargs["aiSdkContent"], "text");
-  if (aiSdkParts.length > 0) {
-    return joinReasoningParts(aiSdkParts);
-  }
-  return joinReasoningParts(reasoningParts(message.contentBlocks, "reasoning"));
+  return text + flushReasoning(state);
 }
 export function createReasoningStreamState(): ReasoningStreamState {
   return {
-    breakBeforeNext: false,
     hasText: false,
     lastCharacter: "",
     pendingAsterisks: "",
@@ -47,50 +30,14 @@ export function createReasoningStreamState(): ReasoningStreamState {
 }
 export function appendReasoningDelta(id: string, text: string, state: ReasoningStreamState) {
   const changed = id !== state.itemId;
-  state.breakBeforeNext ||= changed && state.hasText;
+
   state.itemId = id;
-  if (changed) {
-    state.partIndex = undefined;
-  }
-  return appendReasoningPart({ text }, state);
-}
-function reasoningParts(content: unknown, field: "text" | "reasoning"): ReasoningPart[] {
-  if (!Array.isArray(content)) {
-    return [];
-  }
-  return content.flatMap((part) =>
-    isRecord(part) && part["type"] === "reasoning" && typeof part[field] === "string"
-      ? [{ text: part[field] }]
-      : [],
-  );
-}
-function appendReasoningPart(part: ReasoningPart, state: ReasoningStreamState) {
-  const changedPart =
-      part.index !== undefined && state.partIndex !== undefined && part.index !== state.partIndex,
-    needsBreak = state.hasText && (state.breakBeforeNext || changedPart);
-  let output = needsBreak ? flushReasoning(state) : "";
-  const prefix = needsBreak
-    ? missingNewlines(state.trailingNewlines, leadingNewlines(part.text))
-    : "";
-  output += prefix;
+  const prefix =
+    state.hasText && changed
+      ? flushReasoning(state) + missingNewlines(state.trailingNewlines, leadingNewlines(text))
+      : "";
   updateStreamTail(state, prefix);
-  state.breakBeforeNext = false;
-  if (part.index !== undefined) {
-    state.partIndex = part.index;
-  }
-  return output + appendReasoningText(part.text, state);
-}
-function joinReasoningParts(parts: ReasoningPart[]) {
-  const state = createReasoningStreamState(),
-    text = parts
-      .map((part, index) => {
-        if (index > 0) {
-          state.breakBeforeNext = true;
-        }
-        return appendReasoningPart(part, state);
-      })
-      .join("");
-  return text + flushReasoning(state);
+  return prefix + appendReasoningText(text, state);
 }
 function appendReasoningText(text: string, state: ReasoningStreamState) {
   const combined = state.pendingAsterisks + text,
@@ -109,28 +56,6 @@ export function flushReasoning(state: ReasoningStreamState) {
   state.pendingAsterisks = "";
   updateStreamTail(state, pending);
   return pending;
-}
-function readReasoningSummary(value: unknown): ReasoningSummary | null {
-  if (!isRecord(value) || value["type"] !== "reasoning") {
-    return null;
-  }
-  const { summary } = value;
-  return {
-    ...(typeof value["id"] === "string" ? { id: value["id"] } : {}),
-    parts: Array.isArray(summary)
-      ? summary.flatMap((part) => {
-          if (!isRecord(part) || typeof part["text"] !== "string") {
-            return [];
-          }
-          return [
-            {
-              text: part["text"],
-              ...(typeof part["index"] === "number" ? { index: part["index"] } : {}),
-            },
-          ];
-        })
-      : [],
-  };
 }
 function missingNewlines(trailing: number, leading: number) {
   return "\n".repeat(Math.max(0, 1 - trailing - leading));

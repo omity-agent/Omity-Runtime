@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
+import { contentToText } from "../../src/runtime/content";
 import { cleanupDatabaseDirs, makeDatabases, required, workspace } from "../support/database";
 afterEach(cleanupDatabaseDirs);
 test("SQLite enforces input claims and nested rollback boundaries", () => {
@@ -13,7 +14,9 @@ test("SQLite enforces input claims and nested rollback boundaries", () => {
   const stale = required(contender.nextInput("session"));
   owner.consumeInput("session", required(owner.nextInput("session")));
   expect(() => contender.consumeInput("session", stale)).toThrow("输入认领冲突");
-  expect(contender.history("session").map(({ text }) => text)).toEqual(["once"]);
+  expect(contender.history("session").map(({ content }) => contentToText(content))).toEqual([
+    "once",
+  ]);
   runTransaction(owner.db, () => {
     owner.createSession("committed", workspace);
     expect(contender.hasSession("committed")).toBe(false);

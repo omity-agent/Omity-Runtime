@@ -1,15 +1,8 @@
 import { z } from "zod";
 
 import { fileLinkSetSchema } from "../../../fileLinks/types";
-export const toolOutputSnapshotSchema = z.object({
-  outputTokens: z.number().int().nonnegative().optional(),
-  parts: z.array(
-    z.discriminatedUnion("type", [
-      z.object({ text: z.string(), type: z.literal("text") }),
-      z.object({ mimeType: z.string(), src: z.string(), type: z.literal("image") }),
-    ]),
-  ),
-});
+import { toolOutputSnapshotSchema } from "../../../runtime/tools/output";
+export type { ToolOutputSnapshot } from "../../../runtime/tools/output";
 const streamEventBaseSchema = z.object({
   fileLinks: z.array(fileLinkSetSchema).optional(),
   id: z.number().int().positive(),
@@ -55,7 +48,7 @@ export const streamEventSchema = z.discriminatedUnion("kind", [
     value: z.null(),
   }),
 ]);
-export type ToolOutputSnapshot = z.infer<typeof toolOutputSnapshotSchema>;
+
 export type StreamEvent = z.infer<typeof streamEventSchema>;
 export type StreamEventKind = StreamEvent["kind"];
 export type StreamEventValues = {

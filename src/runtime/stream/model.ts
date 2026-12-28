@@ -70,12 +70,12 @@ export function recordToolStarted(
   inputId: number,
 ) {
   const events = calls.flatMap((call) => {
-    if (ctx.db.toolCancellation(ctx.sessionId, call.id) !== undefined) {
+    if (ctx.db.toolCancellation(ctx.sessionId, call.toolCallId) !== undefined) {
       return [];
     }
-    return toolStartEvents(ctx, inputId, call.id, call.name, () => {
+    return toolStartEvents(ctx, inputId, call.toolCallId, call.toolName, () => {
       const raw = freeformCallInput(call);
-      return { argumentsText: raw ?? toolValueText(call.args), freeform: raw !== undefined };
+      return { argumentsText: raw ?? toolValueText(call.input), freeform: raw !== undefined };
     });
   });
   ctx.db.appendPlainStreams(ctx.sessionId, events);

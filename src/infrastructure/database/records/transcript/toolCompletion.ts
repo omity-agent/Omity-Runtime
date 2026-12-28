@@ -1,9 +1,9 @@
 import type { Database } from "bun:sqlite";
 
-import { type BaseMessage, ToolMessage } from "@langchain/core/messages";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { isPlainObject as isRecord } from "es-toolkit";
 
+import { type ConversationMessage } from "../../../../agent/messages/conversation";
 import { localize } from "../../../../i18n/server";
 import { toolOutputSnapshot } from "../../../../runtime/tools/snapshots";
 import { events } from "../../schema";
@@ -16,10 +16,14 @@ interface TrackedToolCall {
   partId: string;
   inputId: number;
 }
-export function finishToolStreams(db: Database, sessionId: string, messages: BaseMessage[]) {
+export function finishToolStreams(
+  db: Database,
+  sessionId: string,
+  messages: ConversationMessage[],
+) {
   const tools = new Map(
       messages.flatMap((message) =>
-        ToolMessage.isInstance(message) ? [[message.tool_call_id, message] as const] : [],
+        message?.role === "tool" ? [[message.toolCallId, message] as const] : [],
       ),
     ),
     completed = loadTrackedTools(db, sessionId).flatMap((call) => {

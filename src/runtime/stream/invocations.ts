@@ -1,8 +1,6 @@
-import type { ToolCall } from "@langchain/core/messages";
-
+import { type ToolCall } from "../../agent/messages/conversation";
 import type { ModelStreamEvent } from "../../agent/model/request";
 import { captureError } from "../../failures/details";
-import { requireCallId } from "../../hooks/plan";
 import { localize } from "../../i18n/server";
 import { findToolStreamIdentity } from "../../infrastructure/database/records/transcript/toolStreamIdentity";
 import type { PlainStreamEventDraft } from "../../infrastructure/database/schema/streamEvent";
@@ -20,9 +18,9 @@ interface ToolIdentity {
 export function recordHookToolStarted(ctx: InvocationContext, inputId: number, call: ToolCall) {
   ctx.db.appendPlainStreams(
     ctx.sessionId,
-    toolStartEvents(ctx, inputId, requireCallId(call), call.name, () => {
+    toolStartEvents(ctx, inputId, call.toolCallId, call.toolName, () => {
       const raw = freeformCallInput(call);
-      return { argumentsText: raw ?? toolValueText(call.args), freeform: raw !== undefined };
+      return { argumentsText: raw ?? toolValueText(call.input), freeform: raw !== undefined };
     }),
   );
 }

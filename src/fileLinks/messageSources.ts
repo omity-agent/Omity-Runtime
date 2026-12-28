@@ -1,12 +1,12 @@
-import { randomUUID } from "node:crypto";
-
-import { AIMessage, type BaseMessage, ToolMessage } from "@langchain/core/messages";
-
-import { localize } from "../i18n/server";
+import {
+  type AssistantMessage,
+  type ConversationMessage,
+  localCalls,
+} from "../agent/messages/conversation";
 import { contentToText, toolPartText } from "../runtime/content";
 import { messageReasoning } from "../runtime/reasoning";
 import { freeformCallInput } from "../runtime/tools/arguments";
-import { toolOutputParts } from "../runtime/tools/multimodal";
+import { outputParts } from "../runtime/tools/output";
 import { formatToolInput } from "./toolInput";
 import type { FileLinkSurface } from "./types";
 interface FileLinkSource {
@@ -14,38 +14,34 @@ interface FileLinkSource {
   surface: FileLinkSurface;
   text: string;
 }
-export function messageFileLinkSources(messages: BaseMessage[]) {
+export function messageFileLinkSources(messages: ConversationMessage[]) {
   return messages.flatMap(messageSources);
 }
-function messageSources(message: BaseMessage): FileLinkSource[] {
-  message.id ??= randomUUID();
-  if (ToolMessage.isInstance(message)) {
+function messageSources(message: ConversationMessage): FileLinkSource[] {
+  if (message?.role === "tool") {
     return [
       {
-        ownerId: message.tool_call_id,
+        ownerId: message.toolCallId,
         surface: "tool_output",
-        text: toolOutputParts(message.content).map(toolPartText).join(""),
+        text: outputParts(message.content).map(toolPartText).join(""),
       },
     ];
   }
   const content = contentToText(message.content);
   return [
     ...(content ? [{ ownerId: message.id, surface: "content", text: content } as const] : []),
-    ...(AIMessage.isInstance(message) ? aiSources(message) : []),
+    ...(message?.role === "assistant" ? assistantSources(message) : []),
   ];
 }
-function aiSources(message: AIMessage): FileLinkSource[] {
-  if (!message.id) {
-    throw new Error(localize("errors:fileLinks.ownerIdMissing"));
-  }
+function assistantSources(message: AssistantMessage): FileLinkSource[] {
   const ownerId = message.id,
     reasoning = messageReasoning(message);
   return [
     ...(reasoning ? [{ ownerId, surface: "reasoning", text: reasoning } as const] : []),
-    ...(message.tool_calls ?? []).map((call, index): FileLinkSource => ({
-      ownerId: call.id ?? `tool-${index.toString()}`,
+    ...localCalls(message).map((call): FileLinkSource => ({
+      ownerId: call.toolCallId,
       surface: "tool_input",
-      text: formatToolInput({ input: call.args, rawInput: freeformCallInput(call) }),
+      text: formatToolInput({ input: call.input, rawInput: freeformCallInput(call) }),
     })),
   ];
 }

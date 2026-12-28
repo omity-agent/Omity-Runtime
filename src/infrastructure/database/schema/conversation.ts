@@ -9,8 +9,8 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import type { ConversationEntry } from "../../../agent/messages/conversation";
 import type { StreamEventKind, StreamEventValues } from "../../../types";
-import type { StoredConversationMessage } from "../records/transcript/messages/replayShape";
 import { inputs } from "./execution";
 import { sessions } from "./session";
 const streamEventKinds = [
@@ -27,7 +27,7 @@ export const messages = sqliteTable(
     createdAt: integer("created_at").notNull(),
     id: integer().primaryKey({ autoIncrement: true }),
     inputId: integer("input_id"),
-    message: text("message_json", { mode: "json" }).$type<StoredConversationMessage>().notNull(),
+    message: text("message_json", { mode: "json" }).$type<ConversationEntry>().notNull(),
     position: integer(),
     sessionId: text("session_id")
       .notNull()
@@ -42,7 +42,7 @@ export const messages = sqliteTable(
     index("messages_user_history")
       .on(table.createdAt, table.id)
       .where(
-        sql`${table.position} IS NOT NULL AND json_extract(${table.message}, '$.type') = 'human'`,
+        sql`${table.position} IS NOT NULL AND json_extract(${table.message}, '$.role') = 'user'`,
       ),
     index("messages_title_results")
       .on(table.sessionId, table.position)

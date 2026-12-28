@@ -2,14 +2,12 @@ import { Buffer } from "node:buffer";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { type MessageContent, ToolMessage } from "@langchain/core/messages";
-import { isPlainObject as isRecord } from "es-toolkit";
-
+import type { ToolMessage } from "../../agent/messages/conversation";
 import { localize } from "../../i18n/server";
 import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
 import { reserveDirectory, writeUniqueFile } from "../../infrastructure/exclusiveCreation";
-import { normalizeToolContent } from "./blocks";
-import { outputTokenCount, toolOutputParts } from "./multimodal";
+import { outputTokenCount } from "./multimodal";
+import { outputParts } from "./output";
 interface LargeToolOutputOptions {
   maxTokens: number;
   sessionId: string;
@@ -18,45 +16,19 @@ export async function redirectLargeToolOutput(
   message: ToolMessage,
   options: LargeToolOutputOptions,
 ) {
-  const normalized = normalizeToolContent(message.content),
-    parts = toolOutputParts(normalized),
+  const parts = outputParts(message.content),
     tokens = outputTokenCount(parts);
   if (tokens <= options.maxTokens) {
-    return normalized === message.content ? message : copyToolMessage(message, normalized);
+    return message;
   }
-  const outputPath = await writeLargeToolOutput(parts, options.sessionId),
-    content = localize("runtime:output.tooLarge", { count: tokens, path: outputPath });
-  return copyToolMessage(message, content, { path: outputPath, tokens });
+  const path = await writeLargeToolOutput(parts, options.sessionId);
+  return {
+    ...message,
+    content: localize("runtime:output.tooLarge", { count: tokens, path }),
+    largeOutputTokens: tokens,
+  };
 }
-function copyToolMessage(
-  message: ToolMessage,
-  content: MessageContent,
-  largeOutput?: { path: string; tokens: number },
-) {
-  const artifact: unknown = message.artifact,
-    copy = new ToolMessage({
-      artifact,
-      content,
-      id: message.id,
-      metadata: mergeMetadata(message.metadata, largeOutput),
-      name: message.name,
-      response_metadata: message.response_metadata,
-      status: message.status,
-      tool_call_id: message.tool_call_id,
-    });
-  copy.additional_kwargs = message.additional_kwargs;
-  return copy;
-}
-function mergeMetadata(
-  metadata: unknown,
-  largeOutput: { path: string; tokens: number } | undefined,
-) {
-  if (metadata !== undefined && !isRecord(metadata)) {
-    throw new Error(localize("runtime:output.metadataInvalid"));
-  }
-  return { ...metadata, ...(largeOutput ? { largeOutput } : {}) };
-}
-async function writeLargeToolOutput(parts: ReturnType<typeof toolOutputParts>, sessionId: string) {
+async function writeLargeToolOutput(parts: ReturnType<typeof outputParts>, sessionId: string) {
   const root = join(resolveSessionPaths(sessionId).dir, "large_output"),
     first = parts[0];
   if (parts.length === 1 && first?.type === "text") {

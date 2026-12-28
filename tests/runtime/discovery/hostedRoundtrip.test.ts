@@ -1,8 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { HumanMessage, ToolMessage } from "@langchain/core/messages";
-
+import { localCalls, toolMessage, userMessage } from "../../../src/agent/messages/conversation";
 import { toModelMessages } from "../../../src/agent/messages/encode";
 import { streamAiModel } from "../../../src/agent/model/request";
 import { aiModelTools } from "../../../src/agent/model/tools";
@@ -27,13 +26,13 @@ test.each(["responses", "messages"] as const)(
     const { model } = wire,
       tools = aiModelTools([deferredDefinition], api),
       options = { model, sessionId: "discovery", settings: wire.settings, tools },
-      response = await streamAiModel({ ...options, messages: [new HumanMessage("Find a file")] });
-    expect(response.tool_calls).toMatchObject([
-      { args: { query: "file" }, id: "call-1", name: "find_file" },
+      response = await streamAiModel({ ...options, messages: [userMessage("Find a file")] });
+    expect(localCalls(response)).toMatchObject([
+      { input: { query: "file" }, toolCallId: "call-1", toolName: "find_file" },
     ]);
-    expect(response.tool_calls).toHaveLength(1);
+    expect(localCalls(response)).toHaveLength(1);
     db.createSession("discovery", workspace);
-    await db.syncHistory("discovery", [new HumanMessage("Find a file"), response]);
+    await db.syncHistory("discovery", [userMessage("Find a file"), response]);
     const restored = required(db.history("discovery").at(-1));
     expect(required(modelTokenUsage(restored)).cacheReadTokens).toBeUndefined();
     expect(toModelMessages([restored], api)).toEqual(toModelMessages([response], api));
@@ -41,9 +40,9 @@ test.each(["responses", "messages"] as const)(
       streamAiModel({
         ...options,
         messages: [
-          new HumanMessage("Find a file"),
+          userMessage("Find a file"),
           restored,
-          new ToolMessage({ content: "found", name: "find_file", tool_call_id: "call-1" }),
+          toolMessage("call-1", "find_file", "found"),
         ],
       }),
       { message: /request captured/u },
@@ -118,13 +117,13 @@ test("Messages adapter retains a hosted search pause without inventing a local t
   await using wire = wireModel("messages", messagesSearchEvents(true));
   const { model } = wire,
     response = await streamAiModel({
-      messages: [new HumanMessage("Find a file")],
+      messages: [userMessage("Find a file")],
       model,
       sessionId: "paused-search",
       settings: wire.settings,
       tools: aiModelTools([deferredDefinition], "messages"),
     });
-  expect(response.tool_calls).toEqual([]);
-  expect(response.response_metadata["rawFinishReason"]).toBe("pause_turn");
-  expect(response.additional_kwargs["aiSdkContent"]).toHaveLength(2);
+  expect(localCalls(response)).toEqual([]);
+  expect(response.rawFinishReason).toBe("pause_turn");
+  expect(response.content).toHaveLength(2);
 });

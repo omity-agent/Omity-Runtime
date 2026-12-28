@@ -1,7 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import type { BaseMessage } from "@langchain/core/messages";
-
+import { type ConversationMessage } from "../../../agent/messages/conversation";
 import { messageFileLinkSources } from "../../../fileLinks/messageSources";
 import { probeFileLinks } from "../../../fileLinks/probe";
 import type { FileLinkSurface, FilePathMatch } from "../../../fileLinks/types";
@@ -64,8 +63,8 @@ export class FileLinkIndexer {
   async prepareHistory(options: {
     sessionId: string;
     workspace: string;
-    messages: BaseMessage[];
-    updated: BaseMessage[];
+    messages: ConversationMessage[];
+    updated: ConversationMessage[];
   }) {
     const replaceAll = !this.indexedSessions.has(options.sessionId),
       sources = messageFileLinkSources(replaceAll ? options.messages : options.updated),

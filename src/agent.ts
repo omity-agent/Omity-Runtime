@@ -1,7 +1,6 @@
-import type { BaseMessage } from "@langchain/core/messages";
-import type { StructuredToolInterface } from "@langchain/core/tools";
 import type { LanguageModel } from "ai";
 
+import { type ConversationMessage } from "./agent/messages/conversation";
 import { buildAiModel, modelApi } from "./agent/model/provider";
 import { type ModelStreamEvent, streamAiModel } from "./agent/model/request";
 import { aiModelTools } from "./agent/model/tools";
@@ -12,6 +11,7 @@ import {
   type ModelToolDefinition,
   modelToolDefinitions,
 } from "./infrastructure/mcp/tools/definitions";
+import type { RuntimeTool } from "./runtime/tools/contract";
 import type { Settings } from "./types";
 
 export function createAgent({
@@ -27,7 +27,7 @@ export function createAgent({
   settings: Settings;
   toolDefinitions?: ModelToolDefinition[];
   toolExecutions?: ToolExecutions;
-  tools: StructuredToolInterface[];
+  tools: RuntimeTool[];
 }) {
   const { freeformToolParameters, sessionId } = hooks,
     freeformToolNames = new Set(freeformToolParameters.keys()),
@@ -43,7 +43,7 @@ export function createAgent({
       toolExecutions,
     }),
     requestModel(
-      messages: BaseMessage[],
+      messages: ConversationMessage[],
       signal: AbortSignal,
       waiting: () => void,
       write: (part: ModelStreamEvent) => Promise<void>,

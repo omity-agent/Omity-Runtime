@@ -2,14 +2,13 @@ import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 import { dirname, join } from "node:path";
 
-import { ToolMessage } from "@langchain/core/messages";
 import { z } from "zod";
 
+import { toolMessage } from "../../../../src/agent/messages/conversation";
 import { createSettingsContext } from "../../../../src/infrastructure/configuration/settings/context";
 import { Logger } from "../../../../src/infrastructure/logging/logger";
 import { McpClientPool } from "../../../../src/infrastructure/mcp/client/pool";
 import { loadServerTools } from "../../../../src/infrastructure/mcp/loadServers";
-import { structuredToolOutput } from "../../../../src/infrastructure/mcp/tools/structured";
 import { redirectLargeToolOutput } from "../../../../src/runtime/tools/redirect";
 import { fixtureDiagnosticLimits } from "../../../support/builtins";
 test.each(["modern", "legacy"] as const)(
@@ -78,41 +77,29 @@ test.each(["modern", "legacy"] as const)(
         "remote__reject",
         "remote__unavailable",
       ]);
-      const result: unknown = await tools[0]!.invoke({
-        args: {},
-        id: "call-1",
-        name: "remote__echo",
-        type: "tool_call",
-      });
-      expect(ToolMessage.isInstance(result)).toBe(true);
-      if (!ToolMessage.isInstance(result)) {
-        throw new Error("工具适配器未生成 ToolMessage");
-      }
-      expect(result.content).toEqual(blocks);
-      const saved = await redirectLargeToolOutput(result, { maxTokens: 1, sessionId: era });
-      expect(typeof saved.content).toBe("string");
-      const path = saved.text.split("\n").at(-1)!;
+      const context = { callId: "call-1", sessionId: era, signal: new AbortController().signal },
+        result = await tools[0]!.execute({}, context);
+      expect(result.content).toMatchObject(blocks.map(normalizeImage));
+      const saved = await redirectLargeToolOutput(
+          toolMessage(context.callId, tools[0]!.name, result.content),
+          { maxTokens: 1, sessionId: era },
+        ),
+        path = z.string().parse(saved.content).split("\n").at(-1)!;
       expect(await Bun.file(path).text()).toBe("before![](./1.png)between![](./2.png)after");
       for (const name of ["1.png", "2.png"]) {
         expect(await new Bun.Image(join(dirname(path), name)).metadata()).toMatchObject({
           format: "png",
         });
       }
-      expect(structuredToolOutput(result.artifact)).toEqual({ answer: 42 });
-      expect(result.artifact).toContainEqual({
+      expect(result.structuredOutput).toEqual({ answer: 42 });
+      expect(result.resources).toContainEqual({
         resource: { mimeType: "text/plain", text: "resource", uri: "file:///result.txt" },
         type: "resource",
       });
-      await rejects(tools[1]!.invoke({}), { message: /tool rejected/u });
-      const error: unknown = await tools[1]!.invoke({
-        args: {},
-        id: "call-2",
-        name: "remote__reject",
-        type: "tool_call",
-      });
-      expect(error).toMatchObject({ content: failure, status: "error" });
-      await rejects(tools[2]!.invoke({}), { message: /upstream unavailable/u });
-      expect(methods.filter((method) => method === "tools/call")).toHaveLength(4);
+      const error = await tools[1]!.execute({}, context);
+      expect(error).toMatchObject({ content: failure.map(normalizeImage), status: "error" });
+      await rejects(tools[2]!.execute({}, context), { message: /upstream unavailable/u });
+      expect(methods.filter((method) => method === "tools/call")).toHaveLength(3);
     } finally {
       await pool.close();
       await server.stop(true);
@@ -195,4 +182,14 @@ function responseFor(era: "modern" | "legacy", request: z.infer<typeof requestSc
           }),
     },
   };
+}
+
+function normalizeImage(block: (typeof blocks)[number]) {
+  return "data" in block
+    ? {
+        mimeType: block.mimeType,
+        src: `data:${block.mimeType};base64,${block.data}`,
+        type: "image",
+      }
+    : block;
 }

@@ -1,18 +1,21 @@
-import type { BaseMessage } from "@langchain/core/messages";
 import type { ModelMessage } from "ai";
 
 import { localize } from "../../../i18n/server";
 import { countTokens } from "../../../runtime/tokenizer";
-import { readReportedUsage } from "./reportedTokens";
-export function estimateCacheHitRate(messages: BaseMessage[], modelMessages: ModelMessage[]) {
+import { type ConversationMessage } from "../../messages/conversation";
+
+export function estimateCacheHitRate(
+  messages: ConversationMessage[],
+  modelMessages: ModelMessage[],
+) {
   const previousIndex = messages.findLastIndex(
-      (message) => readReportedUsage(message) !== undefined,
+      (message) => message.role === "assistant" && message.usage !== undefined,
     ),
     previous = messages[previousIndex];
-  if (!previous) {
+  if (previous?.role !== "assistant") {
     return 0;
   }
-  const previousTokens = readReportedUsage(previous)?.input;
+  const previousTokens = previous.usage?.input;
   if (previousTokens === undefined) {
     return undefined;
   }

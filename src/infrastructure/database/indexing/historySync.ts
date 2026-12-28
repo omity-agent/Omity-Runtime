@@ -1,7 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import { type BaseMessage, HumanMessage } from "@langchain/core/messages";
-
+import { type ConversationMessage } from "../../../agent/messages/conversation";
 import { messageFileLinkSources } from "../../../fileLinks/messageSources";
 import { type ProgressUpdate, saveProgress } from "../records/execution/runs/progress";
 import { clearCompletedCancellations } from "../records/execution/toolCancellations";
@@ -22,7 +21,7 @@ import type { FileLinkIndexer } from "./surfaceIndexer";
 export async function syncIndexedHistory(options: {
   db: Database;
   fileLinks: FileLinkIndexer;
-  messages: BaseMessage[];
+  messages: ConversationMessage[];
   sessionId: string;
   workspace: string;
   change?: MessageDelta & ProgressUpdate;
@@ -65,7 +64,7 @@ export async function syncIndexedHistory(options: {
     finished,
     position: history.changed ? history.position : undefined,
     userMessagesChanged:
-      history.previous.some((message) => HumanMessage.isInstance(message)) ||
-      history.updated.some((message) => HumanMessage.isInstance(message)),
+      history.previous.some((message) => message?.role === "user") ||
+      history.updated.some((message) => message?.role === "user"),
   };
 }

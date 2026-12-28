@@ -1,9 +1,8 @@
 import type { Database } from "bun:sqlite";
 
-import { AIMessage, HumanMessage } from "@langchain/core/messages";
-
+import { localCalls } from "../../agent/messages/conversation";
 import { localize } from "../../i18n/server";
-import { decodeMessage } from "../../infrastructure/database/records/transcript/messages/hydration";
+import { decodeMessage } from "../../infrastructure/database/records/transcript/messages/serialization";
 import { queryAll } from "../../infrastructure/database/sqlite/connection";
 import { contentToText, messageContentToText } from "../../runtime/content";
 import { countTokens } from "../../runtime/tokenizer";
@@ -49,15 +48,17 @@ export function loadPredictionSnapshot(db: Database) {
     for (const row of sessionMessages) {
       const message = decodeMessage(row.message_json, row.source_id),
         content =
-          message.type === "ai" ? messageContentToText(message) : contentToText(message.content),
+          message.role === "assistant"
+            ? messageContentToText(message)
+            : contentToText(message.content),
         tokenCount = row.token_count ?? countTokens(content);
       contextTokens = addTokens(contextTokens, tokenCount);
-      if (AIMessage.isInstance(message)) {
+      if (message?.role === "assistant") {
         latestAssistant =
-          content.trim() && !message.tool_calls?.length
+          content.trim() && localCalls(message).length === 0
             ? { content, id: row.source_id }
             : undefined;
-      } else if (HumanMessage.isInstance(message) && latestAssistant) {
+      } else if (message?.role === "user" && latestAssistant) {
         samples.push({
           assistant: latestAssistant.content,
           contextTokens: contextTokens - tokenCount,

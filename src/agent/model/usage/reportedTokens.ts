@@ -1,4 +1,3 @@
-import { AIMessage, type BaseMessage } from "@langchain/core/messages";
 import { z } from "zod";
 
 import { localize } from "../../../i18n/server";
@@ -20,8 +19,3 @@ export const tokenCountSchema = z.number().int().nonnegative(),
         input === undefined || cacheRead === undefined || cacheRead <= input,
       localize("application:timeline.cacheReadExceedsInput"),
     );
-export function readReportedUsage(message: BaseMessage) {
-  return AIMessage.isInstance(message)
-    ? reportedUsageSchema.optional().parse(message.response_metadata["usage"])
-    : undefined;
-}

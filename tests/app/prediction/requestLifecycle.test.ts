@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { AIMessage, HumanMessage } from "@langchain/core/messages";
-
+import { assistantMessage, userMessage } from "../../../src/agent/messages/conversation";
 import { completion, createPredictionFixture } from "./modelFixture";
 test("a new reply replaces an in-flight prediction and all readers receive the new result", async () => {
   await using value = await createPredictionFixture();
@@ -19,8 +18,8 @@ test("a new reply replaces an in-flight prediction and all readers receive the n
   try {
     await database.syncHistory(sessionId, [
       ...database.history(sessionId),
-      new HumanMessage({ content: "新问题", id: "next-user" }),
-      new AIMessage({ content: "新回复", id: "next-assistant" }),
+      userMessage("新问题", "next-user"),
+      assistantMessage("新回复", "next-assistant"),
     ]);
     value.respondWith(() => Promise.resolve(Response.json(completion(latest))));
     const second = service.get(sessionId);
@@ -65,8 +64,8 @@ test("prediction examples adapt when the configured sample count changes", async
   prediction.sampleCount = 2;
   await database.syncHistory(sessionId, [
     ...database.history(sessionId),
-    new HumanMessage({ content: "新问题", id: "later-user" }),
-    new AIMessage({ content: "新回复", id: "later-assistant" }),
+    userMessage("新问题", "later-user"),
+    assistantMessage("新回复", "later-assistant"),
   ]);
   expect(await service.get(sessionId)).toEqual(value.replies);
   const request = JSON.stringify(value.requests[1]);
@@ -118,13 +117,15 @@ test("shutdown aborts generation and prevents later database writes", async () =
   }
 });
 test.each([
-  new HumanMessage({ content: "尚未回答", id: "unanswered" }),
-  new AIMessage({ content: " ", id: "empty-assistant" }),
-  new AIMessage({
-    content: "正在调用工具",
-    id: "tool-assistant",
-    tool_calls: [{ args: {}, id: "call-1", name: "lookup" }],
-  }),
+  userMessage("尚未回答", "unanswered"),
+  assistantMessage(" ", "empty-assistant"),
+  assistantMessage(
+    [
+      { text: "正在调用工具", type: "text" },
+      { input: {}, toolCallId: "call-1", toolName: "lookup", type: "tool-call" },
+    ],
+    "tool-assistant",
+  ),
 ])("incomplete conversation endings do not trigger predictions: %j", async (ending) => {
   await using value = await createPredictionFixture();
   await value.database.syncHistory(value.sessionId, [

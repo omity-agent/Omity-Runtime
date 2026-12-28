@@ -1,39 +1,41 @@
-import {
-  AIMessage,
-  type BaseMessage,
-  mapStoredMessageToChatMessage,
-  type StoredMessage,
-  type ToolCall,
-} from "@langchain/core/messages";
+import { z } from "zod";
 
+import {
+  type AssistantMessage,
+  assistantSchema,
+  type ConversationMessage,
+  localCalls,
+} from "../agent/messages/conversation";
 import { localize } from "../i18n/server";
 import type { HookWhen } from "../types";
-export interface AgentHookPlan {
-  hookIndex: number;
-  kind: "agent";
-  sourceIndex: number;
-  sources: string[];
-  when: HookWhen;
-}
-export interface ToolHookPlan {
-  hookIndex: number;
-  kind: "tools";
-  original: string | StoredMessage;
-  parallel: boolean;
-  replaceMessageId?: string;
-  responseEmitted: boolean;
-  stage: "before" | "original" | "after";
-  toolIndex: number;
-}
-export type HookPlan = AgentHookPlan | ToolHookPlan;
+const index = z.number().int().nonnegative(),
+  id = z.string().min(1),
+  agentPlanSchema = z.strictObject({
+    hookIndex: index,
+    kind: z.literal("agent"),
+    sourceIndex: index,
+    sources: z.array(id),
+    when: z.enum(["before", "after"]),
+  });
+export const toolPlanSchema = z.strictObject({
+  hookIndex: index,
+  kind: z.literal("tools"),
+  original: z.union([id, assistantSchema.extend({ id })]),
+  parallel: z.boolean(),
+  replaceMessageId: id.optional(),
+  responseEmitted: z.boolean(),
+  stage: z.enum(["before", "original", "after"]),
+  toolIndex: index,
+});
+export const hookPlanSchema = z.discriminatedUnion("kind", [agentPlanSchema, toolPlanSchema]);
+type AgentHookPlan = z.infer<typeof agentPlanSchema>;
+export type ToolHookPlan = z.infer<typeof toolPlanSchema>;
+export type HookPlan = z.infer<typeof hookPlanSchema>;
 export function agentPlan(when: HookWhen, sources: string[]): AgentHookPlan {
   return { hookIndex: 0, kind: "agent", sourceIndex: 0, sources, when };
 }
-export function toolPlan(message: AIMessage, parallel: boolean): ToolHookPlan {
-  if (!message.id) {
-    throw new Error(localize("hooks:plan.callIdMissing"));
-  }
-  const ids = message.tool_calls?.map(requireCallId) ?? [];
+export function toolPlan(message: AssistantMessage, parallel: boolean): ToolHookPlan {
+  const ids = localCalls(message).map((call) => call.toolCallId);
   if (new Set(ids).size !== ids.length) {
     throw new Error(localize("agent:batch.duplicateCallId"));
   }
@@ -48,12 +50,12 @@ export function toolPlan(message: AIMessage, parallel: boolean): ToolHookPlan {
     toolIndex: 0,
   };
 }
-export function originalResponse(plan: ToolHookPlan, messages: BaseMessage[]) {
+export function originalResponse(plan: ToolHookPlan, messages: ConversationMessage[]) {
   const message =
     typeof plan.original === "string"
-      ? messages.findLast(({ id }) => id === plan.original)
-      : mapStoredMessageToChatMessage(plan.original);
-  if (!message || !AIMessage.isInstance(message)) {
+      ? messages.findLast((entry) => entry.id === plan.original)
+      : plan.original;
+  if (!message || message?.role !== "assistant") {
     throw new Error(localize("hooks:plan.invalid"));
   }
   return message;
@@ -72,10 +74,4 @@ export function nextToolStage(plan: ToolHookPlan, toolCount: number): ToolHookPl
   return parallel
     ? { ...plan, hookIndex: 0, toolIndex: plan.toolIndex + 1 }
     : { ...plan, hookIndex: 0, stage: "before", toolIndex: plan.toolIndex + 1 };
-}
-export function requireCallId(call: ToolCall) {
-  if (!call.id) {
-    throw new Error(localize("hooks:plan.callIdMissingForTool", { toolName: call.name }));
-  }
-  return call.id;
 }

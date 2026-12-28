@@ -1,7 +1,7 @@
-import type { StructuredToolInterface } from "@langchain/core/tools";
 import { z } from "zod";
 
 import { localize } from "../../../i18n/server";
+import type { RuntimeTool } from "../../../runtime/tools/contract";
 import { resolvePlaceholders, type SessionPlaceholders } from "../../configuration/placeholders";
 import { hasSessionDescription, sessionDescription } from "./descriptions";
 interface FreeformMcpTools {
@@ -11,10 +11,7 @@ const toolJsonSchema = z.looseObject({
     properties: z.record(z.string(), z.unknown()),
   }),
   stringParameterSchema = z.looseObject({ type: z.literal("string") });
-export function configureFreeformMcpTools(
-  tools: StructuredToolInterface[],
-  names: string[],
-): FreeformMcpTools {
+export function configureFreeformMcpTools(tools: RuntimeTool[], names: string[]): FreeformMcpTools {
   const toolsByName = new Map(tools.map((tool) => [tool.name, tool])),
     parameters = new Map<string, string>();
   for (const name of names) {
@@ -29,8 +26,8 @@ export function configureFreeformMcpTools(
   };
 }
 export function sessionModelTools(
-  tools: StructuredToolInterface[],
-  _parameters: ReadonlyMap<string, string>,
+  tools: RuntimeTool[],
+
   session: Required<SessionPlaceholders>,
 ) {
   return tools.map((tool) => {
@@ -38,13 +35,11 @@ export function sessionModelTools(
       return tool;
     }
     const description = resolveDescription(sessionDescription(tool), tool.name, session);
-    tool.description = description;
-    return tool;
+    return { ...tool, description };
   });
 }
-function singleStringParameter(tool: StructuredToolInterface) {
-  const { schema } = tool,
-    parsed = toolJsonSchema.safeParse(schema),
+function singleStringParameter(tool: RuntimeTool) {
+  const parsed = toolJsonSchema.safeParse(tool.inputSchema),
     entries = parsed.success ? Object.entries(parsed.data.properties) : [];
   if (entries.length !== 1) {
     throw new Error(

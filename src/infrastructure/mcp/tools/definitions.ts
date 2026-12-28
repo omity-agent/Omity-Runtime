@@ -1,8 +1,7 @@
 import type { JSONSchema7 } from "@ai-sdk/provider";
-import type { StructuredToolInterface } from "@langchain/core/tools";
-import { toJsonSchema } from "@langchain/core/utils/json_schema";
 
 import { localize } from "../../../i18n/server";
+import type { RuntimeTool } from "../../../runtime/tools/contract";
 import type { McpConfiguration } from "../configuration";
 import type { LoadedMcp } from "./catalog";
 import { configureFreeformMcpTools } from "./freeform";
@@ -29,18 +28,18 @@ export function snapshotMcpTools(
   };
 }
 export function modelToolDefinitions(
-  tools: StructuredToolInterface[],
+  tools: RuntimeTool[],
   freeformToolParameters: ReadonlyMap<string, string>,
 ): ModelToolDefinition[] {
   return tools.map((tool) => ({
-    ...(tool.extras?.["defer_loading"] === true ? { deferLoading: true } : {}),
+    ...(tool.deferLoading === true ? { deferLoading: true } : {}),
     description: tool.description,
     freeform: freeformToolParameters.has(tool.name),
-    inputSchema: toJsonSchema(tool.schema),
+    inputSchema: tool.inputSchema,
     name: tool.name,
   }));
 }
-export function applyMcpToolSnapshot(tools: StructuredToolInterface[], snapshot: McpToolSnapshot) {
+export function applyMcpToolSnapshot(tools: RuntimeTool[], snapshot: McpToolSnapshot) {
   const toolsByName = new Map(tools.map((tool) => [tool.name, tool])),
     frozenNames = new Set<string>(),
     frozenTools = snapshot.tools.map((definition) => {
@@ -60,8 +59,7 @@ export function applyMcpToolSnapshot(tools: StructuredToolInterface[], snapshot:
           }),
         );
       }
-      tool.extras = { ...tool.extras, defer_loading: definition.deferLoading === true };
-      return tool;
+      return { ...tool, deferLoading: definition.deferLoading === true };
     }),
     freeformToolParameters = configureFreeformMcpTools(
       frozenTools,

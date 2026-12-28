@@ -1,10 +1,10 @@
 import type { Database } from "bun:sqlite";
 
-import type { StructuredToolInterface } from "@langchain/core/tools";
-import { isPlainObject } from "es-toolkit";
+import { isJSONObject } from "es-toolkit";
 
 import { localize } from "../i18n/server";
 import type { Logger } from "../infrastructure/logging/logger";
+import type { RuntimeTool } from "../runtime/tools/contract";
 import type { HookRule, HookWhen } from "../types";
 import { createHookCallId, hookCallDetails } from "./storage/calls";
 import type { HookToolOutput } from "./storage/outputs";
@@ -15,7 +15,7 @@ export class HookRuntime {
   private readonly toolNames: Set<string>;
   constructor(
     rules: HookRule[],
-    tools: StructuredToolInterface[],
+    tools: RuntimeTool[],
     private readonly db: Database,
     private readonly logger: Logger,
     readonly sessionId: string,
@@ -74,12 +74,12 @@ export class HookRuntime {
         toolOutputs,
       }),
       freeform = this.freeformToolParameters.has(rule.tool),
-      call = { id, name: rule.tool, type: "tool_call" as const };
+      call = { toolCallId: id, toolName: rule.tool, type: "tool-call" as const };
     if (freeform && typeof input === "string") {
-      return { ...call, args: { input }, isCustomTool: true };
+      return { ...call, input };
     }
-    if (!freeform && isPlainObject(input)) {
-      return { ...call, args: input };
+    if (!freeform && isJSONObject(input)) {
+      return { ...call, input };
     }
     throw new TypeError(
       localize(freeform ? "hooks:runtime.textInputRequired" : "hooks:runtime.objectInputRequired", {

@@ -1,9 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import { type BaseMessage, ToolMessage } from "@langchain/core/messages";
-
-import { readReportedUsage } from "../agent/model/usage/reportedTokens";
-import { localize } from "../i18n/server";
+import { type ConversationMessage } from "../agent/messages/conversation";
 import {
   transcriptEvents,
   transcriptMessageRows,
@@ -15,7 +12,7 @@ import {
   readTranscriptRevisionRecord,
 } from "../infrastructure/database/records/session/metadata";
 import { loadFileLinkSets } from "../infrastructure/database/records/transcript/matchedFiles";
-import { decodeMessage } from "../infrastructure/database/records/transcript/messages/hydration";
+import { decodeMessage } from "../infrastructure/database/records/transcript/messages/serialization";
 import { loadReasoningTranslations } from "../infrastructure/database/records/transcript/reasoningTranslations";
 import { streamEventCursor } from "../infrastructure/database/records/transcript/streamEvents";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
@@ -69,18 +66,17 @@ function readMessages(db: Database, sessionId: string, position: number | null) 
 }
 function toDisplayMessage(row: ReturnType<typeof transcriptMessageRows>[number]): DisplayMessage {
   const message = decodeMessage(row.messageJson, row.sourceId),
-    role = messageRole(message),
-    contentParts = message.type === "ai" ? messageContentParts(message) : undefined,
-    tool = ToolMessage.isInstance(message)
-      ? { callId: message.tool_call_id, output: toolOutputSnapshot(message) }
-      : undefined,
+    { role } = message,
+    contentParts = message.role === "assistant" ? messageContentParts(message) : undefined,
+    tool =
+      message?.role === "tool"
+        ? { callId: message.toolCallId, output: toolOutputSnapshot(message) }
+        : undefined,
     content = tool
       ? tool.output.parts.map(toolPartText).join("")
       : (contentParts?.join("") ?? contentToText(message.content)),
-    copyContent = message.type === "ai" ? messageContentToText(message) : content;
-  if (role === "tool" && !tool) {
-    throw new Error(localize("application:transcript.toolMessageInvalid"));
-  }
+    copyContent = message.role === "assistant" ? messageContentToText(message) : content;
+
   return {
     id: row.id,
     ...(message.id ? { sourceId: message.id } : {}),
@@ -102,22 +98,8 @@ function toDisplayMessage(row: ReturnType<typeof transcriptMessageRows>[number])
     usage: modelTokenUsage(message),
   };
 }
-function messageRole(message: BaseMessage): DisplayMessage["role"] {
-  if (message.type === "human") {
-    return "user";
-  }
-  if (message.type === "ai") {
-    return "assistant";
-  }
-  if (message.type === "tool") {
-    return "tool";
-  }
-  throw new Error(
-    localize("application:transcript.messageTypeUnsupported", { messageType: message.type }),
-  );
-}
-export function modelTokenUsage(message: BaseMessage): DisplayMessage["usage"] {
-  const usage = readReportedUsage(message);
+export function modelTokenUsage(message: ConversationMessage): DisplayMessage["usage"] {
+  const usage = message.role === "assistant" ? message.usage : undefined;
   if (!usage) {
     return undefined;
   }

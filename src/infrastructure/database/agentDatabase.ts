@@ -1,5 +1,4 @@
-import type { BaseMessage } from "@langchain/core/messages";
-
+import { type ConversationMessage } from "../../agent/messages/conversation";
 import type { ErrorDetails } from "../../failures/details";
 import type { Control, QueuedInput, RunStatus } from "../../types";
 import { syncIndexedHistory } from "./indexing/historySync";
@@ -141,7 +140,7 @@ export class AgentDatabase extends RecoverableDatabase {
   }
   async syncHistory(
     sessionId: string,
-    messages: BaseMessage[],
+    messages: ConversationMessage[],
     change?: MessageDelta & ProgressUpdate,
   ) {
     requireSessionRecord(this.db, sessionId);
@@ -160,7 +159,7 @@ export class AgentDatabase extends RecoverableDatabase {
       this.observer.stream?.(sessionId, event);
     }
   }
-  history(sessionId: string): BaseMessage[] {
+  history(sessionId: string): ConversationMessage[] {
     return loadMessages(this.db, sessionId);
   }
   control(sessionId: string): Control {
