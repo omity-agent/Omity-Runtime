@@ -31,8 +31,11 @@ export function createToolInvoker(
     if (!tool) {
       throw new Error(localize("agent:tool.notFound", { toolName: call.name }));
     }
-    const execution = options.toolExecutions?.begin(callId, config.signal),
-      signal = execution?.signal ?? config.signal,
+    const execution = options.toolExecutions?.begin(callId, config.signal);
+    if (execution === "cancelledBeforeStart") {
+      return cancelledToolMessage(callId, call.name);
+    }
+    const signal = execution?.signal ?? config.signal,
       outputOptions = {
         maxTokens: options.settings.toolOutput.maxTokens,
         sessionId: options.sessionId,
@@ -50,7 +53,7 @@ export function createToolInvoker(
         duration = execution?.cancellationDurationMs();
       execution?.complete();
       if (duration !== undefined) {
-        return cancelledToolMessage(callId, duration, call.name);
+        return cancelledToolMessage(callId, call.name, duration);
       }
       const message = ToolMessage.isInstance(raw)
         ? raw
@@ -59,7 +62,7 @@ export function createToolInvoker(
     } catch (error) {
       const duration = execution?.cancellationDurationMs();
       if (duration !== undefined) {
-        return cancelledToolMessage(callId, duration, call.name);
+        return cancelledToolMessage(callId, call.name, duration);
       }
       if (config.signal?.aborted) {
         throw error;

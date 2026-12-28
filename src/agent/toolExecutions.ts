@@ -5,7 +5,7 @@ interface ToolExecutionHandle {
   complete: () => void;
 }
 interface ToolExecution {
-  startedAt?: number;
+  startedAt: number;
   cancelledAt?: number;
   controller: AbortController;
 }
@@ -19,18 +19,15 @@ export class ToolExecutions {
   constructor(private readonly options: ToolExecutionsOptions = {}) {
     this.now = options.now ?? Date.now;
   }
-  begin(callId: string, parentSignal?: AbortSignal): ToolExecutionHandle {
+  begin(callId: string, parentSignal?: AbortSignal): ToolExecutionHandle | "cancelledBeforeStart" {
     if (this.executions.has(callId)) {
       throw new Error(localize("agent:tool.alreadyRunning", { callId }));
     }
-    const execution: ToolExecution = { controller: new AbortController() };
-    this.executions.set(callId, execution);
-    const requestedAt = this.options.cancellationRequested?.(callId);
-    if (requestedAt === undefined) {
-      execution.startedAt = this.now();
-    } else {
-      this.cancel(callId, requestedAt);
+    if (this.options.cancellationRequested?.(callId) !== undefined) {
+      return "cancelledBeforeStart";
     }
+    const execution: ToolExecution = { controller: new AbortController(), startedAt: this.now() };
+    this.executions.set(callId, execution);
     const signal = parentSignal
       ? AbortSignal.any([parentSignal, execution.controller.signal])
       : execution.controller.signal;
@@ -38,9 +35,7 @@ export class ToolExecutions {
       cancellationDurationMs: () =>
         execution.cancelledAt === undefined
           ? undefined
-          : execution.startedAt === undefined
-            ? 0
-            : Math.max(0, execution.cancelledAt - execution.startedAt),
+          : Math.max(0, execution.cancelledAt - execution.startedAt),
       complete: () => {
         if (this.executions.get(callId) === execution) {
           this.executions.delete(callId);

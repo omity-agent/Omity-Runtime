@@ -104,7 +104,8 @@ test.each(["model", "tool"] as const)(
     }
   },
 );
-test("paused cancellation is visible immediately and survives host reconstruction", async () => {
+test("cancellation before tool execution is visible immediately and survives host reconstruction", async () => {
+  const cancellation = "用户已取消工具调用，工具未运行。";
   let called = 0;
   const echo = tool(
     () => {
@@ -145,7 +146,7 @@ test("paused cancellation is visible immediately and survives host reconstructio
     ({ parts }) => parts,
   );
   expect(timelineParts.find((part) => part.type === "tool")).toMatchObject({
-    output: { parts: [{ text: "工具运行 0 毫秒后被用户手动终止。", type: "text" }] },
+    output: { parts: [{ text: cancellation, type: "text" }] },
     phase: "completed",
   });
   first.executions.close();
@@ -155,7 +156,7 @@ test("paused cancellation is visible immediately and survives host reconstructio
   expect(called).toBe(0);
   expect(db.nextInput("target")).toBeNull();
   expect(db.history("target").find((message) => ToolMessage.isInstance(message))?.text).toBe(
-    "工具运行 0 毫秒后被用户手动终止。",
+    cancellation,
   );
   expect(resumed.model.doStreamCalls).toHaveLength(1);
 });

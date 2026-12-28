@@ -19,17 +19,21 @@ export function providerOutputSnapshot(value: unknown) {
   }
   return outputSnapshot(stringify(value, { lineWidth: 0 }).replace(/\n$/u, ""));
 }
-export function cancelledToolMessage(callId: string, durationMs: number, name?: string) {
+export function cancelledToolMessage(callId: string, name?: string, durationMs?: number) {
   return new ToolMessage({
-    content: localize("runtime:tool.cancelled", {
-      duration: formatDuration(durationMs),
-    }),
+    content:
+      durationMs === undefined
+        ? localize("runtime:tool.cancelledBeforeStart")
+        : localize("runtime:tool.cancelled", { duration: formatDuration(durationMs) }),
     name,
     status: "error",
     tool_call_id: callId,
   });
 }
 function formatDuration(durationMs: number) {
+  if (durationMs < 1) {
+    return localize("runtime:duration.lessThanMillisecond");
+  }
   if (durationMs < 1000) {
     return localize("runtime:duration.milliseconds", {
       milliseconds: Math.round(durationMs).toString(),

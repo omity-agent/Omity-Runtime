@@ -21,6 +21,7 @@
     "imageUnsupportedByCompletions": "[图片 {{index}}，Completions API 不支持工具返回图片]",
     "imageReference": "[图片 {{index}}]",
     "contentTypeUnsupported": "工具消息包含不支持的内容类型：{{contentType}}",
+    "cancelledBeforeStart": "用户拒绝了本次工具调用。",
     "cancelled": "工具运行 {{duration}}后被用户手动终止。"
   },
   "output": {
@@ -45,6 +46,7 @@
     "queueCancelled": "队列已取消，Host 已关闭"
   },
   "duration": {
+    "lessThanMillisecond": "不足 1 毫秒",
     "milliseconds": "{{milliseconds}} 毫秒",
     "seconds": "{{seconds}} 秒",
     "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒"

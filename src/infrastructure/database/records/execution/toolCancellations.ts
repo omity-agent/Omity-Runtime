@@ -53,7 +53,7 @@ function persistCancellation(db: Database, sessionId: string, callId: string) {
       kind: "tool_finished",
       messageId: cancellable.messageId,
       partId: cancellable.partId,
-      value: { callId, output: toolOutputSnapshot(cancelledToolMessage(callId, 0)) },
+      value: { callId, output: toolOutputSnapshot(cancelledToolMessage(callId)) },
     });
   }
   touchSessionRecord(db, sessionId);
