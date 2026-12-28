@@ -5,15 +5,15 @@ import { cleanupFailedInitialization } from "../lifecycle";
 export type McpOperations = Pick<Client, "callTool" | "getProtocolEra" | "listTools">;
 export async function connectProtocolClient(
   transport: Transport,
-  options: { signal?: AbortSignal; onclose?: () => void } = {},
+  { signal, ...callbacks }: Pick<Transport, "onclose" | "onerror"> & { signal?: AbortSignal },
 ) {
   const client = new Client(
     { name: "omity-agent", version: "1.0.0" },
     { versionNegotiation: { mode: "auto" } },
   );
-  client.onclose = options.onclose;
+  Object.assign(transport, callbacks);
   try {
-    await client.connect(transport, { signal: options.signal });
+    await client.connect(transport, { signal });
     disableClientRequestTimeout(client);
     return client;
   } catch (error) {

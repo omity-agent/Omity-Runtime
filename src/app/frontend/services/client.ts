@@ -26,15 +26,17 @@ import { transcriptBaseHeader } from "../../../contracts/transcript/records";
 import type { ControlCommand } from "../../../domain/session/control";
 import type { FileLinkAction } from "../../../fileLinks/types";
 import type { ReasoningTranslation } from "../timeline";
-import { api, request } from "./httpTransport";
+import { apiPath, request } from "./httpTransport";
 export type { SessionInfo } from "../../../contracts/events";
-const sessions = api.sessions[":sessionId"];
 export type FrontendSettings = BootstrapResponse["frontend"];
+const composerPath = "/api/sessions/:sessionId/composer-draft",
+  preparationPath = "/api/session-preparation";
+
 export async function bootstrap(signal?: AbortSignal) {
-  return request(api.bootstrap.$get({}, { init: { signal } }), bootstrapResponseSchema);
+  return request("/api/bootstrap", bootstrapResponseSchema, { method: "GET", signal });
 }
 export async function loadUserMessages(signal?: AbortSignal) {
-  return request(api["user-messages"].$get({}, { init: { signal } }), userMessagesResponseSchema);
+  return request("/api/user-messages", userMessagesResponseSchema, { method: "GET", signal });
 }
 export async function createSession(
   workspace: string,
@@ -42,103 +44,105 @@ export async function createSession(
   initialState: InitialSessionState,
   attachments: PendingAttachment[],
 ) {
-  return request(
-    api.sessions.$post(
-      { form: {} },
-      { init: { body: submissionForm({ ...initialState, profile, workspace }, attachments) } },
-    ),
-    sessionResponseSchema,
-  );
+  return request("/api/sessions", sessionResponseSchema, {
+    body: submissionForm({ ...initialState, profile, workspace }, attachments),
+    method: "POST",
+  });
 }
 export async function deleteSession(sessionId: string) {
-  return request(sessions.$delete(sessionRequest(sessionId)), deletedResponseSchema);
+  return request("/api/sessions/:sessionId", deletedResponseSchema, {
+    method: "DELETE",
+    sessionId,
+  });
 }
 export async function setSessionProfile(sessionId: string, profile?: string) {
-  return request(
-    sessions.profile.$put({
-      ...sessionRequest(sessionId),
-      json: { profile },
-    }),
-    sessionResponseSchema,
-  );
+  return request("/api/sessions/:sessionId/profile", sessionResponseSchema, {
+    body: { profile },
+    method: "PUT",
+    sessionId,
+  });
 }
 export async function clearTemporaryFiles(sessionId: string) {
-  return request(
-    sessions["temporary-files"].$delete(sessionRequest(sessionId)),
-    cleanupResponseSchema,
-  );
+  return request("/api/sessions/:sessionId/temporary-files", cleanupResponseSchema, {
+    method: "DELETE",
+    sessionId,
+  });
 }
 export async function pickWorkspacePath() {
-  const result = await request(api["workspace-picker"].$post(), workspaceResponseSchema);
+  const result = await request("/api/workspace-picker", workspaceResponseSchema, {
+    method: "POST",
+  });
   return result.workspace;
 }
 export async function loadTranscript(sessionId: string, signal?: AbortSignal, base?: number) {
-  return request(
-    sessions.transcript.$get(sessionRequest(sessionId), {
-      ...(base !== undefined && { headers: { [transcriptBaseHeader]: base.toString() } }),
-      init: { signal },
-    }),
-    transcriptResponseSchema,
-  );
+  return request("/api/sessions/:sessionId/transcript", transcriptResponseSchema, {
+    headers: base === undefined ? undefined : { [transcriptBaseHeader]: base.toString() },
+    method: "GET",
+    sessionId,
+    signal,
+  });
 }
 export async function loadPredictions(sessionId: string, signal?: AbortSignal) {
-  return request(
-    sessions.predictions.$get(sessionRequest(sessionId), { init: { signal } }),
-    predictionsResponseSchema,
-  );
+  return request("/api/sessions/:sessionId/predictions", predictionsResponseSchema, {
+    method: "GET",
+    sessionId,
+    signal,
+  });
 }
 export async function activateFileLink(sessionId: string, path: string, action: FileLinkAction) {
-  return request(
-    sessions["file-links"].activate.$post({ ...sessionRequest(sessionId), json: { action, path } }),
-    activatedFileResponseSchema,
-  );
+  return request("/api/sessions/:sessionId/file-links/activate", activatedFileResponseSchema, {
+    body: { action, path },
+    method: "POST",
+    sessionId,
+  });
 }
 export function contentEvents(sessionId: string) {
-  return new EventSource(`.${sessions.events.content.$path(sessionRequest(sessionId))}`);
+  return new EventSource(apiPath("/api/sessions/:sessionId/events/content", sessionId));
 }
 export function stateEvents() {
-  return new EventSource(`.${api.events.state.$path()}`);
+  return new EventSource(apiPath("/api/events/state"));
 }
 export async function loadComposerDraft(sessionId: string) {
-  return request(sessions["composer-draft"].$get(sessionRequest(sessionId)), draftResponseSchema);
+  return request(composerPath, draftResponseSchema, { method: "GET", sessionId });
 }
 export async function saveComposerDraft(sessionId: string, content: string, revision: number) {
-  return request(
-    sessions["composer-draft"].$put({ ...sessionRequest(sessionId), json: { content, revision } }),
-    revisionResponseSchema,
-  );
+  return request(composerPath, revisionResponseSchema, {
+    body: { content, revision },
+    method: "PUT",
+    sessionId,
+  });
 }
 export async function loadPreparationDraft() {
-  return request(api["session-preparation"].$get(), draftResponseSchema);
+  return request(preparationPath, draftResponseSchema, { method: "GET" });
 }
 export async function savePreparationDraft(content: string, revision: number) {
-  return request(
-    api["session-preparation"].$put({ json: { content, revision } }),
-    revisionResponseSchema,
-  );
+  return request(preparationPath, revisionResponseSchema, {
+    body: { content, revision },
+    method: "PUT",
+  });
+}
+function beaconDraft(url: string, content: string, revision: number) {
+  const body = new Blob([JSON.stringify({ content, revision })], { type: "application/json" });
+  return navigator.sendBeacon(url, body);
 }
 export function beaconPreparationDraft(content: string, revision: number) {
-  return navigator.sendBeacon(
-    `.${api["session-preparation"].$path()}`,
-    new Blob([JSON.stringify({ content, revision })], { type: "application/json" }),
-  );
+  return beaconDraft(apiPath(preparationPath), content, revision);
+}
+export function beaconComposerDraft(sessionId: string, content: string, revision: number) {
+  return beaconDraft(apiPath(composerPath, sessionId), content, revision);
 }
 export async function saveReasoningTranslation(
   sessionId: string,
   translation: ReasoningTranslation,
 ) {
   return request(
-    sessions["reasoning-translation"].$put({ ...sessionRequest(sessionId), json: translation }),
+    "/api/sessions/:sessionId/reasoning-translation",
     reasoningTranslationResponseSchema,
-  );
-}
-export function beaconComposerDraft(sessionId: string, content: string, revision: number) {
-  const body = new Blob([JSON.stringify({ content, revision })], {
-    type: "application/json",
-  });
-  return navigator.sendBeacon(
-    `.${sessions["composer-draft"].$path(sessionRequest(sessionId))}`,
-    body,
+    {
+      body: translation,
+      method: "PUT",
+      sessionId,
+    },
   );
 }
 export async function sendMessage(
@@ -148,40 +152,37 @@ export async function sendMessage(
   submissionId: string,
   attachments: PendingAttachment[],
 ) {
-  return request(
-    sessions.messages.$post(
-      { ...sessionRequest(sessionId), form: {} },
-      {
-        init: { body: submissionForm({ content, draftRevision, submissionId }, attachments) },
-      },
-    ),
-    messageResponseSchema,
-  );
+  return request("/api/sessions/:sessionId/messages", messageResponseSchema, {
+    body: submissionForm({ content, draftRevision, submissionId }, attachments),
+    method: "POST",
+    sessionId,
+  });
 }
 export async function setControl(sessionId: string, control: ControlCommand) {
-  return request(
-    sessions.control.$post({ ...sessionRequest(sessionId), json: { control } }),
-    controlResponseSchema,
-  );
+  return request("/api/sessions/:sessionId/control", controlResponseSchema, {
+    body: { control },
+    method: "POST",
+    sessionId,
+  });
 }
 export async function cancelTool(sessionId: string, toolCallId: string) {
-  return request(
-    sessions.tools.cancel.$post({ ...sessionRequest(sessionId), json: { toolCallId } }),
-    toolCallResponseSchema,
-  );
+  return request("/api/sessions/:sessionId/tools/cancel", toolCallResponseSchema, {
+    body: { toolCallId },
+    method: "POST",
+    sessionId,
+  });
 }
 export async function answerTool(sessionId: string, toolCallId: string, answer: unknown) {
-  return request(
-    sessions.tools.answer.$post({ ...sessionRequest(sessionId), json: { answer, toolCallId } }),
-    toolCallResponseSchema,
-  );
+  return request("/api/sessions/:sessionId/tools/answer", toolCallResponseSchema, {
+    body: { answer, toolCallId },
+    method: "POST",
+    sessionId,
+  });
 }
 export async function materializeFork(sessionId: string, point: ForkPoint) {
-  return request(
-    sessions.fork.materialize.$post({ ...sessionRequest(sessionId), json: point }),
-    sessionResponseSchema,
-  );
-}
-function sessionRequest(sessionId: string) {
-  return { param: { sessionId: encodeURIComponent(sessionId) } };
+  return request("/api/sessions/:sessionId/fork/materialize", sessionResponseSchema, {
+    body: point,
+    method: "POST",
+    sessionId,
+  });
 }

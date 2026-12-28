@@ -1,5 +1,3 @@
-import type { Context } from "hono";
-
 import type { SessionFailure, SessionInfo, SyncPoint } from "../contracts/events";
 import type { ModelRetryWarning } from "../domain/execution/retryWarning";
 import type { StreamEvent } from "../domain/execution/streamEvent";
@@ -32,14 +30,14 @@ export class AppEvents {
   notifyTranscript(sessionId: string, event: StreamEvent) {
     this.content.notify(sessionId, event);
   }
-  streamState(c: Context, getSessions: () => SessionInfo[]) {
-    return this.state.stream(c, getSessions);
+  streamState(request: Request, getSessions: () => SessionInfo[]) {
+    return this.state.stream(request, getSessions);
   }
   streamContent(
-    c: Context,
+    request: Request,
     sessionId: string,
     resume: { point: SyncPoint; deltas: StreamEvent[] },
   ) {
-    return this.content.stream(c, sessionId, resume);
+    return this.content.stream(request, sessionId, resume);
   }
 }

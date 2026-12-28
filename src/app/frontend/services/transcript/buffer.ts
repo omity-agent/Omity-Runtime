@@ -85,7 +85,7 @@ function restore({ messageOffset, ...snapshot }: TranscriptResponse, current?: T
   };
 }
 function appendLinks(current: FileLinkSet[], additions: FileLinkSet[]) {
-  if (!additions.length) {
+  if (additions.length === 0) {
     return current;
   }
   const sets = new Map(current.map((link) => [linkKey(link), link]));

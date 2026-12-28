@@ -5,9 +5,9 @@ import {
   messageSubmissionSchema,
   type PendingAttachment,
   sessionSubmissionSchema,
-} from "../../contracts/composition/submission";
-import { localize } from "../../i18n/server";
-import { validate } from "./request";
+} from "../../../contracts/composition/submission";
+import { localize } from "../../../i18n/server";
+
 const attachmentsSchema = z.array(
   z.tuple([
     z.string().regex(/^file:[0-9a-z]{8}$/u),
@@ -19,8 +19,8 @@ const attachmentsSchema = z.array(
       ),
   ]),
 );
-export const messageForm = validate("form", submissionBody(messageSubmissionSchema)),
-  sessionForm = validate("form", submissionBody(sessionSubmissionSchema));
+export const messageForm = submissionBody(messageSubmissionSchema),
+  sessionForm = submissionBody(sessionSubmissionSchema);
 function submissionBody<Schema extends z.ZodType<object>>(
   schema: Schema,
 ): z.ZodType<z.output<Schema> & { attachments: PendingAttachment[] }, Record<string, unknown>>;

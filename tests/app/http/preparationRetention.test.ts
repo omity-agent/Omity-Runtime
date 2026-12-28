@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
 
 import { AppController } from "../../../src/app/controller";
-import { createApi } from "../../../src/app/http/handler";
 import { createSettingsContext } from "../../../src/infrastructure/configuration/settings/context";
-import { json, liveApplication } from "./liveApplication";
+import { json, liveApplication, serveTestApp } from "./liveApplication";
 const preparation = {
   hookOverrides: { "example-hook": false },
   mcpOverrides: { "example-server": true },
@@ -30,7 +29,8 @@ test("new session drafts restore without a model profile and reject stale saves"
     settingsContext: createSettingsContext(app.root, app.context.userDirectory, []),
   });
   try {
-    const restored = await createApi(reopened, app.settings).request("/api/session-preparation");
+    using server = serveTestApp(reopened, app.settings, app.root);
+    const restored = await fetch(new URL("/api/session-preparation", server.url));
     expect(await restored.json()).toEqual({
       content: JSON.stringify(preparation),
       revision: 4,

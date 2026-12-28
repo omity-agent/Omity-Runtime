@@ -1,8 +1,8 @@
-import type { Settings } from "../../domain/settings/definition";
 import type { AccessService } from "../access/service";
 import type { AppController } from "../controller";
+import type { HttpSettings } from "./endpoints";
 import { createApi } from "./handler";
-import { createStaticApp } from "./static";
+import { staticHandler } from "./static";
 export function createHttpServer({
   access,
   controller,
@@ -15,21 +15,16 @@ export function createHttpServer({
   controller: AppController;
   hostname: string;
   port: number;
-  settings: Pick<Settings, "attachments" | "server">;
+  settings: HttpSettings;
   staticRoot: string;
 }) {
-  const api = createApi(controller, settings, access),
-    assets = createStaticApp(staticRoot);
   return Bun.serve({
     development: false,
-    fetch(request, server) {
-      return new URL(request.url).pathname.startsWith("/api")
-        ? api.fetch(request, { remoteAddress: server.requestIP(request)?.address })
-        : assets.fetch(request);
-    },
+    fetch: staticHandler(staticRoot),
     hostname,
     idleTimeout: settings.server.idleTimeoutSeconds,
     maxRequestBodySize: Number.MAX_SAFE_INTEGER,
     port,
+    routes: createApi(controller, settings, access),
   });
 }

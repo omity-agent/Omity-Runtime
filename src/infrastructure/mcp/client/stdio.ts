@@ -51,10 +51,6 @@ export const connectStdioClient: StdioConnector = async (
         stdout.append(chunk);
       }
     });
-  // eslint-disable-next-line unicorn/prefer-add-event-listener -- MCP transports expose callback properties instead of EventTarget APIs.
-  transport.onerror = (error) => {
-    evidence.record(error);
-  };
   if (stderr === null) {
     throw reportMcpFailure(new Error(localize("mcp:connection.stderrUnavailable")), {
       connection: { kind: "stdio", options: connection },
@@ -77,13 +73,16 @@ export const connectStdioClient: StdioConnector = async (
     closed.resolve();
   };
   try {
-    const client = await connectProtocolClient(transport, { onclose: closeTransport, signal });
+    const client = await connectProtocolClient(transport, {
+      onclose: closeTransport,
+      onerror: evidence.record,
+      signal,
+    });
     return {
       client,
       close: async () => {
         await client.close();
-        isClosed = true;
-        closed.resolve();
+        closeTransport();
       },
       closed: closed.promise,
       diagnostics: () => diagnostics.text(),

@@ -1,7 +1,6 @@
 import { afterEach, beforeAll, expect, mock, spyOn, test } from "bun:test";
 
 import { MockLanguageModelV4 } from "ai/test";
-import { Hono } from "hono";
 
 import { AppEvents } from "../../../../src/app/events";
 import { i18nReady } from "../../../../src/app/frontend/i18n";
@@ -61,14 +60,20 @@ test("a persisted run failure emits an occurrence independently of subsequent st
 test("state restores on first connection and only syncs on reconnect, independently of failures", async () => {
   const events = new AppEvents(),
     snapshot = [storedFailure],
-    app = new Hono().get("/events", (c) => events.streamState(c, () => snapshot)),
+    connect = (headers?: HeadersInit) =>
+      readEventWire(
+        events.streamState(
+          new Request("http://localhost/api/events/state", { headers }),
+          () => snapshot,
+        ),
+      ),
     source = Object.assign(new EventTarget(), { close: mock(() => {}) }),
     handlers = { deleted: mock(() => {}), session: mock(() => {}), sessions: mock(() => {}) },
     close = subscribeStateEvents(source, handlers);
   using info = spyOn(console, "info").mockReturnValue(),
     error = spyOn(console, "error").mockReturnValue();
   try {
-    await using wire = readEventWire(await app.request("/events"));
+    await using wire = connect();
     const restored = await nextWireEvent(wire);
     expect(restored.type).toBe("restore");
     source.dispatchEvent(restored);
@@ -88,7 +93,7 @@ test("state restores on first connection and only syncs on reconnect, independen
     expect(error).toHaveBeenCalledTimes(2);
     expect(error.mock.calls[0]).toEqual(error.mock.calls[1]);
     const headers = { "Last-Event-ID": events.stateId };
-    await using reconnected = readEventWire(await app.request("/events", { headers }));
+    await using reconnected = connect(headers);
     const sync = await nextWireEvent(reconnected);
     expect(sync.type).toBe("sessions");
     source.dispatchEvent(sync);
@@ -98,7 +103,7 @@ test("state restores on first connection and only syncs on reconnect, independen
     });
     expect(info).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledTimes(2);
-    await using fresh = readEventWire(await app.request("/events"));
+    await using fresh = connect();
     expect((await nextWireEvent(fresh)).type).toBe("restore");
   } finally {
     close();

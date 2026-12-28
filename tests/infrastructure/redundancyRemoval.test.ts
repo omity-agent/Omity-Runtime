@@ -45,8 +45,8 @@ test("stream links survive reconstruction and yield to sparse canonical message 
   });
   await db.appendStream("session", append(prefix));
   expect(loadTranscript(db.db, "session").fileLinks).toEqual([]);
-  const first = await db.appendStream("session", append(middle));
-  const streamed = await resumed.appendStream("session", append(suffix)),
+  const first = await db.appendStream("session", append(middle)),
+    streamed = await resumed.appendStream("session", append(suffix)),
     snapshot = loadTranscript(resumed.db, "session");
   expect(snapshot.fileLinks).toHaveLength(1);
   expect(snapshot.fileLinks[0]?.matches).toEqual([

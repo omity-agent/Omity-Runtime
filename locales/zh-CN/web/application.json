@@ -61,9 +61,6 @@
   "fileLinks": {
     "pathNotFileOrDirectory": "路径不是文件或目录：{{path}}"
   },
-  "events": {
-    "queueRejected": "SSE 写入队列拒绝事件：{{eventName}}"
-  },
   "workspaceDialog": {
     "failed": "文件夹选择进程异常退出（{{status}}）",
     "title": "选择工作目录"

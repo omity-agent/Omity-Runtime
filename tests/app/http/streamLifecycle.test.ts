@@ -34,10 +34,10 @@ test("content SSE replays missed deltas before resuming the live session", async
     const { queue, transcriptRevision } = app.controller.transcript(id),
       append = (value: string) =>
         app.controller.database.appendStream(id, {
+          inputId: queue[0]!.id,
           kind: "assistant_text_delta",
           messageId: "stream",
           partId: "text",
-          inputId: queue[0]!.id,
           value,
         }),
       missed = await append("first");

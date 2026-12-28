@@ -1,6 +1,5 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { McpServer } from "@modelcontextprotocol/server";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 const [endpoint, name] = process.argv.slice(2);
 if (!endpoint || !name) {
   throw new Error("MCP 测试子进程缺少协调地址或服务器名称");
@@ -19,18 +18,13 @@ for (const toolName of ["identity", "hidden"]) {
     content: [{ text: JSON.stringify({ cwd: process.cwd(), pid: process.pid }), type: "text" }],
   }));
 }
-server.server.setRequestHandler(ListToolsRequestSchema, async () => {
+server.server.use("tools/list", async (request, context, next) => {
   try {
     await checkpoint("tools");
+    return await next(request, context);
   } finally {
     await checkpoint("listed");
   }
-  return {
-    tools: ["identity", "hidden"].map((toolName) => ({
-      inputSchema: { properties: {}, type: "object" as const },
-      name: toolName,
-    })),
-  };
 });
 await checkpoint("boot");
 await server.connect(new StdioServerTransport());

@@ -11,7 +11,7 @@ export function joinTimeline(history: TimelineMessage[], tail: TimelineMessage[]
 }
 export function groupAssistantMessages(messages: TimelineMessage[]) {
   const result: TimelineMessage[] = [];
-  let currentAssistant: TimelineMessage | undefined, calls: ToolCallIndex | undefined;
+  let calls: ToolCallIndex | undefined, currentAssistant: TimelineMessage | undefined;
   for (const item of messages) {
     if (item.role !== "assistant") {
       currentAssistant = undefined;

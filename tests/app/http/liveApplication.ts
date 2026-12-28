@@ -72,14 +72,7 @@ export function liveApplication({
     }),
     settings = loadSettings(root, { settingsContext: context }),
     controller = new AppController(root, { settings, settingsContext: context }),
-    server = createHttpServer({
-      access: new AccessService(settings, controller.database.db),
-      controller,
-      hostname: "127.0.0.1",
-      port: 0,
-      settings,
-      staticRoot: join(root, "frontend"),
-    }),
+    server = serveTestApp(controller, settings, root),
     url = server.url.origin;
   function submitSession(overrides: Partial<Omit<SessionSubmission, "attachments">> = {}) {
     return fetch(`${url}/api/sessions`, {
@@ -177,4 +170,14 @@ function responsesReply(model: string) {
 }
 export function json(value: unknown, method = "POST"): RequestInit {
   return { body: JSON.stringify(value), headers: { "content-type": "application/json" }, method };
+}
+export function serveTestApp(controller: AppController, settings: Settings, root: string) {
+  return createHttpServer({
+    access: new AccessService(settings, controller.database.db),
+    controller,
+    hostname: "127.0.0.1",
+    port: 0,
+    settings,
+    staticRoot: join(root, "frontend"),
+  });
 }

@@ -8,7 +8,7 @@ export class HandshakeEvidence {
   isRecording() {
     return this.active;
   }
-  record(error: Error) {
+  readonly record = (error: Error) => {
     if (!this.active || this.errors.includes(error)) {
       return;
     }
@@ -19,7 +19,7 @@ export class HandshakeEvidence {
     } else {
       this.discarded += 1;
     }
-  }
+  };
   stop() {
     this.active = false;
   }

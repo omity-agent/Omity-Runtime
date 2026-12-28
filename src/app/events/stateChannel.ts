@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 
 import { isEqual } from "es-toolkit";
-import type { Context } from "hono";
 import mitt from "mitt";
 
 import type { SessionFailure, SessionInfo } from "../../contracts/events";
@@ -35,9 +34,9 @@ export class StateChannel {
   notifyFailure(failure: SessionFailure) {
     this.bus.emit("broadcast", this.version("failure", failure));
   }
-  stream(c: Context, getSessions: () => SessionInfo[]) {
-    return eventStream(c, (write) => {
-      const event = c.req.header("Last-Event-ID") ? "sessions" : "restore",
+  stream(request: Request, getSessions: () => SessionInfo[]) {
+    return eventStream(request, (write) => {
+      const event = request.headers.get("Last-Event-ID") ? "sessions" : "restore",
         snapshot = this.version(event, { sessions: getSessions() });
       this.bus.on("broadcast", write);
       write(snapshot);

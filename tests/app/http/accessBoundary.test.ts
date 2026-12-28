@@ -14,6 +14,8 @@ test("real HTTP access rejects public reads and cross-site writes while registra
   const remote = { "x-forwarded-for": "203.0.113.9" },
     unauthorized = await fetch(`${app.url}/api/sessions`, { headers: remote });
   expect(unauthorized.status).toBe(401);
+  expect(unauthorized.headers.get("cache-control")).toBe("no-store");
+  expect(unauthorized.headers.get("x-content-type-options")).toBe("nosniff");
   expect(await unauthorized.json()).toMatchObject({ error: { code: "AUTH_REQUIRED" } });
   const crossSite = await fetch(`${app.url}/api/sessions/unknown/control`, {
     body: JSON.stringify({ control: "cancel" }),
@@ -32,8 +34,9 @@ test("real HTTP access rejects public reads and cross-site writes while registra
       }),
     options = await request();
   expect(options.status).toBe(200);
-  expect(options.headers.get("set-cookie")).toContain("HttpOnly");
-  expect(options.headers.get("set-cookie")).toContain("Secure");
+  for (const attribute of ["HttpOnly", "Secure", "Path=/", "SameSite=Strict"]) {
+    expect(options.headers.get("set-cookie")).toContain(attribute);
+  }
   expect(await options.json()).toMatchObject({ options: { challenge: anyValue(String) } });
   const replay = await request();
   expect(replay.status).toBe(403);

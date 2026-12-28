@@ -22,52 +22,48 @@ test("MCP startup diagnostics survive the API and are reported as one summary an
       (input: RequestInfo | URL, init?: RequestInit) =>
         originalFetch(typeof input === "string" ? new URL(input, app.url) : input, init),
       { preconnect: originalFetch.preconnect },
-    ),
-    fetcher = spyOn(globalThis, "fetch").mockImplementation(replacement),
+    );
+  using fetcher = spyOn(globalThis, "fetch").mockImplementation(replacement),
     logged = spyOn(console, "error").mockReturnValue();
-  try {
-    let failure: unknown;
-    try {
-      await createSession(app.root, undefined, { history: [], message: "start a session" }, []);
-    } catch (error) {
-      failure = error;
-    }
-    expect(logged).not.toHaveBeenCalled();
-    expect(failure).toBeInstanceOf(ApiError);
-    if (!(failure instanceof ApiError)) {
-      throw failure;
-    }
-    expect(failure.code).toBe("MCP_LOAD_FAILED");
-    expect(failure.message).toBe('MCP 启动失败："broken"');
-    expect(failure.status).toBe(500);
-    expect(structuredClone(failure.details)).toMatchObject({
+  const failure = await createSession(
+    app.root,
+    undefined,
+    { history: [], message: "start a session" },
+    [],
+  ).catch((error: unknown) => error);
+  expect(fetcher).toHaveBeenCalledWith("./api/sessions", partialObject({ method: "POST" }));
+  expect(logged).not.toHaveBeenCalled();
+  expect(failure).toBeInstanceOf(ApiError);
+  if (!(failure instanceof ApiError)) {
+    throw failure;
+  }
+  expect(failure.code).toBe("MCP_LOAD_FAILED");
+  expect(failure.message).toBe('MCP 启动失败："broken"');
+  expect(failure.status).toBe(500);
+  expect(structuredClone(failure.details)).toMatchObject({
+    failures: [
+      partialObject({
+        process: partialObject({ exitCode: 37 }),
+        server: "broken",
+        stage: "initialize",
+      }),
+    ],
+  });
+  reportError(failure);
+  expect(logged).toHaveBeenCalledTimes(1);
+  expect(logged).toHaveBeenCalledWith(
+    'MCP 启动失败："broken"',
+    partialObject({
+      code: "MCP_LOAD_FAILED",
       failures: [
         partialObject({
-          process: partialObject({ exitCode: 37 }),
-          server: "broken",
-          stage: "initialize",
+          connection: partialObject({ cwd: app.root, transport: "stdio" }),
+          stderr: partialObject({
+            text: containingText("fatal startup failure"),
+          }),
         }),
       ],
-    });
-    reportError(failure);
-    expect(logged).toHaveBeenCalledTimes(1);
-    expect(logged).toHaveBeenCalledWith(
-      'MCP 启动失败："broken"',
-      partialObject({
-        code: "MCP_LOAD_FAILED",
-        failures: [
-          partialObject({
-            connection: partialObject({ cwd: app.root, transport: "stdio" }),
-            stderr: partialObject({
-              text: containingText("fatal startup failure"),
-            }),
-          }),
-        ],
-        status: 500,
-      }),
-    );
-  } finally {
-    fetcher.mockRestore();
-    logged.mockRestore();
-  }
+      status: 500,
+    }),
+  );
 }, 15_000);

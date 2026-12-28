@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { McpServer } from "@modelcontextprotocol/server";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 const [path] = process.argv.slice(2);
 assert.ok(path, "缺少性能测试工具定义文件");
@@ -24,7 +24,7 @@ for (const tool of tools) {
     tool.name,
     {
       description: tool.description,
-      inputSchema: { input: z.string().optional() },
+      inputSchema: z.object({ input: z.string().optional() }),
     },
     () => ({ content: [] }),
   );

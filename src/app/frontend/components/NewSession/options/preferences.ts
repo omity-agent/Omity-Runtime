@@ -6,14 +6,15 @@ import {
   changePromptSelection,
   type PromptSelection,
 } from "../../../../../domain/settings/promptSelection";
-import { api, request } from "../../../services/httpTransport";
+import { request } from "../../../services/httpTransport";
 import type { useNewSessionDraft } from "../../../services/preparation/editorState";
 export type { CapabilityOption } from "../../../../../contracts/results";
 async function readSessionOptions(profile?: string, signal?: AbortSignal) {
-  return request(
-    api["session-options"].$get({ query: { profile } }, { init: { signal } }),
-    sessionOptionsSchema,
-  );
+  return request("/api/session-options", sessionOptionsSchema, {
+    method: "GET",
+    query: profile === undefined ? undefined : new URLSearchParams({ profile }),
+    signal,
+  });
 }
 function resolveCapabilities(options: CapabilityOption[], overrides?: Record<string, boolean>) {
   return options.map((option) => ({

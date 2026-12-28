@@ -1,13 +1,10 @@
-import { HTTPException } from "hono/http-exception";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
-
 import { DomainError, type DomainErrorCode } from "../../failures/domain";
 import type { McpLoadDetails } from "../../failures/mcpDiagnostics";
 import { isRetryableModelError } from "../../failures/modelRetry";
 import { isTerminalErrorSuppressed } from "../../failures/output";
 import { errorMessage } from "../../failures/thrownValues";
-import { localize } from "../../i18n/server";
 import { McpLoadError } from "../../infrastructure/mcp/failures/reportConstruction";
+type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500 | 503;
 type ApiErrorCode =
   | DomainErrorCode
   | "AUTH_INVALID"
@@ -20,7 +17,7 @@ type ApiErrorCode =
   | "RATE_LIMITED"
   | "MCP_LOAD_FAILED"
   | "INTERNAL_ERROR";
-const domainStatuses: Record<DomainErrorCode, ContentfulStatusCode> = {
+const domainStatuses: Record<DomainErrorCode, ErrorStatus> = {
   ASK_USER_ANSWER_INVALID: 400,
   ATTACHMENT_INVALID: 400,
   ATTACHMENT_TOO_LARGE: 413,
@@ -41,7 +38,7 @@ const domainStatuses: Record<DomainErrorCode, ContentfulStatusCode> = {
 export class HttpError extends Error {
   readonly code: ApiErrorCode;
   constructor(
-    readonly status: ContentfulStatusCode,
+    readonly status: ErrorStatus,
     message: string,
     code?: ApiErrorCode,
     readonly details?: McpLoadDetails,
@@ -75,12 +72,6 @@ function normalizeError(error: unknown) {
   if (error instanceof HttpError) {
     return error;
   }
-  if (error instanceof HTTPException) {
-    return new HttpError(
-      error.status,
-      error.status === 400 ? localize("http:request.invalidBody") : error.message,
-    );
-  }
   if (error instanceof DomainError) {
     return new HttpError(domainStatuses[error.code], error.message, error.code);
   }
@@ -89,7 +80,7 @@ function normalizeError(error: unknown) {
   }
   return new HttpError(500, errorMessage(error), "INTERNAL_ERROR");
 }
-function httpCode(status: ContentfulStatusCode): ApiErrorCode {
+function httpCode(status: ErrorStatus): ApiErrorCode {
   if (status === 400) {
     return "BAD_REQUEST";
   }

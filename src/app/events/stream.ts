@@ -1,49 +1,32 @@
-import { AsyncQueuer } from "@tanstack/pacer/async-queuer";
-import type { Context } from "hono";
-import { streamSSE } from "hono/streaming";
+import { encode } from "eventsource-encoder";
 
-import { localize } from "../../i18n/server";
 export interface OutboundEvent {
   data: unknown;
   event: string;
   id: string;
 }
 type EventWriter = (event: OutboundEvent) => void;
-export function eventStream(c: Context, subscribe: (write: EventWriter) => () => void) {
-  const response = streamSSE(c, async (stream) => {
-    const closed = Promise.withResolvers<void>(),
-      writes = new AsyncQueuer<OutboundEvent>(
-        async ({ data, event, id }) => {
-          await stream.writeSSE({
-            data: JSON.stringify(data),
-            event,
-            id,
-          });
-        },
-        {
-          concurrency: 1,
-          onError: closed.reject,
-        },
-      ),
-      write: EventWriter = (event) => {
-        if (!writes.addItem(event)) {
-          closed.reject(
-            new Error(localize("application:events.queueRejected", { eventName: event.event })),
-          );
-        }
+const encoder = new TextEncoder();
+
+export function eventStream(request: Request, subscribe: (write: EventWriter) => () => void) {
+  let unsubscribe: () => void;
+  const events = new ReadableStream<OutboundEvent>({
+      cancel() {
+        unsubscribe();
       },
-      unsubscribe = subscribe(write);
-    stream.onAbort(() => {
-      closed.resolve();
+      start(controller) {
+        unsubscribe = subscribe((event) => controller.enqueue(event));
+      },
+    }),
+    frames = new TransformStream<OutboundEvent, Uint8Array>({
+      transform({ data, event, id }, controller) {
+        controller.enqueue(encoder.encode(encode({ data: JSON.stringify(data), event, id })));
+      },
     });
-    try {
-      await closed.promise;
-    } finally {
-      unsubscribe();
-      writes.clear();
-      writes.abort();
-    }
+  return new Response(events.pipeThrough(frames, { signal: request.signal }), {
+    headers: {
+      "content-type": "text/event-stream; charset=utf-8",
+      "x-accel-buffering": "no",
+    },
   });
-  response.headers.set("content-type", "text/event-stream; charset=utf-8");
-  return response;
 }

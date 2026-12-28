@@ -83,10 +83,14 @@ test("HTTP session creation runs a model then preserves draft revisions and atta
   expect(deletedTranscript.status).toBe(404);
   expect(await sessions.json()).toEqual({ sessions: [] });
   async function readTranscript(revision?: number) {
-    const response = await fetch(`${endpoint}/transcript`, {
-      headers: revision === undefined ? undefined : { [transcriptBaseHeader]: revision.toString() },
-    });
-    return transcriptResponseSchema.parse(await response.json());
+    const headers = new Headers({ "accept-encoding": "gzip;q=0, deflate" });
+    if (revision !== undefined) {
+      headers.set(transcriptBaseHeader, revision.toString());
+    }
+    const response = await fetch(`${endpoint}/transcript`, { decompress: false, headers });
+    expect(response.headers.get("content-encoding")).toBe("deflate");
+    const decoded = new Response(response.body!.pipeThrough(new DecompressionStream("deflate")));
+    return transcriptResponseSchema.parse(await decoded.json());
   }
 }, 15_000);
 test("HTTP validation rejects malformed or ambiguous submissions before session mutations", async () => {

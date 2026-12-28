@@ -1,4 +1,3 @@
-import type { Context } from "hono";
 import mitt from "mitt";
 
 import type { SyncPoint } from "../../contracts/events";
@@ -13,11 +12,11 @@ export class ContentChannel {
     this.bus.emit(`session:${sessionId}`, contentSync(point));
   }
   stream(
-    c: Context,
+    request: Request,
     sessionId: string,
     { point, deltas }: { point: SyncPoint; deltas: StreamEvent[] },
   ) {
-    return eventStream(c, (write) => {
+    return eventStream(request, (write) => {
       const key = `session:${sessionId}` as const,
         snapshot = contentSync(point);
       this.bus.on(key, write);

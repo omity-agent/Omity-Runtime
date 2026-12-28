@@ -6,12 +6,12 @@ import { join } from "node:path";
 import { stringify } from "yaml";
 
 import { AppController } from "../../../src/app/controller";
-import { createApi } from "../../../src/app/http/handler";
 import { emptySessionDefinition } from "../../../src/domain/session/snapshot";
 import { settingsProfileNames } from "../../../src/infrastructure/configuration/settings/context";
 import { writeSessionConfigurationRecord } from "../../../src/infrastructure/database/records/session/sessionConfiguration";
 import { writeTestConfiguration } from "../../support/configuration";
 import { scopedEnvironment } from "../../support/scopedEnvironment";
+import { serveTestApp } from "../http/liveApplication";
 import { createPredictionFixture } from "./modelFixture";
 test.each(["inherited", "model", "connection"] as const)(
   "prediction requests use the session snapshot and profile credentials with %s overrides",
@@ -73,8 +73,9 @@ test.each(["inherited", "model", "connection"] as const)(
     );
     const controller = new AppController(value.home, { settingsContext: context });
     resources.defer(() => controller.close());
-    const response = await createApi(controller, value.settings).request(
-      `/api/sessions/${value.sessionId}/predictions`,
+    using server = serveTestApp(controller, value.settings, value.home);
+    const response = await fetch(
+      new URL(`/api/sessions/${value.sessionId}/predictions`, server.url),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ predictions: value.replies });
