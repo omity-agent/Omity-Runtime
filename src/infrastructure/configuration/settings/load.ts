@@ -45,7 +45,6 @@ export function loadSettings(root = process.cwd(), options: LoadSettingsOptions 
   return {
     ...main,
     agent: {
-      recursionLimit: agent.recursionLimit,
       systemPrompt:
         options.prompt?.kind === "snapshot"
           ? options.prompt.content

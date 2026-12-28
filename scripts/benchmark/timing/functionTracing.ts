@@ -34,7 +34,7 @@ export class FunctionTracing {
       output: largeOutput.redirectLargeToolOutput,
       request: modelRequests.streamAiModel,
       stream: streamEvents.recordModelStreamPart,
-      sync: historySync.prepareMessageSync,
+      sync: historySync.prepareMessageDelta,
       toModel: outgoingMessages.toModelMessages,
       toolStarted: streamEvents.recordToolStarted,
     };
@@ -57,9 +57,9 @@ export class FunctionTracing {
             this.wrap(originals.toolStarted, "工具启动状态记录"),
           ),
         () =>
-          spyOn(historySync, "prepareMessageSync").mockImplementation((...args) => {
-            const prepared = this.wrap(originals.sync, "历史序列化及差异比较")(...args);
-            return { ...prepared, commit: this.wrap(prepared.commit, "历史差异落库") };
+          spyOn(historySync, "prepareMessageDelta").mockImplementation((...args) => {
+            const prepared = this.wrap(originals.sync, "增量消息序列化")(...args);
+            return { ...prepared, commit: this.wrap(prepared.commit, "增量消息落库") };
           }),
         () =>
           spyOn(fileSources, "messageFileLinkSources").mockImplementation(

@@ -52,7 +52,6 @@ export function writeTestConfiguration(root: string, options: TestConfigurationO
   });
   writeFixtureYaml(profileDirectory, "agent", {
     prompts: options.systemPrompt === undefined ? [] : ["fixture.md"],
-    recursionLimit: 50,
     skills: { enabled: false },
     toolExecution: { parallel: true },
     toolOutput: { maxTokens: 8192 },

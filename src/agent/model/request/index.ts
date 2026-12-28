@@ -18,7 +18,7 @@ interface ModelRequestOptions {
   signal?: AbortSignal;
   tools: ToolSet;
   waiting?: () => void;
-  write?: (part: ModelStreamEvent) => void;
+  write?: (part: ModelStreamEvent) => void | Promise<void>;
 }
 export interface ModelStreamEvent {
   replacePrevious?: true;

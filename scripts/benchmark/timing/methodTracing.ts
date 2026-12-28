@@ -3,12 +3,10 @@ import assert from "node:assert/strict";
 
 import { createOpenAI } from "@ai-sdk/openai";
 import { StructuredTool } from "@langchain/core/tools";
-import { MemorySaver } from "@langchain/langgraph-checkpoint";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 import { AppController } from "../../../src/app/controller";
 import { AppRegistry } from "../../../src/app/registry";
-import { BunSqliteSaver } from "../../../src/checkpointer/saver";
 import { AgentDatabase } from "../../../src/infrastructure/database/agentDatabase";
 import { FileLinkIndexer } from "../../../src/infrastructure/database/indexing/surfaceIndexer";
 import { RestartingStdioClient } from "../../../src/infrastructure/mcp/client/restarting";
@@ -43,12 +41,6 @@ export class MethodTracing {
       this.install(AgentDatabase.prototype, "syncHistory", "历史同步");
       this.install(FileLinkIndexer.prototype, "prepareHistory", "文件链接索引准备");
       this.install(FileLinkIndexer.prototype, "prepareDelta", "增量文件链接索引");
-      this.install(BunSqliteSaver.prototype, "getTuple", "读取检查点");
-      this.install(BunSqliteSaver.prototype, "put", "保存完整检查点");
-      this.install(BunSqliteSaver.prototype, "putWrites", "保存检查点增量");
-      const serializer = requirePrototype(new MemorySaver().serde);
-      this.install(serializer, "dumpsTyped", "检查点序列化");
-      this.install(serializer, "loadsTyped", "检查点反序列化");
       this.install(StructuredTool.prototype, "invoke", "工具参数校验及结果封装");
       this.install(RestartingStdioClient.prototype, "invoke", "MCP 连接及调用管理");
       this.install(StdioClientTransport.prototype, "send", "JSON-RPC 编码及管道发送");

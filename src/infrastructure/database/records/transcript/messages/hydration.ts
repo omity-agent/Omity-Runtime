@@ -1,6 +1,5 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 
-import { structuredOutputArtifact } from "../../../../mcp/tools/structured";
 import { storedConversationSchema } from "./replayShape";
 export function decodeMessage(value: string, id?: string) {
   const stored = storedConversationSchema.parse(JSON.parse(value) as unknown);
@@ -23,10 +22,6 @@ export function decodeMessage(value: string, id?: string) {
     });
   }
   return new ToolMessage({
-    artifact:
-      stored.structuredOutput === undefined
-        ? undefined
-        : structuredOutputArtifact(stored.structuredOutput),
     content: stored.content,
     id,
     metadata:

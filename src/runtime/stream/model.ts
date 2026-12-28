@@ -1,7 +1,5 @@
-import type { BaseMessage } from "@langchain/core/messages";
-
-import { pendingToolBatch } from "../../agent/graph/toolBatch";
 import type { ModelStreamEvent } from "../../agent/model/request";
+import type { pendingToolBatch } from "../../agent/toolBatch";
 import { discardProvisionalInputs } from "../../infrastructure/database/records/transcript/toolStreamIdentity";
 import type { HostContext } from "../context";
 import { appendReasoningDelta, flushReasoning } from "../reasoning";
@@ -66,8 +64,12 @@ export async function recordModelStreamPart(
     await recordInvocation(ctx, inputId, event, state.parts, writer);
   }
 }
-export function recordToolStarted(ctx: StreamContext, messages: BaseMessage[], inputId: number) {
-  const events = pendingToolBatch(messages, ctx.settings.toolExecution.parallel).flatMap((call) => {
+export function recordToolStarted(
+  ctx: StreamContext,
+  calls: ReturnType<typeof pendingToolBatch>,
+  inputId: number,
+) {
+  const events = calls.flatMap((call) => {
     if (ctx.db.toolCancellation(ctx.sessionId, call.id) !== undefined) {
       return [];
     }

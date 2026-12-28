@@ -7,7 +7,7 @@ import { localize } from "../../../../../i18n/server";
 import { transcriptMessageRows } from "../../../projections/transcriptRows";
 import { requireSessionRecord } from "../../session/metadata";
 import { decodeMessage } from "./hydration";
-import { messageInsert, type MessageStorageMode } from "./serialization";
+import { messageInsert } from "./serialization";
 import { messageMutations } from "./writing";
 export function insertUserMessage(
   db: Database,
@@ -63,17 +63,9 @@ export function storeMessage(
   position?: number,
   inputId?: number,
   createdAt?: number,
-  mode: MessageStorageMode = "history",
 ) {
   message.id ??= randomUUID();
-  return storePreparedMessage(
-    db,
-    sessionId,
-    messageInsert(message, mode),
-    position,
-    inputId,
-    createdAt,
-  );
+  return storePreparedMessage(db, sessionId, messageInsert(message), position, inputId, createdAt);
 }
 export function storePreparedMessage(
   db: Database,

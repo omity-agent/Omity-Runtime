@@ -6,8 +6,34 @@ import type { BaseMessage } from "@langchain/core/messages";
 import { transcriptMessageRows } from "../../../projections/transcriptRows";
 import { messageInputId, storePreparedMessage } from "./history";
 import { decodeMessage } from "./hydration";
-import { messageTokenCount, serializeMessage } from "./serialization";
+import { messageInsert, messageTokenCount, serializeMessage } from "./serialization";
 import { messageMutations, pruneUnreferencedMessages } from "./writing";
+export interface MessageDelta {
+  position: number;
+  previous: BaseMessage[];
+}
+export function prepareMessageDelta(
+  db: Database,
+  sessionId: string,
+  messages: BaseMessage[],
+  delta: MessageDelta,
+) {
+  const updated = messages.slice(delta.position),
+    items = updated.map((message) => {
+      message.id ??= randomUUID();
+      return messageInsert(message);
+    });
+  return {
+    ...delta,
+    changed: true,
+    commit: () => {
+      for (const [offset, item] of items.entries()) {
+        storePreparedMessage(db, sessionId, item, delta.position + offset);
+      }
+    },
+    updated,
+  };
+}
 export function prepareMessageSync(db: Database, sessionId: string, messages: BaseMessage[]) {
   const items = messages.map((message) => {
       message.id ??= randomUUID();

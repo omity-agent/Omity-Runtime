@@ -8,13 +8,9 @@ import { FileLinkIndexer } from "./indexing/surfaceIndexer";
 import { deleteSessionStorage, resetSessionStorage } from "./maintenance";
 import { InputSubmissionStore } from "./records/execution/acceptance";
 import { RecoverableDatabase } from "./records/execution/interruption";
-import { consumeInputRecord } from "./records/execution/queue/admission";
-import {
-  consumedInputRows,
-  nextInputRow,
-  pendingInputRows,
-} from "./records/execution/queue/workItems";
+import { consumeInputBatch } from "./records/execution/queue/admission";
 import { runStatusRecord, setRunStatusRecord } from "./records/execution/runs/mutations";
+import type { ProgressUpdate } from "./records/execution/runs/progress";
 import {
   readToolCancellation,
   requestToolCancellation,
@@ -32,11 +28,8 @@ import {
   writeControlRecord,
 } from "./records/session/metadata";
 import { loadMessages } from "./records/transcript/messages/history";
-import {
-  deleteStreamSegment,
-  insertUserBoundaryEvent,
-  streamEventCursor,
-} from "./records/transcript/streamEvents";
+import type { MessageDelta } from "./records/transcript/messages/sync";
+import { deleteStreamSegment, streamEventCursor } from "./records/transcript/streamEvents";
 import type { PlainStreamEventDraft, StreamEvent, StreamEventDraft } from "./schema/streamEvent";
 import { emptySessionDefinition, type SessionDefinition } from "./session/sessionDefinition";
 import {
@@ -114,29 +107,20 @@ export class AgentDatabase extends RecoverableDatabase {
   submitUser(sessionId: string, content: string, draftRevision: number, submissionId: string) {
     return this.queueSubmissions.submitUser(sessionId, content, draftRevision, submissionId);
   }
-  pendingInputs(sessionId: string): QueuedInput[] {
-    return pendingInputRows(this.db, sessionId);
-  }
-  consumedInputs(sessionId: string, runId: number): QueuedInput[] {
-    return consumedInputRows(this.db, sessionId, runId);
-  }
-  nextInput(sessionId: string): QueuedInput | null {
-    return nextInputRow(this.db, sessionId);
-  }
   consumeInput(sessionId: string, item: QueuedInput) {
-    const result = runTransaction(this.db, () => {
-      const message = consumeInputRecord(this.db, sessionId, item),
-        boundary = insertUserBoundaryEvent(this.db, sessionId, item.id);
-      touchSessionRecord(this.db, sessionId);
-      return { boundary, message };
-    });
-    if (result.message.position !== undefined) {
-      this.observer.history?.(sessionId, result.message.position, true);
+    return this.consumeInputs(sessionId, [item])[0]!;
+  }
+  consumeInputs(sessionId: string, items: QueuedInput[], progress?: ProgressUpdate) {
+    const results = consumeInputBatch(this.db, sessionId, items, progress);
+    for (const { message, boundary } of results) {
+      if (message.position !== undefined) {
+        this.observer.history?.(sessionId, message.position, true);
+      }
+      if (boundary) {
+        this.observer.stream?.(sessionId, boundary);
+      }
     }
-    if (result.boundary) {
-      this.observer.stream?.(sessionId, result.boundary);
-    }
-    return result.message.id;
+    return results.map(({ message }) => message.id);
   }
   setRunStatus(runId: number, status: RunStatus, error?: ErrorDetails) {
     const discarded = runTransaction(this.db, () => {
@@ -155,9 +139,14 @@ export class AgentDatabase extends RecoverableDatabase {
   transcriptRevision(sessionId: string) {
     return readTranscriptRevisionRecord(this.db, sessionId);
   }
-  async syncHistory(sessionId: string, messages: BaseMessage[]) {
+  async syncHistory(
+    sessionId: string,
+    messages: BaseMessage[],
+    change?: MessageDelta & ProgressUpdate,
+  ) {
     requireSessionRecord(this.db, sessionId);
     const { finished, position, userMessagesChanged } = await syncIndexedHistory({
+      change,
       db: this.db,
       fileLinks: this.fileLinks,
       messages,

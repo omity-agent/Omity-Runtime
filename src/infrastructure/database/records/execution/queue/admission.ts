@@ -7,9 +7,12 @@ import { localize } from "../../../../../i18n/server";
 import type { QueuedInput } from "../../../../../types";
 import { messages } from "../../../schema/conversation";
 import { activeRuns, inputs, runs } from "../../../schema/execution";
-import { sessionDatabase } from "../../../sqlite/connection";
+import { runTransaction, sessionDatabase } from "../../../sqlite/connection";
+import { touchSessionRecord } from "../../session/metadata";
 import { insertUserMessage } from "../../transcript/messages/history";
+import { insertUserBoundaryEvent } from "../../transcript/streamEvents";
 import { createRunRecord } from "../runs/mutations";
+import { type ProgressUpdate, saveProgress } from "../runs/progress";
 const statements = new WeakMap<Database, ReturnType<typeof prepareAdmission>>();
 export function enqueueInputRecord(
   db: Database,
@@ -22,7 +25,25 @@ export function enqueueInputRecord(
     runId = active?.id ?? createRunRecord(db, sessionId);
   return queries.enqueue.get({ content, runId, sessionId, submissionId: submissionId ?? null }).id;
 }
-export function consumeInputRecord(db: Database, sessionId: string, item: QueuedInput) {
+export function consumeInputBatch(
+  db: Database,
+  sessionId: string,
+  items: QueuedInput[],
+  progress?: ProgressUpdate,
+) {
+  return runTransaction(db, () => {
+    const results = items.map((item) => {
+      const message = consumeInputRecord(db, sessionId, item);
+      return { boundary: insertUserBoundaryEvent(db, sessionId, item.id), message };
+    });
+    if (progress) {
+      saveProgress(db, sessionId, progress);
+    }
+    touchSessionRecord(db, sessionId);
+    return results;
+  });
+}
+function consumeInputRecord(db: Database, sessionId: string, item: QueuedInput) {
   const queries = statements.getOrInsertComputed(db, prepareAdmission),
     claimed = queries.claim.run({ ...item, sessionId });
   if (claimed.changes !== 1) {

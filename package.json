@@ -10,7 +10,7 @@
     "#settings/*": "./settings/*"
   },
   "scripts": {
-    "check": "bun run i18n:types --ci && bun lint && bun run knip",
+    "fix": "bun fmt && bun lint --fix && knip && bun fmt",
     "i18n:types": "bun run scripts/generateTranslationTypes.ts",
     "schema": "bun run scripts/generateSchema.ts",
     "test": "bun run schema && bun test",
@@ -33,9 +33,6 @@
     "@eslint-community/regexpp": "latest",
     "@hono/zod-validator": "latest",
     "@langchain/core": "latest",
-    "@langchain/langgraph": "latest",
-    "@langchain/langgraph-checkpoint": "latest",
-    "@langchain/mcp-adapters": "latest",
     "@lezer/highlight": "latest",
     "@modelcontextprotocol/client": "latest",
     "@modelcontextprotocol/sdk": "latest",

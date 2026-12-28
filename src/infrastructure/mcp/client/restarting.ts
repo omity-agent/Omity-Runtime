@@ -40,8 +40,6 @@ export class RestartingStdioClient implements McpOperations {
   getProtocolEra: McpOperations["getProtocolEra"] = () => this.current?.client.getProtocolEra();
   listTools: McpOperations["listTools"] = (params, options) =>
     this.invoke("listTools", (client) => client.listTools(params, options), options?.signal);
-  readResource: McpOperations["readResource"] = (params, options) =>
-    this.invoke("readResource", (client) => client.readResource(params, options), options?.signal);
   close = once(async () => {
     const reason = localize("mcp:client.closingServer", { serverName: this.serverName });
     this.controller.abort(new Error(reason));
@@ -105,7 +103,7 @@ export class RestartingStdioClient implements McpOperations {
   }
   private recordClosure(
     connection: ConnectedStdioClient,
-    operation?: "callTool" | "listTools" | "readResource",
+    operation?: "callTool" | "listTools",
     cause?: unknown,
   ) {
     const failure = new McpStdioProcessExitedError(

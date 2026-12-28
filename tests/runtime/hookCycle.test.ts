@@ -18,10 +18,12 @@ test("Freeform hooks bracket a structured tool call without recursive hooks", as
     text = "inspect\n  another line\n",
     gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()],
     visible = Promise.withResolvers<void>(),
+    invoked = Promise.withResolvers<void>(),
     toolActivity = Promise.withResolvers<void>(),
     hookTool = tool(
       async ({ message }) => {
         calls.push(message);
+        invoked.resolve();
         await gates[calls.length - 1]?.promise;
         return message;
       },
@@ -74,7 +76,7 @@ test("Freeform hooks bracket a structured tool call without recursive hooks", as
   const processing = processInput(fixture.context, required(fixture.db.nextInput("session")));
   try {
     const timeout = AbortSignal.timeout(5000);
-    await raceSignal(toolActivity.promise, timeout);
+    await raceSignal(Promise.all([toolActivity.promise, invoked.promise]), timeout);
     expect(calls).toEqual([text]);
     gates[0]!.resolve();
     await raceSignal(visible.promise, timeout);

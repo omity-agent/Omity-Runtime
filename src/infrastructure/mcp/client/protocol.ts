@@ -2,10 +2,7 @@ import { Client, type Transport } from "@modelcontextprotocol/client";
 
 import { localize } from "../../../i18n/server";
 import { cleanupFailedInitialization } from "../lifecycle";
-export type McpOperations = Pick<
-  Client,
-  "callTool" | "getProtocolEra" | "listTools" | "readResource"
->;
+export type McpOperations = Pick<Client, "callTool" | "getProtocolEra" | "listTools">;
 export async function connectProtocolClient(
   transport: Transport,
   options: { signal?: AbortSignal; onclose?: () => void } = {},
@@ -14,7 +11,6 @@ export async function connectProtocolClient(
     { name: "omity-agent", version: "1.0.0" },
     { versionNegotiation: { mode: "auto" } },
   );
-  // eslint-disable-next-line unicorn/prefer-add-event-listener -- The MCP client exposes a close callback instead of an EventTarget API.
   client.onclose = options.onclose;
   try {
     await client.connect(transport, { signal: options.signal });

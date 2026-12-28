@@ -2,7 +2,7 @@ import { captureError } from "../failures/details";
 import { localize } from "../i18n/server";
 import type { QueuedInput } from "../types";
 import type { HostContext } from "./context";
-import { runGraphUntilBoundary } from "./execution/nodeBoundary";
+import { executeRun } from "./execution/executeRun";
 import { pauseForMcpUnavailable, pauseForStop, waitIfPaused } from "./execution/pause";
 import { type ActiveRun, CanceledRunError, pauseFailedRun, setRunStatus } from "./run";
 export async function processInput(ctx: HostContext, item: QueuedInput) {
@@ -13,18 +13,14 @@ export async function processInput(ctx: HostContext, item: QueuedInput) {
   const run: ActiveRun = {
     id: item.runId,
     items,
-    threadId: item.runId.toString(),
   };
   try {
     const advance = pauseForStop(ctx, run) ? false : await waitIfPaused(ctx, run);
     if (!advance) {
       return;
     }
-    for (const runItem of run.items) {
-      ctx.db.consumeInput(ctx.sessionId, runItem);
-    }
     if (!pauseForStop(ctx, run)) {
-      await runGraphUntilBoundary(ctx, run, advance === "step");
+      await executeRun(ctx, run);
     }
   } catch (error) {
     if (error instanceof CanceledRunError) {

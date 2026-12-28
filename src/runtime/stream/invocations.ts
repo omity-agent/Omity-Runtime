@@ -1,13 +1,14 @@
-import { z } from "zod";
+import type { ToolCall } from "@langchain/core/messages";
 
 import type { ModelStreamEvent } from "../../agent/model/request";
 import { captureError } from "../../failures/details";
+import { requireCallId } from "../../hooks/plan";
 import { localize } from "../../i18n/server";
 import { findToolStreamIdentity } from "../../infrastructure/database/records/transcript/toolStreamIdentity";
 import type { PlainStreamEventDraft } from "../../infrastructure/database/schema/streamEvent";
 import type { HostContext } from "../context";
 import type { StreamLogState } from "../stream";
-import { displayToolInput, toolValueText } from "../tools/arguments";
+import { displayToolInput, freeformCallInput, toolValueText } from "../tools/arguments";
 import { providerOutputSnapshot } from "../tools/snapshots";
 import { toolPart } from "./parts";
 import type { TextStreamWriter } from "./textWriter";
@@ -16,22 +17,13 @@ interface ToolIdentity {
   messageId: string;
   partId: string;
 }
-export const hookInvocationSchema = z.object({
-  argumentsText: z.string(),
-  callId: z.string().min(1),
-  freeform: z.boolean(),
-  kind: z.literal("hook_tool_started"),
-  name: z.string().min(1),
-});
-export type HookInvocation = z.infer<typeof hookInvocationSchema>;
-export function recordHookToolStarted(
-  ctx: InvocationContext,
-  inputId: number,
-  call: HookInvocation,
-) {
+export function recordHookToolStarted(ctx: InvocationContext, inputId: number, call: ToolCall) {
   ctx.db.appendPlainStreams(
     ctx.sessionId,
-    toolStartEvents(ctx, inputId, call.callId, call.name, () => call),
+    toolStartEvents(ctx, inputId, requireCallId(call), call.name, () => {
+      const raw = freeformCallInput(call);
+      return { argumentsText: raw ?? toolValueText(call.args), freeform: raw !== undefined };
+    }),
   );
 }
 export function toolStartEvents(
@@ -39,7 +31,7 @@ export function toolStartEvents(
   inputId: number,
   callId: string,
   name: string,
-  input: () => Pick<HookInvocation, "argumentsText" | "freeform">,
+  input: () => { argumentsText: string; freeform: boolean },
 ) {
   const existing = findToolStreamIdentity(ctx.db.db, ctx.sessionId, callId),
     identity = existing ?? { messageId: callId, partId: callId },

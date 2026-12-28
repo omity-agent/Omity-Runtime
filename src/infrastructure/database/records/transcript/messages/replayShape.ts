@@ -39,7 +39,6 @@ const content = z.union([
     largeOutputTokens: tokens.optional(),
     name: z.string().optional(),
     status: z.enum(["success", "error"]),
-    structuredOutput: z.unknown().optional(),
     toolCallId: z.string(),
     type: z.literal("tool"),
   });

@@ -1,4 +1,4 @@
-import { buildGraph } from "../../agent";
+import { createAgent } from "../../agent";
 import type { ToolExecutions } from "../../agent/toolExecutions";
 import { HookRuntime } from "../../hooks/runtime";
 import { localize } from "../../i18n/server";
@@ -55,12 +55,16 @@ export async function runSessionHost({
       loadedTools.freeformToolParameters,
       session,
     ),
-    graph = buildGraph(settings, tools, definition.prefix.tools.tools, db.db, hooks, {
+    agent = createAgent({
+      hooks,
+      settings,
+      toolDefinitions: definition.prefix.tools.tools,
       toolExecutions,
+      tools,
     });
   runtime.controller.signal.throwIfAborted();
   ready();
-  await hostLoop({ ...runtime, db, graph, logger, sessionId, settings });
+  await hostLoop({ ...runtime, agent, db, logger, sessionId, settings });
 }
 export function loadSessionRuntime(
   db: HostContext["db"],

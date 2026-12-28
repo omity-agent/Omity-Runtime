@@ -18,10 +18,10 @@ export function hookCallDetails(rule: HookRule, sourceId: string): HookCallDetai
     trigger: hookTrigger(rule.target, rule.when),
   };
 }
-export function createHookCallId(sessionId: string, threadId: string, details: HookCallDetails) {
+export function createHookCallId(sessionId: string, runId: string, details: HookCallDetails) {
   const identity = JSON.stringify([
       sessionId,
-      threadId,
+      runId,
       details.trigger,
       details.sourceId,
       details.hookId,

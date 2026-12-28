@@ -1,11 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { emptyCheckpoint } from "@langchain/langgraph-checkpoint";
-
-import { BunSqliteSaver } from "../../src/checkpointer/saver";
+import { readProgress } from "../../src/infrastructure/database/records/execution/runs/progress";
 import { cleanupDatabaseDirs, makeDb, required, runOf, workspace } from "../support/database";
 afterEach(cleanupDatabaseDirs);
-const metadata = { parents: {}, source: "loop" as const, step: 1 };
 test("database rejects cross-session input ownership and simultaneous active runs", () => {
   using db = makeDb();
   db.createSession("first", workspace);
@@ -31,48 +28,33 @@ test("database rejects cross-session input ownership and simultaneous active run
   expect(db.pendingInputs("first").map(({ id }) => id)).toEqual([first]);
   expect(db.db.query("PRAGMA foreign_key_check").all()).toEqual([]);
 });
-test("deleting a session cascades checkpoints and writes without touching another session", async () => {
+test("deleting a session cascades run progress without touching another session", () => {
   using db = makeDb();
-  const saver = new BunSqliteSaver(db.db);
   for (const sessionId of ["session_one", "sessionXone"]) {
     db.createSession(sessionId, workspace);
     db.appendUser(sessionId, "run");
     const item = required(db.nextInput(sessionId));
-    db.consumeInput(sessionId, item);
-    const head = await saver.put(
-      { configurable: { thread_id: item.runId.toString() } },
-      emptyCheckpoint(),
-      metadata,
-    );
-    await saver.putWrites(head, [["messages", "pending"]], "task");
+    db.consumeInputs(sessionId, [item], { next: { kind: "model" }, runId: item.runId, version: 0 });
   }
   const remainingRun = required(db.nextInput("sessionXone")).runId;
   db.deleteSession("session_one");
-  for (const table of ["runs", "inputs", "messages", "checkpoints", "checkpoint_writes"]) {
+  for (const table of ["runs", "inputs", "messages", "run_progress"]) {
     expect(
       db.db.query<{ count: number }, []>(`SELECT count(*) AS count FROM ${table}`).get()?.count,
     ).toBe(1);
   }
-  const remaining = required(
-    await saver.getTuple({ configurable: { thread_id: remainingRun.toString() } }),
-  );
-  expect(remaining.pendingWrites).toEqual([["task", "messages", "pending"]]);
+  expect(readProgress(db.db, remainingRun)?.action).toEqual({ kind: "model" });
   expect(db.db.query("PRAGMA foreign_key_check").all()).toEqual([]);
 });
-test("completed runs release recovery state while preserving pending input and history", async () => {
+test("completed runs release recovery state while preserving pending input and history", () => {
   using db = makeDb();
   db.createSession("session", workspace);
   const first = db.appendUser("session", "first"),
     item = required(db.nextInput("session"));
-  db.consumeInput("session", item);
-  const pending = db.appendUser("session", "next"),
-    saver = new BunSqliteSaver(db.db),
-    config = { configurable: { thread_id: item.runId.toString() } },
-    head = await saver.put(config, emptyCheckpoint(), metadata);
-  await saver.putWrites(head, [["messages", "pending"]], "task");
+  db.consumeInputs("session", [item], { next: { kind: "model" }, runId: item.runId, version: 0 });
+  const pending = db.appendUser("session", "next");
   db.setRunStatus(item.runId, "done");
-  expect(await saver.getTuple(config)).toBeUndefined();
-  expect(db.db.query("SELECT * FROM checkpoint_writes").all()).toEqual([]);
+  expect(readProgress(db.db, item.runId)).toBeUndefined();
   expect(db.history("session").map(({ text }) => text)).toEqual(["first"]);
   expect(db.nextInput("session")).toMatchObject({
     content: "next",

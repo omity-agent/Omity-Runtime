@@ -1,5 +1,4 @@
 import agent from "../../locales/zh-CN/engine/agent.json" with { type: "json" };
-import checkpoint from "../../locales/zh-CN/engine/checkpoint.json" with { type: "json" };
 import hooks from "../../locales/zh-CN/engine/hooks.json" with { type: "json" };
 import runtime from "../../locales/zh-CN/engine/runtime.json" with { type: "json" };
 import toolbox from "../../locales/zh-CN/engine/toolbox.json" with { type: "json" };
@@ -20,7 +19,6 @@ export const serverCatalog = {
   application,
   attachments,
   build,
-  checkpoint,
   configuration,
   database,
   drafts,

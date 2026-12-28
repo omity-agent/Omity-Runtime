@@ -3,18 +3,11 @@
     "toolResultCallMissing": "服务端工具结果缺少调用记录：{{callId}}"
   },
   "append": {
-    "inputAddedAtBoundary": "已在节点边界追加输入",
-    "userMessageMissing": "已消费的用户消息不存在：{{messageIds}}",
-    "uncommittedAfterCheckpointResume": "恢复 checkpoint 后尚未提交的追加输入"
+    "inputAddedAtBoundary": "已接收队列输入"
   },
   "queue": {
     "label": "队列 #{{inputId}}",
     "pausedAfterFailure": "队列异常，已暂停"
-  },
-  "graph": {
-    "streamMethodMissing": "LangGraph 缺少 stream 方法",
-    "streamNotIterable": "LangGraph stream 没有返回可迭代结果",
-    "invalidState": "LangGraph 状态无效"
   },
   "tool": {
     "freeformInputMissing": "Freeform 工具调用缺少原始字符串输入",
@@ -41,7 +34,6 @@
     "finalTextMissing": "模型没有生成可记录的最终文本",
     "queueItemMissing": "运行没有可记录的队列项",
     "completed": "队列完成",
-    "finalBoundaryMissing": "运行缺少最终消息边界",
     "cancelled": "运行已取消",
     "queueCancelled": "队列已取消，Host 已关闭"
   },
@@ -53,11 +45,6 @@
   },
   "model": {
     "outputMissing": "模型 API 没有返回文本或工具调用"
-  },
-  "boundary": {
-    "cancelled": "运行已取消",
-    "modelAndToolsConcurrent": "Agent 图同时调度了模型与工具节点",
-    "customEventInvalid": "LangGraph custom 事件不是 AI SDK 流事件"
   },
   "pause": {
     "forced": "用户强制暂停了当前操作",

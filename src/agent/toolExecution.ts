@@ -1,6 +1,5 @@
 import { type BaseMessage, type ToolCall, ToolMessage } from "@langchain/core/messages";
 import type { StructuredToolInterface } from "@langchain/core/tools";
-import type { LangGraphRunnableConfig } from "@langchain/langgraph";
 import { raceSignal } from "race-signal";
 
 import { errorMessage } from "../failures/thrownValues";
@@ -19,32 +18,32 @@ interface ToolInvokerOptions {
   settings: Settings;
   toolExecutions?: ToolExecutions;
 }
-type ToolInvoker = (call: ToolCall, config: LangGraphRunnableConfig) => Promise<ToolMessage>;
+type ToolInvoker = (call: ToolCall, signal: AbortSignal) => Promise<ToolMessage>;
 export function createToolInvoker(
   tools: StructuredToolInterface[],
   options: ToolInvokerOptions,
 ): ToolInvoker {
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
-  return async (call, config) => {
+  return async (call, parent) => {
     const callId = requireCallId(call),
       tool = byName.get(call.name);
     if (!tool) {
       throw new Error(localize("agent:tool.notFound", { toolName: call.name }));
     }
-    const execution = options.toolExecutions?.begin(callId, config.signal);
+    const execution = options.toolExecutions?.begin(callId, parent);
     if (execution === "cancelledBeforeStart") {
       return cancelledToolMessage(callId, call.name);
     }
-    const signal = execution?.signal ?? config.signal,
+    const signal = execution?.signal ?? parent,
       outputOptions = {
         maxTokens: options.settings.toolOutput.maxTokens,
         sessionId: options.sessionId,
       };
     try {
-      signal?.throwIfAborted();
+      signal.throwIfAborted();
       const raw: unknown = await raceSignal(
           tool.invoke(materializeFreeformInput(call, options.freeformToolParameters), {
-            configurable: { ...config.configurable, sessionId: options.sessionId },
+            configurable: { sessionId: options.sessionId },
             signal,
             toolCall: call,
           }),
@@ -64,7 +63,7 @@ export function createToolInvoker(
       if (duration !== undefined) {
         return cancelledToolMessage(callId, call.name, duration);
       }
-      if (config.signal?.aborted) {
+      if (parent.aborted) {
         throw error;
       }
       const unavailable = findMcpStdioUnavailable(error);

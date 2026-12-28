@@ -51,12 +51,7 @@ test("a persisted run failure emits an occurrence independently of subsequent st
   expect(failures).toMatchObject([
     { error: { message: "fatal model failure", name: "Error" }, sessionId: "target" },
   ]);
-  setRunStatus(
-    context,
-    { id: input.runId, items: [input], threadId: input.runId.toString() },
-    "paused",
-    required(failures[0]).error,
-  );
+  setRunStatus(context, { id: input.runId, items: [input] }, "paused", required(failures[0]).error);
   expect(failures).toHaveLength(1);
   db.setControl("target", "running");
   await processInput(context, required(db.nextInput("target")));

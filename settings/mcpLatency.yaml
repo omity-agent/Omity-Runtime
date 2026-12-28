@@ -91,7 +91,6 @@ model:
   retryDelayMs: 1000
 
 agent:
-  recursionLimit: 25
   prompts: [synthetic.md]
   toolOutput:
     maxTokens: 10000

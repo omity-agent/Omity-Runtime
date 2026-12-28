@@ -2,9 +2,8 @@ import type { StructuredToolInterface } from "@langchain/core/tools";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 
-import { createAgentGraph } from "../../../src/agent";
+import { createAgent } from "../../../src/agent";
 import { ToolExecutions } from "../../../src/agent/toolExecutions";
-import { BunSqliteSaver } from "../../../src/checkpointer/saver";
 import { HookRuntime } from "../../../src/hooks/runtime";
 import { Logger } from "../../../src/infrastructure/logging/logger";
 import type { HostContext } from "../../../src/runtime/context";
@@ -33,7 +32,6 @@ export function agentFixture({
       model: freeformToolParameters.size > 0 ? { adapter: "responses-sse" } : undefined,
     }),
     logger = new Logger("error", true),
-    checkpointer = new BunSqliteSaver(db.db),
     executions = new ToolExecutions({
       cancellationRequested: (callId) => db.toolCancellation(sessionId, callId),
     }),
@@ -46,8 +44,7 @@ export function agentFixture({
       workspace,
       freeformToolParameters,
     ),
-    graph = createAgentGraph({
-      checkpointer,
+    agent = createAgent({
       hooks,
       model,
       settings,
@@ -55,9 +52,9 @@ export function agentFixture({
       tools,
     }),
     context: HostContext = {
+      agent,
       controller: new AbortController(),
       db,
-      graph,
       logger,
       notifications: new HostNotifications(),
       sessionId,

@@ -12,6 +12,7 @@ import {
 
 import type { ErrorDetails } from "../../../failures/details";
 import { parseError, stringifyError } from "../../../failures/persistence";
+import type { RunCursor } from "../../../runtime/execution/actions";
 import type { RunStatus } from "../../../types";
 import { sessions } from "./session";
 const errorDetails = customType<{ data: ErrorDetails; driverData: string }>({
@@ -41,6 +42,14 @@ export const runs = sqliteTable(
 export function activeRuns(status: SQLiteColumn = runs.status) {
   return sql`${status} in ('pending', 'running', 'paused')`;
 }
+export const runProgress = sqliteTable("run_progress", {
+  action: text("action_json", { mode: "json" }).$type<RunCursor>().notNull(),
+  eventCursor: integer("event_cursor").notNull(),
+  runId: integer("run_id")
+    .primaryKey()
+    .references(() => runs.id, { onDelete: "cascade" }),
+  version: integer().notNull(),
+});
 export const inputs = sqliteTable(
   "inputs",
   {

@@ -13,12 +13,14 @@ export async function raceModelStreams<T>(
   { maxConcurrentRequests, streamIdleTimeoutMs }: Settings["model"],
   signal: AbortSignal | undefined,
   start: (signal: AbortSignal) => Attempt<T>,
-  write?: (part: Part, replacePrevious: boolean) => void,
+  write?: (part: Part, replacePrevious: boolean) => void | Promise<void>,
 ) {
   signal?.throwIfAborted();
   const active = new Set<AbortController>(),
     completed = Promise.withResolvers<T>();
-  let leader: AbortController | undefined, timer: ReturnType<typeof setTimeout> | undefined;
+  let leader: AbortController | undefined,
+    timer: ReturnType<typeof setTimeout> | undefined,
+    writing = Promise.resolve();
   launch();
   try {
     return await raceSignal(completed.promise, signal);
@@ -28,6 +30,16 @@ export async function raceModelStreams<T>(
       controller.abort();
     }
     active.clear();
+    await writing;
+  }
+  function emit(part: Part, replace: boolean, owner: AbortSignal) {
+    writing = writing.then(() => {
+      if (owner.aborted) {
+        return undefined;
+      }
+      return write?.(part, replace);
+    });
+    return writing;
   }
   function schedule() {
     clearTimeout(timer);
@@ -73,16 +85,16 @@ export async function raceModelStreams<T>(
             let replace = leader !== undefined;
             leader = controller;
             for (const pending of buffered) {
-              write?.(pending, replace);
+              await emit(pending, replace, abortSignal);
               replace = false;
             }
             buffered.length = 0;
-            write?.(part, replace);
+            await emit(part, replace, abortSignal);
             continue;
           }
         }
         if (leader === controller) {
-          write?.(part, false);
+          await emit(part, false, abortSignal);
         } else if (write) {
           buffered.push(part);
         }

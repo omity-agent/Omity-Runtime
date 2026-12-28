@@ -38,6 +38,7 @@
     "serverUrlExpected": "{{path}} 应为 HTTP/SSE MCP 服务地址"
   },
   "tools": {
+    "repeatedCursor": "MCP 工具列表返回了重复的分页游标",
     "executionFailed": "MCP 工具返回了错误"
   },
   "structured": {

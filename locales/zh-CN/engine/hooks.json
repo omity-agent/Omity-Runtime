@@ -22,11 +22,5 @@
     "indexOutOfRange": "Hook 变量 {{variable}} 超出工具输出范围：请求第 {{requestedIndex}} 个，当前共有 {{outputCount}} 个",
     "fieldMissing": "Hook 变量 {{variable}} 的字段不存在：{{fieldName}}",
     "pathFieldMissing": "Hook 变量 {{variable}} 的字段不存在：{{fieldName}}"
-  },
-  "graph": {
-    "emptyBatch": "原始工具批次不能为空",
-    "duplicateCallId": "原始工具批次包含重复的调用 ID",
-    "finalMessageIdMissing": "Agent after Hook 缺少最终消息 ID",
-    "threadIdMissing": "Hook 执行缺少 thread_id"
   }
 }

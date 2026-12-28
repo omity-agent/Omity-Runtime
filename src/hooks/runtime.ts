@@ -1,6 +1,5 @@
 import type { Database } from "bun:sqlite";
 
-import type { ToolCall, ToolMessage } from "@langchain/core/messages";
 import type { StructuredToolInterface } from "@langchain/core/tools";
 import { isPlainObject } from "es-toolkit";
 
@@ -8,14 +7,9 @@ import { localize } from "../i18n/server";
 import type { Logger } from "../infrastructure/logging/logger";
 import type { HookRule, HookWhen } from "../types";
 import { createHookCallId, hookCallDetails } from "./storage/calls";
-import { type HookToolOutput, readToolOutput } from "./storage/outputs";
+import type { HookToolOutput } from "./storage/outputs";
 import { consumeHookUsage } from "./storage/usage";
 import { resolveHookInput } from "./variables";
-interface HookExecutionOptions {
-  consume: (hookId: string, limit: number) => Promise<boolean>;
-  invoke: (call: ToolCall) => Promise<ToolMessage>;
-  toolOutputs: readonly HookToolOutput[];
-}
 export class HookRuntime {
   private readonly rulesByTarget = new Map<string, Record<HookWhen, HookRule[]>>();
   private readonly toolNames: Set<string>;
@@ -56,26 +50,22 @@ export class HookRuntime {
   ruleAt(target: string, when: HookWhen, index: number) {
     return this.rulesByTarget.get(target)?.[when][index];
   }
-  consume(hookId: string, limit: number) {
-    return consumeHookUsage(this.db, this.sessionId, hookId, limit);
-  }
-  async execute(rule: HookRule, sourceId: string, threadId: string, options: HookExecutionOptions) {
-    if (rule.enable === false || !(await options.consume(rule.id, rule.runLimit))) {
+  reserve(rule: HookRule, sourceId: string, runId: number, outputs: HookToolOutput[]) {
+    if (!consumeHookUsage(this.db, this.sessionId, rule.id, rule.runLimit)) {
       return null;
     }
     const details = hookCallDetails(rule, sourceId),
       call = this.resolveCall(
         rule,
-        createHookCallId(this.sessionId, threadId, details),
-        options.toolOutputs,
+        createHookCallId(this.sessionId, runId.toString(), details),
+        outputs,
       );
     this.logger.debug(localize("hooks:runtime.nodeStarted"), {
       hookId: rule.id,
       sourceId,
       trigger: details.trigger,
     });
-    const output = await options.invoke(call);
-    return { call, output, value: readToolOutput(output) };
+    return call;
   }
   private resolveCall(rule: HookRule, id: string, toolOutputs: readonly HookToolOutput[]) {
     const input = resolveHookInput(rule, {

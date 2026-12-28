@@ -2,31 +2,12 @@ import { captureError } from "../failures/details";
 import { localize } from "../i18n/server";
 import type { BrowserWarning } from "../types";
 import { type HostContext, waitForWake } from "./context";
-interface RetriedRun {
-  items: [{ id: number }, ...{ id: number }[]];
-}
-interface RetryContext {
-  controller: AbortController;
-  db: Pick<HostContext["db"], "control">;
-  observer?: Pick<NonNullable<HostContext["observer"]>, "activity" | "warning">;
-  sessionId: string;
-  settings: {
-    model: Pick<HostContext["settings"]["model"], "retryDelayMs">;
-  };
-  stopping?: AbortSignal;
-  notifications: HostContext["notifications"];
-}
-interface RetryControls {
-  pause: () => Promise<boolean>;
-  stop: () => void;
-  cancel: () => Promise<void>;
-}
+import type { ActiveRun } from "./run";
 export async function waitBeforeModelRetry(
-  ctx: RetryContext,
-  run: RetriedRun,
+  ctx: HostContext,
+  run: ActiveRun,
   error: unknown,
   attempt: number,
-  controls: RetryControls,
 ) {
   ctx.observer?.activity?.(ctx.sessionId, "waiting");
   const delayMs = ctx.settings.model.retryDelayMs,
@@ -43,22 +24,12 @@ export async function waitBeforeModelRetry(
     };
   ctx.observer?.warning?.(ctx.sessionId, warning);
   const deadline = AbortSignal.timeout(delayMs);
-  for (;;) {
-    if (ctx.controller.signal.aborted || ctx.stopping?.aborted) {
-      controls.stop();
-      return false;
+  while (!deadline.aborted && !ctx.controller.signal.aborted && !ctx.stopping?.aborted) {
+    const checkpoint = ctx.notifications.checkpoint(),
+      control = ctx.db.control(ctx.sessionId);
+    if (control !== "running" && control !== "step") {
+      return;
     }
-    const control = ctx.db.control(ctx.sessionId);
-    if (control === "cancel") {
-      await controls.cancel();
-      return false;
-    }
-    if (control === "pause" || control === "pause_cancel") {
-      return controls.pause();
-    }
-    if (deadline.aborted) {
-      return true;
-    }
-    await waitForWake(ctx, ctx.notifications.checkpoint(), deadline);
+    await waitForWake(ctx, checkpoint, deadline);
   }
 }

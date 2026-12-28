@@ -5,7 +5,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import type { ErrorDetails } from "../../../../../failures/details";
 import { localize } from "../../../../../i18n/server";
 import type { RunStatus } from "../../../../../types";
-import { checkpoints, events, fileLinkSets } from "../../../schema";
+import { events, fileLinkSets, runProgress } from "../../../schema";
 import { activeRuns, inputs, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
 import { requireSessionRecord } from "../../session/metadata";
@@ -57,7 +57,7 @@ export function setRunStatusRecord(
   }
   let discardedInputIds: number[] = [];
   if (status === "done" || status === "canceled") {
-    orm.delete(checkpoints).where(eq(checkpoints.runId, runId)).run();
+    orm.delete(runProgress).where(eq(runProgress.runId, runId)).run();
     carryPendingInputs(db, runId, run.sessionId);
     const ownedInputs = orm.select({ id: inputs.id }).from(inputs).where(eq(inputs.runId, runId));
     orm.delete(events).where(inArray(events.inputId, ownedInputs)).run();

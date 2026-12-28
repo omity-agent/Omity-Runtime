@@ -13,16 +13,16 @@ export class CanceledRunError extends Error {
 export interface ActiveRun {
   items: [QueuedInput, ...QueuedInput[]];
   id: number;
-  threadId: string;
 }
 export function finishRun(
   ctx: HostContext,
   run: ActiveRun,
   messages: BaseMessage[],
-  hookPlan: unknown,
+  finalMessageId: string,
 ) {
-  const finalMessageId = requireFinalMessageId(hookPlan),
-    last = messages.find((message) => message.type === "ai" && message.id === finalMessageId),
+  const last = messages.findLast(
+      (message) => message.type === "ai" && message.id === finalMessageId,
+    ),
     content = last ? messageContentToText(last) : "";
   if (!content) {
     throw new Error(localize("runtime:run.finalTextMissing"));
@@ -37,19 +37,6 @@ export function finishRun(
     chars: content.length,
     inputId: lastItem.id,
   });
-}
-function requireFinalMessageId(plan: unknown) {
-  if (
-    typeof plan !== "object" ||
-    plan === null ||
-    !("kind" in plan) ||
-    plan.kind !== "done" ||
-    !("finalMessageId" in plan) ||
-    typeof plan.finalMessageId !== "string"
-  ) {
-    throw new Error(localize("runtime:run.finalBoundaryMissing"));
-  }
-  return plan.finalMessageId;
 }
 export function cancelRun(ctx: HostContext, run: ActiveRun) {
   finalizeRun(ctx, run, "canceled");

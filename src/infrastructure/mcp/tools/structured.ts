@@ -18,9 +18,6 @@ export function structuredToolOutput(value: unknown) {
   }
   return artifact["data"];
 }
-export function structuredOutputArtifact(data: unknown) {
-  return [{ data, type: "mcp_structured_content" }];
-}
 function isStructuredArtifact(
   value: unknown,
 ): value is Record<string, unknown> & { type: "mcp_structured_content" } {

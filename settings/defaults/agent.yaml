@@ -19,5 +19,3 @@ skills:
   enabled: true
   directory: ~/.agents/skills
   skillEnabled: {}
-
-recursionLimit: 25

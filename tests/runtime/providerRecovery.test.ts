@@ -21,7 +21,7 @@ interface ModelFailureCase {
 }
 const modelFailures: ModelFailureCase[] = [...providerFailures, ...generationFailures];
 afterEach(cleanupDatabaseDirs);
-test.each(modelFailures)("handles $name through the model graph", async (failure) => {
+test.each(modelFailures)("handles $name during model execution", async (failure) => {
   const model = recoveringModel(failure.response);
   using fixture = agentFixture({ model });
   const { context, db } = fixture,
@@ -82,7 +82,7 @@ test.each(modelFailures)("handles $name through the model graph", async (failure
     loggedError.mockRestore();
   }
 });
-test.each(websocketFailures)("handles $name through the model graph", async (failure) => {
+test.each(websocketFailures)("handles $name during model execution", async (failure) => {
   await using resources = new AsyncDisposableStack();
   const target = Bun.serve({
     fetch: (request, server) =>

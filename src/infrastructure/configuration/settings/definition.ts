@@ -24,7 +24,6 @@ export type Settings = ParsedMain &
     model: ModelSettings & { promptCacheKey?: string };
     hooks: HookRule[];
     agent: {
-      recursionLimit: number;
       systemPrompt: string;
     };
   };

@@ -12,15 +12,13 @@ import { readReportedUsage } from "../../../../../agent/model/usage/reportedToke
 import { localize } from "../../../../../i18n/server";
 import { isFreeformCall } from "../../../../../runtime/tools/arguments";
 import { readLargeOutputTokens } from "../../../../../runtime/tools/snapshots";
-import { structuredToolOutput } from "../../../../mcp/tools/structured";
 import {
   type StoredAi,
   type StoredConversationMessage,
   type StoredTool,
   toolProviderOptionsSchema,
 } from "./replayShape";
-export type MessageStorageMode = "history" | "recovery";
-export function encodeMessage(message: BaseMessage, mode: MessageStorageMode) {
+export function encodeMessage(message: BaseMessage) {
   if (HumanMessage.isInstance(message)) {
     return { content: message.content, type: "human" } satisfies StoredConversationMessage;
   }
@@ -28,7 +26,7 @@ export function encodeMessage(message: BaseMessage, mode: MessageStorageMode) {
     return encodeAiMessage(message);
   }
   if (ToolMessage.isInstance(message)) {
-    return encodeToolMessage(message, mode);
+    return encodeToolMessage(message);
   }
   throw new Error(
     localize("database:messages.typeUnsupported", {
@@ -64,9 +62,8 @@ function encodeAiMessage(message: AIMessage): StoredAi {
     ...(usage === undefined ? {} : { usage }),
   };
 }
-function encodeToolMessage(message: ToolMessage, mode: MessageStorageMode): StoredTool {
-  const structuredOutput = mode === "recovery" ? structuredToolOutput(message.artifact) : undefined,
-    largeOutputTokens = readLargeOutputTokens(message);
+function encodeToolMessage(message: ToolMessage): StoredTool {
+  const largeOutputTokens = readLargeOutputTokens(message);
   return {
     content: message.content,
     status: message.status ?? "success",
@@ -78,7 +75,6 @@ function encodeToolMessage(message: ToolMessage, mode: MessageStorageMode): Stor
     ...(message.metadata?.["customTool"] === true ? { custom: true } : {}),
     ...(largeOutputTokens === undefined ? {} : { largeOutputTokens }),
     ...(message.name ? { name: message.name } : {}),
-    ...(structuredOutput === undefined ? {} : { structuredOutput }),
   };
 }
 function storedToolCall(value: ToolCall) {

@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { buildTimeline } from "../../src/app/timeline";
 import { loadTranscript } from "../../src/app/transcript";
+import { localize } from "../../src/i18n/server";
 import { requestControlRecord } from "../../src/infrastructure/database/records/execution/control";
 import { processInput } from "../../src/runtime/consumeInputs";
 import { hostLoop } from "../../src/runtime/loop";
@@ -105,7 +106,7 @@ test.each(["model", "tool"] as const)(
   },
 );
 test("cancellation before tool execution is visible immediately and survives host reconstruction", async () => {
-  const cancellation = "用户已取消工具调用，工具未运行。";
+  const cancellation = localize("runtime:tool.cancelledBeforeStart");
   let called = 0;
   const echo = tool(
     () => {

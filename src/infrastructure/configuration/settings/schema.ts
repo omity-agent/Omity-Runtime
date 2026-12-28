@@ -32,7 +32,6 @@ const promptFileSchema = z
     ),
   agentSettingsSchema = z.strictObject({
     prompts: emptyAs(promptsSchema, []),
-    recursionLimit: z.number().int().positive(),
     skills: z.strictObject({
       directory: z.string().min(1),
       enabled: z.boolean(),

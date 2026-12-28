@@ -33,10 +33,8 @@
     "websocketClosedEarly": "Responses WebSocket 在响应完成前关闭",
     "websocketConnectionFailed": "Responses WebSocket 连接失败"
   },
-  "graph": {
+  "batch": {
     "duplicateCallId": "工具请求包含重复的调用 ID",
-    "noPendingToolCalls": "工具节点没有待执行的工具调用",
-    "invalidHookUpdate": "Hook 状态转换必须返回字段更新",
-    "invalidHookMessages": "Hook 状态转换返回了无效消息"
+    "noPendingToolCalls": "工具节点没有待执行的工具调用"
   }
 }

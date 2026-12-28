@@ -4,12 +4,10 @@ import {
   mapStoredMessageToChatMessage,
   type StoredMessage,
   type ToolCall,
-  ToolMessage,
 } from "@langchain/core/messages";
 
 import { localize } from "../i18n/server";
 import type { HookWhen } from "../types";
-import { type HookToolOutput, readToolOutput } from "./storage/outputs";
 export interface AgentHookPlan {
   hookIndex: number;
   kind: "agent";
@@ -18,71 +16,50 @@ export interface AgentHookPlan {
   when: HookWhen;
 }
 export interface ToolHookPlan {
-  awaiting?: { callIds: string[] };
   hookIndex: number;
   kind: "tools";
-  original: StoredMessage;
+  original: string | StoredMessage;
+  parallel: boolean;
   replaceMessageId?: string;
   responseEmitted: boolean;
   stage: "before" | "original" | "after";
   toolIndex: number;
 }
-export type HookPlan = AgentHookPlan | ToolHookPlan | { finalMessageId: string; kind: "done" };
-export interface HookState {
-  hookPendingUserIds: string[];
-  hookPlan: HookPlan | null;
-  hookToolOutputs: HookToolOutput[];
-  messages: BaseMessage[];
-}
+export type HookPlan = AgentHookPlan | ToolHookPlan;
 export function agentPlan(when: HookWhen, sources: string[]): AgentHookPlan {
   return { hookIndex: 0, kind: "agent", sourceIndex: 0, sources, when };
 }
-export function toolPlan(message: AIMessage): ToolHookPlan {
+export function toolPlan(message: AIMessage, parallel: boolean): ToolHookPlan {
   if (!message.id) {
     throw new Error(localize("hooks:plan.callIdMissing"));
+  }
+  const ids = message.tool_calls?.map(requireCallId) ?? [];
+  if (new Set(ids).size !== ids.length) {
+    throw new Error(localize("agent:batch.duplicateCallId"));
   }
   return {
     hookIndex: 0,
     kind: "tools",
-    original: message.toDict(),
+    original: message.id,
+    parallel,
     replaceMessageId: message.id,
     responseEmitted: false,
     stage: "before",
     toolIndex: 0,
   };
 }
-export function restoreOriginal(stored: StoredMessage) {
-  const message = mapStoredMessageToChatMessage(stored);
-  if (!AIMessage.isInstance(message)) {
+export function originalResponse(plan: ToolHookPlan, messages: BaseMessage[]) {
+  const message =
+    typeof plan.original === "string"
+      ? messages.findLast(({ id }) => id === plan.original)
+      : mapStoredMessageToChatMessage(plan.original);
+  if (!message || !AIMessage.isInstance(message)) {
     throw new Error(localize("hooks:plan.invalid"));
   }
   return message;
 }
-export function finishAwaited(plan: ToolHookPlan, messages: BaseMessage[]) {
-  if (!plan.awaiting) {
-    return { plan };
-  }
-  const outputs: HookToolOutput[] = [];
-  for (const callId of plan.awaiting.callIds) {
-    const message = messages.findLast(
-      (candidate): candidate is ToolMessage =>
-        ToolMessage.isInstance(candidate) && candidate.tool_call_id === callId,
-    );
-    if (!message) {
-      return { plan };
-    }
-    outputs.push(readToolOutput(message));
-  }
-  return {
-    outputs,
-    plan: { ...plan, awaiting: undefined, hookIndex: 0, stage: "after" as const },
-  };
-}
-export function nextToolStage(
-  plan: ToolHookPlan,
-  toolCount: number,
-  parallel: boolean,
-): ToolHookPlan {
+export function nextToolStage(plan: ToolHookPlan, toolCount: number): ToolHookPlan {
+  const { parallel } = plan;
   if (plan.stage === "before") {
     const nextIndex = plan.toolIndex + 1;
     return parallel && nextIndex < toolCount

@@ -1,7 +1,6 @@
 import { resolve } from "node:path";
 
 import type { StructuredToolInterface } from "@langchain/core/tools";
-import { loadMcpTools } from "@langchain/mcp-adapters";
 import pMap from "p-map";
 
 import type { SettingsContext } from "../configuration/settings/context";
@@ -10,9 +9,9 @@ import type { McpConfiguration } from "./configuration";
 import { parseMcpConnection } from "./configuration/connections";
 import { reportMcpFailure } from "./failures/reportConstruction";
 import type { McpConnection, McpFailure } from "./failures/wireFormat";
+import { bindServerTools } from "./tools/bindings";
 import { overrideMcpToolDescriptions } from "./tools/descriptions";
 import { configureFreeformMcpTools } from "./tools/freeform";
-import { langChainClient } from "./tools/langchain";
 interface ServerCatalog {
   freeformToolParameters: ReadonlyMap<string, string>;
   tools: StructuredToolInterface[];
@@ -53,10 +52,7 @@ async function loadServerCatalog(
     connection = parseMcpConnection(configuration);
     stage = "list_tools";
     const excludedNames = new Set(configuration.excludedTools),
-      loaded = await loadMcpTools(name, langChainClient(serverClient), {
-        prefixToolNameWithServerName: false,
-        throwOnLoadError: true,
-      }),
+      loaded = await bindServerTools(serverClient),
       serverTools = loaded.filter((tool) => !excludedNames.has(tool.name));
     stage = "customization";
     const parameters = options.customize

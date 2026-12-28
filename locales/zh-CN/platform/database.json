@@ -17,10 +17,6 @@
     "controlRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}",
     "stepControlRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}"
   },
-  "restoration": {
-    "checkpointHeadConflict": "checkpoint head 冲突：{{checkpointId}}",
-    "pendingWriteExpired": "checkpoint pending write 已过期：{{checkpointId}}"
-  },
   "transcript": {
     "streamCursorUnsafe": "流式事件游标超出安全整数范围：{{cursor}}",
     "toolEventCallIdMissing": "工具{{eventKind}}事件缺少调用 ID",
@@ -37,6 +33,7 @@
     "persistentIdMissing": "LangChain 消息缺少持久化 ID"
   },
   "execution": {
+    "progressConflict": "运行进度写入冲突",
     "controlRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}",
     "runMissingForRead": "执行轮次不存在：{{runId}}",
     "runMissingForUpdate": "执行轮次不存在：{{runId}}",

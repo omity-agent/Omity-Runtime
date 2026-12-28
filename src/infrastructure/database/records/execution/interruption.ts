@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { and, eq, inArray, ne } from "drizzle-orm";
 
 import type { ErrorDetails } from "../../../../failures/details";
-import { checkpoints, events, fileLinkSets } from "../../schema";
+import { events, fileLinkSets, runProgress } from "../../schema";
 import { activeRuns, inputs, runs } from "../../schema/execution";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import {
@@ -13,7 +13,12 @@ import {
   writeControlRecord,
 } from "../session/metadata";
 import { pruneUnreferencedMessages } from "../transcript/messages/writing";
-import { activeInputRows } from "./queue/workItems";
+import {
+  activeInputRows,
+  consumedInputRows,
+  nextInputRow,
+  pendingInputRows,
+} from "./queue/workItems";
 import { pauseRunRecord } from "./runs/mutations";
 function recoverInterruptedSessionRecord(db: Database, sessionId: string) {
   const active = activeInputRows(db, sessionId),
@@ -53,7 +58,7 @@ function cancelActiveRuns(db: Database, sessionId: string) {
       .where(and(inArray(inputs.runId, ownedRuns), ne(inputs.delivery, "canceled")));
   orm.delete(events).where(inArray(events.inputId, activeInputs)).run();
   orm.delete(fileLinkSets).where(inArray(fileLinkSets.inputId, activeInputs)).run();
-  orm.delete(checkpoints).where(inArray(checkpoints.runId, ownedRuns)).run();
+  orm.delete(runProgress).where(inArray(runProgress.runId, ownedRuns)).run();
   orm
     .update(runs)
     .set({ error: null, status: "canceled" })
@@ -68,6 +73,15 @@ function cancelActiveRuns(db: Database, sessionId: string) {
 }
 export class RecoverableDatabase {
   constructor(readonly db: Database) {}
+  pendingInputs(sessionId: string) {
+    return pendingInputRows(this.db, sessionId);
+  }
+  consumedInputs(sessionId: string, runId: number) {
+    return consumedInputRows(this.db, sessionId, runId);
+  }
+  nextInput(sessionId: string) {
+    return nextInputRow(this.db, sessionId);
+  }
   activeInputs(sessionId: string) {
     return activeInputRows(this.db, sessionId);
   }
