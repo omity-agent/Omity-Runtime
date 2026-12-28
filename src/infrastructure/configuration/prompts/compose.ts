@@ -13,6 +13,10 @@ export interface PromptComposition {
   kind: "submission" | "profile";
   selection?: PromptSelection;
 }
+export function resolvePromptTemp(prompt: string, temp: string) {
+  const path = abbreviateHomePath(temp).replaceAll("\\", "/");
+  return prompt.replaceAll("${temp}", () => path);
+}
 export function composeSystemPrompt(
   context: SettingsContext,
   agent: AgentSettings,

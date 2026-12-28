@@ -10,6 +10,8 @@ import {
 import { type ConversationMessage } from "../domain/conversation/messages";
 import { messageReasoning } from "../domain/conversation/reasoning";
 import { toolOutputSnapshot } from "../domain/tools/snapshots";
+import { resolvePromptTemp } from "../infrastructure/configuration/prompts/compose";
+import { tempDirectory } from "../infrastructure/configuration/storagePaths";
 import {
   transcriptEvents,
   transcriptMessageRows,
@@ -26,6 +28,7 @@ import {
 } from "../infrastructure/database/records/transcript/journal";
 import { decodeMessage } from "../infrastructure/database/records/transcript/messages/serialization";
 import { loadReasoningTranslations } from "../infrastructure/database/records/transcript/reasoningTranslations";
+import { readTempKey } from "../infrastructure/database/session/folders";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
 import { prependInstructions } from "./transcript/instructions";
 import { extractToolActivity } from "./transcript/toolActivity";
@@ -60,9 +63,11 @@ function readMessages(db: Database, sessionId: string, position: number | null) 
   }
   const instructions = readDefinitionRecord(db, sessionId).prefix.systemPrompt,
     messages = transcriptMessageRows(db, sessionId, position).map(toDisplayMessage);
-  return position === 0
-    ? { messages: prependInstructions(messages, instructions), offset: 0 }
-    : { messages, offset: position + (instructions.trim() ? 1 : 0) };
+  if (position !== 0) {
+    return { messages, offset: position + (instructions.trim() ? 1 : 0) };
+  }
+  const prompt = resolvePromptTemp(instructions, tempDirectory(readTempKey(db, sessionId)));
+  return { messages: prependInstructions(messages, prompt), offset: 0 };
 }
 function toDisplayMessage(row: ReturnType<typeof transcriptMessageRows>[number]): DisplayMessage {
   const message = decodeMessage(row.messageJson, row.sourceId),

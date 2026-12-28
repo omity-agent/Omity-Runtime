@@ -1,10 +1,8 @@
 import type { ToolExecutions } from "../../agent/cancellations";
 import { restoreSessionOverrides } from "../../domain/session/snapshot";
 import { localize } from "../../i18n/server";
-import {
-  abbreviateHomePath,
-  normalizeWorkspacePath,
-} from "../../infrastructure/configuration/configuredPath";
+import { normalizeWorkspacePath } from "../../infrastructure/configuration/configuredPath";
+import { resolvePromptTemp } from "../../infrastructure/configuration/prompts/compose";
 import {
   selectSettingsProfiles,
   type SettingsContext,
@@ -82,9 +80,8 @@ export function loadSessionRuntime(
     temp = ensureTempDirectory(tempKey),
     definition = readDefinitionRecord(db.db, sessionId),
     { prefix } = definition,
-    toolPath = temp.replaceAll("\\", "/"),
-    promptPath = abbreviateHomePath(temp).replaceAll("\\", "/");
-  prefix.systemPrompt = prefix.systemPrompt.replaceAll("${temp}", () => promptPath);
+    toolPath = temp.replaceAll("\\", "/");
+  prefix.systemPrompt = resolvePromptTemp(prefix.systemPrompt, temp);
   for (const tool of prefix.tools.tools) {
     tool.description = tool.description.replaceAll("${temp}", () => toolPath);
   }

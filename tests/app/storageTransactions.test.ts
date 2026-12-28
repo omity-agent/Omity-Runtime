@@ -65,7 +65,7 @@ test("nested folders are shared by cloned children and kept empty by manual clea
     { db } = controller.database,
     prompts = join(profileDirectory, "prompts");
   mkdirSync(prompts, { recursive: true });
-  writeFileSync(join(prompts, "temp.md"), "${temp}");
+  writeFileSync(join(prompts, "temp.md"), "Use ${temp}/work and ${temp}/logs");
   writeFixtureYaml(profileDirectory, "agent", { prompts: ["temp.md"], skills: { enabled: false } });
   writeFixtureYaml(profileDirectory, "toolbox", { toolboxes: { subagent } });
   const { id } = await app.createSession();
@@ -78,9 +78,18 @@ test("nested folders are shared by cloned children and kept empty by manual clea
     messageId = controller.transcript(id).messages.find((item) => item.role === "assistant")!.id,
     copy = (await controller.materializeFork(id, { messageId, side: "after" })).session.id;
   expect(dirname(nested)).toBe(root);
-  expect(JSON.stringify(app.requests[1])).toContain(
-    abbreviateHomePath(nested).replaceAll("\\", "/"),
-  );
+  const pairs = [
+    [id, copy],
+    [child(id), child(copy)],
+  ] as const;
+  for (const [index, [source, fork]] of pairs.entries()) {
+    const path = abbreviateHomePath(directory(source)).replaceAll("\\", "/"),
+      content = `Use ${path}/work and ${path}/logs`;
+    expect(JSON.stringify(app.requests[index])).toContain(content);
+    for (const session of [source, fork]) {
+      expect(controller.transcript(session).messages[0]).toMatchObject({ content, role: "system" });
+    }
+  }
   expect(directory(child(copy))).toBe(nested);
   writeFileSync(join(nested, "scratch"), "child");
   writeFileSync(join(root, "scratch"), "parent");
