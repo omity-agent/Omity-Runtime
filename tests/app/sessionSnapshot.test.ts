@@ -21,6 +21,21 @@ test("session snapshots lock only the model prefix while runtime configuration c
   const root = createTestDirectory("session-snapshot"),
     { choice, open_ended } = fixtureTools,
     toolboxes = { choice, open_ended },
+    prefix = {
+      adapter: "completions",
+      baseURL: "https://locked.example.test",
+      model: "locked-model",
+      reasoning_effort: "medium",
+      verbosity: "high",
+    } as const,
+    current = {
+      apiKeyEnv: "CURRENT_KEY",
+      maxConcurrentRequests: 4,
+      retryDelayMs: 2500,
+      streamIdleTimeoutMs: 3500,
+      temperature: 0.75,
+    },
+    restart = { delayMs: 4321, maxAttempts: 7 },
     rule = { input: {}, mode: "silent", runLimit: -1, target: "agent" };
   resources.defer(() => removeDatabaseDirectory(root));
   resources.use(scopedEnvironment({ OMITY_HOME: join(root, "home") }));
@@ -29,14 +44,7 @@ test("session snapshots lock only the model prefix while runtime configuration c
       { ...rule, enable: true, id: "notify", tool: open_ended.name, when: "after" },
       { ...rule, enable: false, id: "review", tool: choice.name, when: "before" },
     ],
-    model: {
-      apiKeyEnv: "INITIAL_KEY",
-      baseURL: "https://locked.example.test",
-      model: "locked-model",
-      reasoning_effort: "medium",
-      temperature: 0,
-      verbosity: "high",
-    },
+    model: { ...prefix, apiKeyEnv: "INITIAL_KEY", temperature: 0 },
     systemPrompt: "locked prompt",
   });
   writeFixtureYaml(profileDirectory, "toolbox", { toolboxes });
@@ -44,7 +52,7 @@ test("session snapshots lock only the model prefix while runtime configuration c
   mkdirSync(workspacePath, { recursive: true });
   mkdirSync(join(root, "home"), { recursive: true });
   const db = resources.use(new AgentDatabase(databasePath())),
-    mcp = createAppMcp(root, "debug", context, new AskUserRuntime(() => {}));
+    mcp = createAppMcp(root, "debug", context, new AskUserRuntime());
   resources.defer(() => mcp.close());
   const created = await provisionAppSession({
       baseContext: context,
@@ -62,30 +70,17 @@ test("session snapshots lock only the model prefix while runtime configuration c
     definition = readDefinitionRecord(db.db, created.sessionId);
   writeFileSync(join(profileDirectory, "prompts", "fixture.md"), "changed prompt");
   writeFixtureYaml(profileDirectory, "model", {
+    ...current,
     adapter: "responses-sse",
-    apiKeyEnv: "CURRENT_KEY",
     baseURL: "https://changed.example.test",
-    maxConcurrentRequests: 4,
     model: "changed-model",
     reasoning_effort: "high",
-    retryDelayMs: 2500,
-    streamIdleTimeoutMs: 3500,
-    temperature: 0.75,
     verbosity: "low",
   });
-  writeFixtureYaml(profileDirectory, "toolbox", {
-    stdio: { restart: { delayMs: 4321, maxAttempts: 7 } },
-    toolboxes,
-  });
+  writeFixtureYaml(profileDirectory, "toolbox", { stdio: { restart }, toolboxes });
   expect(definition.prefix.systemPrompt).toBe("locked prompt");
   expect(definition.hookOverrides).toEqual({ notify: false, review: true });
-  expect(definition.prefix.model).toEqual({
-    adapter: "completions",
-    baseURL: "https://locked.example.test",
-    model: "locked-model",
-    reasoning_effort: "medium",
-    verbosity: "high",
-  });
+  expect(definition.prefix.model).toEqual(prefix);
   expect(definition.prefix.tools).not.toHaveProperty("configuration");
   expect(definition.prefix.tools.tools.map(({ name }) => name)).toContain(
     toolboxes.open_ended.name,
@@ -96,19 +91,8 @@ test("session snapshots lock only the model prefix while runtime configuration c
     { enable: false, id: "notify" },
     { enable: true, id: "review" },
   ]);
-  expect(prepared.settings.model).toEqual({
-    adapter: "completions",
-    apiKeyEnv: "CURRENT_KEY",
-    baseURL: "https://locked.example.test",
-    maxConcurrentRequests: 4,
-    model: "locked-model",
-    reasoning_effort: "medium",
-    retryDelayMs: 2500,
-    streamIdleTimeoutMs: 3500,
-    temperature: 0.75,
-    verbosity: "high",
-  });
-  const restoredMcp = createAppMcp(root, "debug", context, new AskUserRuntime(() => {}));
+  expect(prepared.settings.model).toEqual({ ...prefix, ...current });
+  const restoredMcp = createAppMcp(root, "debug", context, new AskUserRuntime());
   resources.defer(() => restoredMcp.close());
   const restored = await restoredMcp.loadSession(
     created.sessionId,
@@ -116,10 +100,7 @@ test("session snapshots lock only the model prefix while runtime configuration c
     definition.prefix.tools,
     workspacePath,
   );
-  expect(restored.configuration.stdio.restart).toEqual({
-    delayMs: 4321,
-    maxAttempts: 7,
-  });
+  expect(restored.configuration.stdio.restart).toEqual(restart);
   expect(restored.tools.map(({ name }) => name)).toEqual<unknown>(
     containingItems([toolboxes.choice.name, toolboxes.open_ended.name]),
   );

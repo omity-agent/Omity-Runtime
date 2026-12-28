@@ -72,8 +72,9 @@ export async function runGraphUntilBoundary(
       return;
     }
     const cursor = ctx.db.eventCursor();
-    if (operation && state) {
-      announceOperation(ctx, item.id, operation, state.values.messages);
+    if (operation === "tools" && state) {
+      ctx.observer?.activity?.(ctx.sessionId, "tool");
+      recordToolStarted(ctx, state.values.messages, item.id);
     }
     try {
       const completed = await streamGraphSegment(ctx, item.id, input, config, streamState, cursor);
@@ -118,15 +119,4 @@ function nextOperation(next: string[]): AgentOperation | undefined {
 }
 function stepIsComplete(completed: AgentOperation | undefined, next: AgentOperation) {
   return completed === "model" || (completed === "tools" && next === "model");
-}
-function announceOperation(
-  ctx: HostContext,
-  inputId: number,
-  operation: AgentOperation,
-  messages: Parameters<typeof recordToolStarted>[1],
-) {
-  ctx.observer?.activity?.(ctx.sessionId, operation === "tools" ? "tool" : "waiting");
-  if (operation === "tools") {
-    recordToolStarted(ctx, messages, inputId);
-  }
 }

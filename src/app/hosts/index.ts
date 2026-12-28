@@ -56,7 +56,9 @@ export class AppHosts {
     if (existing) {
       return existing.ready;
     }
-    this.errors.delete(sessionId);
+    if (this.errors.delete(sessionId)) {
+      this.events.changed(sessionId);
+    }
     const force = new AbortController(),
       stopping = new AbortController(),
       ready = Promise.withResolvers<void>(),

@@ -66,7 +66,7 @@ export class ObservedSessions {
   private publish(session: RegisteredSession) {
     const info = this.project(session);
     this.events.notifySession(info);
-    return info;
+    return { session: info, stateId: this.events.stateId };
   }
   private publishUserMessages() {
     this.userMessages.invalidate();

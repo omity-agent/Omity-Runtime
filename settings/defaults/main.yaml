@@ -45,7 +45,7 @@ logging:
   level: info
 
 prediction:
-  enabled: true
+  enabled: false
   sampleContextTokens: 50000
   maxUserMessageTokens: 200
   sampleCount: 10

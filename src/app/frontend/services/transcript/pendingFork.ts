@@ -18,7 +18,7 @@ import {
   readComposerDraft,
 } from "../composerDrafts";
 import { nextDraftRevision } from "../drafts/persistence";
-import { addSession, removeSession } from "../queries";
+import { sessionDirectory } from "../events/sessionDirectory";
 import type { OptimisticUser } from "./optimistic";
 type SubmitMessage = (
   optimistic: OptimisticUser,
@@ -63,16 +63,15 @@ export function usePendingFork({
     try {
       if (next.kind === "discard") {
         if (sessionId !== undefined) {
-          await deleteSession(sessionId);
-          removeSession(queryClient, sessionId);
+          sessionDirectory(queryClient).apply(await deleteSession(sessionId));
         }
         sessionId = page.sourceSessionId;
       } else {
         if (sessionId === undefined) {
-          const { session } = await materializeFork(page.sourceSessionId, page.point);
-          sessionId = session.id;
+          const result = await materializeFork(page.sourceSessionId, page.point);
+          sessionId = result.session.id;
           sessions.set(key, sessionId);
-          addSession(queryClient, session);
+          sessionDirectory(queryClient).apply(result);
         }
         if (next.kind === "control") {
           await transferDraft(page, sessionId);

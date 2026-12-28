@@ -12,45 +12,25 @@ import { setRunStatus } from "../../../../src/runtime/run";
 import { agentFixture } from "../../../runtime/support/agentFixture";
 import { cleanupDatabaseDirs, required, workspace } from "../../../support/database";
 import { nextStateEvent, readStateWire } from "./wireReader";
-const storedFailure: SessionInfo = {
-  createdAt: 1,
-  error: {
-    cause: {
-      details: { requestBodyValues: { input: "stored history" } },
-      message: "failed",
-      name: "Error",
-    },
+const failure = {
     details: { requestBodyValues: { input: "stored history" } },
     message: "failed",
     name: "Error",
   },
-  id: "stored",
-  status: "error",
-  stepAvailable: true,
-  title: "Stored failure",
-  updatedAt: 1,
-  workspace,
-};
+  storedFailure: SessionInfo = {
+    createdAt: 1,
+    error: { ...failure, cause: failure },
+    id: "stored",
+    status: "error",
+    stepAvailable: true,
+    title: "Stored failure",
+    updatedAt: 1,
+    workspace,
+  };
 beforeAll(async () => {
   await i18nReady;
 });
 afterEach(cleanupDatabaseDirs);
-test("a new state connection restores history while reconnection only synchronizes state", async () => {
-  const events = new AppEvents(),
-    app = new Hono().get("/events", (context) =>
-      events.streamState(context, () => [storedFailure]),
-    );
-  let cursor = "";
-  for (const reconnect of [false, true, false]) {
-    await using wire = readStateWire(
-      await app.request("/events", reconnect ? { headers: { "Last-Event-ID": cursor } } : {}),
-    );
-    const snapshot = await nextStateEvent(wire);
-    expect(snapshot.type).toBe(reconnect ? "sessions" : "restore");
-    expect(JSON.parse(snapshot.data)).toEqual({ sessions: [storedFailure] });
-    cursor = snapshot.lastEventId;
-  }
-});
 test("a persisted run failure emits an occurrence independently of subsequent state changes", async () => {
   const fatal = new Error("fatal model failure"),
     model = new MockLanguageModelV4({
@@ -61,10 +41,7 @@ test("a persisted run failure emits an occurrence independently of subsequent st
     failures: SessionFailure[] = [];
   context.settings.model.maxConcurrentRequests = 1;
   context.observer = {
-    failure: (sessionId, error) => {
-      failures.push({ error, sessionId });
-    },
-    token: () => {},
+    failure: (sessionId, error) => failures.push({ error, sessionId }),
   };
   db.resetSession("target", workspace);
   db.appendUser("target", "hello");
@@ -86,64 +63,50 @@ test("a persisted run failure emits an occurrence independently of subsequent st
   expect(failures).toHaveLength(2);
   expect(failures[1]).toEqual(failures[0]);
 });
-test("console restoration and live failures are independent from ordinary state synchronization", async () => {
+test("state restores on first connection and only syncs on reconnect, independently of failures", async () => {
   const events = new AppEvents(),
-    app = new Hono().get("/events", (context) =>
-      events.streamState(context, () => [storedFailure]),
-    ),
-    wire = readStateWire(await app.request("/events")),
+    snapshot = [storedFailure],
+    app = new Hono().get("/events", (c) => events.streamState(c, () => snapshot)),
     source = Object.assign(new EventTarget(), { close: mock(() => {}) }),
-    handlers = {
-      deleted: mock(() => {}),
-      session: mock(() => {}),
-      sessions: mock(() => {}),
-    },
-    close = subscribeStateEvents(source, handlers),
-    info = spyOn(console, "info").mockReturnValue(),
+    handlers = { deleted: mock(() => {}), session: mock(() => {}), sessions: mock(() => {}) },
+    close = subscribeStateEvents(source, handlers);
+  using info = spyOn(console, "info").mockReturnValue(),
     error = spyOn(console, "error").mockReturnValue();
   try {
+    await using wire = readStateWire(await app.request("/events"));
     const restored = await nextStateEvent(wire);
+    expect(restored.type).toBe("restore");
     source.dispatchEvent(restored);
-    expect(info).toHaveBeenCalledTimes(1);
-    expect(info.mock.calls[0]?.[1]).toMatchObject({
-      error: {
-        causes: [
-          {
-            details: { requestBodyValues: { input: "stored history" } },
-            message: "failed",
-            name: "Error",
-          },
-        ],
-      },
+    expect(info.mock.calls[0]?.[1]).toMatchObject({ error: { causes: [failure] } });
+    expect(handlers.sessions).toHaveBeenCalledWith({
+      sessions: snapshot,
+      stateId: restored.lastEventId,
     });
-    expect(error).not.toHaveBeenCalled();
-    expect(handlers.sessions).toHaveBeenCalledWith([storedFailure]);
     events.notifySession({ ...storedFailure, title: "Updated title" });
     source.dispatchEvent(await nextStateEvent(wire));
     expect(handlers.session).toHaveBeenCalledTimes(1);
-    expect(info).toHaveBeenCalledTimes(1);
     expect(error).not.toHaveBeenCalled();
-    let cursor = restored.lastEventId;
     for (let occurrence = 0; occurrence < 2; occurrence += 1) {
       events.notifyFailure({ error: required(storedFailure.error), sessionId: storedFailure.id });
-      const failure = await nextStateEvent(wire);
-      source.dispatchEvent(failure);
-      cursor = failure.lastEventId;
+      source.dispatchEvent(await nextStateEvent(wire));
     }
     expect(error).toHaveBeenCalledTimes(2);
     expect(error.mock.calls[0]).toEqual(error.mock.calls[1]);
-    await using reconnected = readStateWire(
-      await app.request("/events", { headers: { "Last-Event-ID": cursor } }),
-    );
-    source.dispatchEvent(await nextStateEvent(reconnected));
-    expect(handlers.sessions).toHaveBeenCalledTimes(2);
+    const headers = { "Last-Event-ID": events.stateId };
+    await using reconnected = readStateWire(await app.request("/events", { headers }));
+    const sync = await nextStateEvent(reconnected);
+    expect(sync.type).toBe("sessions");
+    source.dispatchEvent(sync);
+    expect(handlers.sessions).toHaveBeenLastCalledWith({
+      sessions: snapshot,
+      stateId: sync.lastEventId,
+    });
     expect(info).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledTimes(2);
+    await using fresh = readStateWire(await app.request("/events"));
+    expect((await nextStateEvent(fresh)).type).toBe("restore");
   } finally {
     close();
     expect(source.close).toHaveBeenCalledTimes(1);
-    await wire.return();
-    info.mockRestore();
-    error.mockRestore();
   }
 });

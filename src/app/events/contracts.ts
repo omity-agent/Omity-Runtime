@@ -3,6 +3,10 @@ import { z } from "zod";
 import { errorDetailsSchema } from "../../failures/details";
 import { askUserRequestSchema } from "../../infrastructure/toolbox/questionnaire";
 import { sessionStatusSchema } from "../../types";
+export const stateIdSchema = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[1-9]\d*$/iu)
+  .refine((id) => Number.isSafeInteger(Number(id.split(":")[1])));
 export const sessionInfoSchema = z.object({
   askUser: askUserRequestSchema.nullable().optional(),
   createdAt: z.number().int(),

@@ -11,6 +11,7 @@ import {
   registrationTicket,
 } from "../../services/access";
 import { reportError } from "../../services/errors";
+import { clearSessionDirectory } from "../../services/events/sessionDirectory";
 import { AccessPage } from "./AccessPage";
 import { AccessNavigationContext } from "./CredentialAction";
 export function AccessGate({ children }: { children: ReactNode }) {
@@ -79,6 +80,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
       () =>
         run(setBusy, setError, async () => {
           await logout();
+          clearSessionDirectory(queryClient);
           queryClient.clear();
           setStatus(await accessStatus());
         }),

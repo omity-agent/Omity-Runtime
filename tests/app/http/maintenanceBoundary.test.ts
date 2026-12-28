@@ -1,53 +1,40 @@
-import { afterEach, expect, test } from "bun:test";
-import { readdirSync, rmSync, writeFileSync } from "node:fs";
+import { expect, test } from "bun:test";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { AppController } from "../../../src/app/controller";
-import { createApi } from "../../../src/app/http/handler";
+import { raceSignal } from "race-signal";
+
 import { sessionPaths } from "../../../src/infrastructure/configuration/sessionPaths";
-import { loadSettings } from "../../../src/infrastructure/configuration/settings/load";
-import { AgentDatabase } from "../../../src/infrastructure/database/agentDatabase";
-import { createTestDirectory } from "../../support/artifacts";
-import { writeTestConfiguration } from "../../support/configuration";
-import { runOf } from "../../support/database";
-const roots: string[] = [],
-  originalHome = process.env["OMITY_HOME"];
-afterEach(() => {
-  process.env["OMITY_HOME"] = originalHome;
-  for (const root of roots.splice(0)) {
-    rmSync(root, { force: true, recursive: true });
-  }
-});
-test("controller permits cleanup while running and rejects unknown sessions", async () => {
-  const root = createTestDirectory("cleanup-controller");
-  process.env["OMITY_HOME"] = join(root, "storage");
-  const paths = sessionPaths("cleanup-running"),
-    db = new AgentDatabase(paths.dbPath);
-  roots.push(root, paths.dir);
-  const { context } = writeTestConfiguration(root);
-  db.createSession("cleanup-running", root);
-  const inputId = db.appendUser("cleanup-running", "running task");
-  db.close();
-  writeFileSync(join(paths.tempDir, "scratch.txt"), "temporary");
-  const controller = new AppController(root, { settingsContext: context });
+import { liveApplication } from "./liveApplication";
+test("temporary file cleanup preserves an in-flight model request and rejects unknown sessions", async () => {
+  const requested = Promise.withResolvers<void>(),
+    reply = Promise.withResolvers<void>();
+  await using app = liveApplication({
+    beforeReply: () => {
+      requested.resolve();
+      return reply.promise;
+    },
+  });
+  const { id } = await app.createSession(),
+    { tempDir } = sessionPaths(id),
+    clean = (session: string) =>
+      fetch(`${app.url}/api/sessions/${session}/temporary-files`, { method: "DELETE" });
   try {
-    controller.database.setRunStatus(runOf(controller.database, inputId), "running");
-    const api = createApi(controller, loadSettings(root, { settingsContext: context })),
-      response = await api.request("/api/sessions/cleanup-running/temporary-files", {
-        method: "DELETE",
-      });
+    await raceSignal(requested.promise, AbortSignal.timeout(5000));
+    writeFileSync(join(tempDir, "scratch.txt"), "temporary");
+    const response = await clean(id);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ skipped: [] });
-    expect(readdirSync(paths.tempDir)).toEqual([]);
-    expect(controller.transcript("cleanup-running").control).toBe("running");
-    expect(controller.transcript("cleanup-running").queue).toMatchObject([
-      { id: inputId, status: "running" },
-    ]);
-    const unknown = await api.request("/api/sessions/cleanup-unknown/temporary-files", {
-      method: "DELETE",
+    expect(readdirSync(tempDir)).toEqual([]);
+    expect(app.controller.sessions()).toMatchObject([{ id, status: "waiting" }]);
+    expect(app.controller.transcript(id)).toMatchObject({
+      control: "running",
+      queue: [{ status: "running" }],
     });
-    expect(unknown.status).toBe(404);
   } finally {
-    await controller.close();
+    reply.resolve();
   }
-});
+  await app.waitForRun(id);
+  expect(app.controller.sessions()).toMatchObject([{ id, status: "idle" }]);
+  expect((await clean("cleanup-unknown")).status).toBe(404);
+}, 15_000);

@@ -6,6 +6,9 @@ import { compactViewport } from "../../../../src/app/frontend/presentation/prefe
 import type { TranscriptSnapshot } from "../../../../src/app/timeline/contracts/records";
 import { testSettings } from "../../../support/configuration";
 import type { BrowserSession } from "../scrolling/browserSession";
+const epoch = crypto.randomUUID();
+let sequence = 0;
+export const nextStateId = () => `${epoch}:${(++sequence).toString()}`;
 export const projectPaths = ["/projects/atlas", "/projects/beacon"];
 const working: SessionInfo = {
   createdAt: 1,
@@ -32,6 +35,9 @@ export const emptyTranscript: TranscriptSnapshot = {
   reasoningTranslations: [],
   transcriptRevision: 0,
 };
+export function message(id: number, role: "user" | "assistant", content: string) {
+  return { content, createdAt: 1, id, inputId: null, reasoning: "", role, toolCalls: [] };
+}
 export async function setPreparationLayout(page: Page, layout: "compact" | "wide") {
   const compact = layout === "compact",
     widths = compact ? [390, 320, 240] : [1440, 1920, 2560, 3840];
@@ -45,26 +51,23 @@ export async function setPreparationLayout(page: Page, layout: "compact" | "wide
 }
 export async function emitState(
   page: Page,
-  name: "session" | "restore",
-  value: SessionInfo | { sessions: SessionInfo[] },
+  name: "session" | "restore" | "deleted",
+  value: SessionInfo | { sessions: SessionInfo[] } | { sessionId: string },
+  id = nextStateId(),
 ) {
   await page.evaluate(
-    ({ data, type }) => {
-      globalThis.dispatchEvent(
-        new MessageEvent(type, {
-          data,
-          lastEventId: `${crypto.randomUUID()}:1`,
-        }),
-      );
+    ({ data, type, lastEventId }) => {
+      globalThis.dispatchEvent(new MessageEvent(type, { data, lastEventId }));
     },
-    { data: JSON.stringify(value), type: name },
+    { data: JSON.stringify(value), lastEventId: id, type: name },
   );
 }
 export async function openPreparation(
   browser: BrowserSession,
   suggestions: { messages?: string[]; predictions?: string[] } = {},
 ) {
-  const { attachments, frontend } = testSettings();
+  const { attachments, frontend } = testSettings(),
+    stateId = nextStateId();
   let draft: { content: string | null; revision: number } = { content: null, revision: 0 },
     composer: typeof draft = { content: null, revision: 0 };
   const errors: string[] = [],
@@ -108,6 +111,7 @@ export async function openPreparation(
               },
               profiles: { available: ["alternate", "limited"] },
               sessions: fixtureSessions,
+              stateId,
             },
             "/api/session-options": {
               builtInTools: [{ enable: true, id: "choice", name: "ask_choices" }],

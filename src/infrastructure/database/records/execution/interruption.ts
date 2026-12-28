@@ -29,7 +29,7 @@ function recoverInterruptedSessionRecord(db: Database, sessionId: string) {
     const paused = sessionDatabase(db)
         .update(runs)
         .set({ status: "paused" })
-        .where(and(eq(runs.sessionId, sessionId), eq(runs.status, "running")))
+        .where(and(eq(runs.sessionId, sessionId), inArray(runs.status, ["pending", "running"])))
         .run(),
       controlChanged = writeControlRecord(db, sessionId, "pause");
     if (paused.changes > 0 && !controlChanged) {

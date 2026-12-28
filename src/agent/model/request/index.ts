@@ -17,6 +17,7 @@ interface ModelRequestOptions {
   settings: Settings;
   signal?: AbortSignal;
   tools: ToolSet;
+  waiting?: () => void;
   write?: (part: ModelStreamEvent) => void;
 }
 export interface ModelStreamEvent {
@@ -35,6 +36,7 @@ export async function streamAiModel(options: ModelRequestOptions) {
     options.settings.model,
     options.signal,
     (abortSignal) => {
+      options.waiting?.();
       const result = streamText({
         abortSignal,
         ...conversationRequestOptions(options.settings.model, options.sessionId, turnId),

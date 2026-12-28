@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import type { SyncPoint } from "../../../events/contracts";
 import type { DisplayEvent } from "../../../timeline";
 import { uiBehavior } from "../../presentation/preferences";
 import { contentEvents, loadTranscript } from "../client";
@@ -41,6 +42,8 @@ export function useSessionTranscript(
   return data ?? emptyTranscriptData;
 }
 function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: number) {
+  let baseline: SyncPoint | undefined,
+    connecting = true;
   const key = transcriptKey(sessionId),
     controller = new AbortController(),
     { signal } = controller,
@@ -54,12 +57,16 @@ function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: n
         const base = queryClient.getQueryData<TranscriptData>(key)?.messageHistory?.token,
           snapshot = await loadTranscript(sessionId, signal, base);
         if (!signal.aborted) {
-          queryClient.setQueryData<TranscriptData>(key, (current) => {
+          const updated = queryClient.setQueryData<TranscriptData>(key, (current) => {
             const offset = snapshot.messageHistory?.offset;
             return offset !== undefined && offset !== 0 && current?.messageHistory?.token !== base
               ? current
               : reconcileTranscript(snapshot, current);
           });
+          if (baseline && coversSyncPoint(updated, baseline)) {
+            baseline = undefined;
+            deltas.resume();
+          }
         }
       },
       {
@@ -88,14 +95,19 @@ function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: n
       delta(event) {
         deltas.add(readTranscriptEvent(event));
       },
+      open() {
+        connecting = true;
+      },
       sync(event) {
         const point = readContentSyncEvent(event),
-          cached = queryClient.getQueryData<TranscriptData>(key);
-        if (
-          !cached ||
-          cached.transcriptRevision < point.transcriptRevision ||
-          cached.snapshotCursor < point.eventCursor
-        ) {
+          cached = queryClient.getQueryData<TranscriptData>(key),
+          initial = connecting;
+        connecting = false;
+        if (!coversSyncPoint(cached, point)) {
+          if (initial) {
+            baseline = point;
+            deltas.pause();
+          }
           requestSnapshot();
         }
       },
@@ -115,4 +127,11 @@ function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: n
     snapshots.clear();
     snapshots.abort();
   };
+}
+function coversSyncPoint(data: TranscriptData | undefined, point: SyncPoint) {
+  return (
+    data !== undefined &&
+    data.snapshotCursor >= point.eventCursor &&
+    data.transcriptRevision >= point.transcriptRevision
+  );
 }

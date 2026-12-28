@@ -6,7 +6,7 @@ import { z } from "zod";
 import { sessionSubmissionSchema } from "../../../../src/app/attachments/submission";
 import { i18nReady, localize } from "../../../../src/app/frontend/i18n";
 import { browserFixture } from "../scrolling/browserSession";
-import { fixtureSessions, openPreparation, projectPaths } from "./preparationBrowser";
+import { fixtureSessions, nextStateId, openPreparation, projectPaths } from "./preparationBrowser";
 const browser = browserFixture();
 test("new session restores all edits and pasted file bytes after navigation and reload", async () => {
   await i18nReady;
@@ -129,7 +129,7 @@ test("new session restores all edits and pasted file bytes after navigation and 
   await page.reload({ waitUntil: "networkidle" });
   await browserExpect(users.first()).toHaveText(question);
   await page.route("**/api/sessions", (route) =>
-    route.fulfill({ json: { session: fixtureSessions[1] } }),
+    route.fulfill({ json: { session: fixtureSessions[1], stateId: nextStateId() } }),
   );
   await page.getByRole("button", { name: "创建并发送" }).click();
   await browserExpect(page).toHaveURL(/#\/sessions\/history$/u);

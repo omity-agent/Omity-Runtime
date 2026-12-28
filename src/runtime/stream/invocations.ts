@@ -27,12 +27,25 @@ export type HookInvocation = z.infer<typeof hookInvocationSchema>;
 export function recordHookToolStarted(
   ctx: InvocationContext,
   inputId: number,
-  { argumentsText, callId, freeform, name }: HookInvocation,
+  call: HookInvocation,
+) {
+  ctx.db.appendPlainStreams(
+    ctx.sessionId,
+    toolStartEvents(ctx, inputId, call.callId, call.name, () => call),
+  );
+}
+export function toolStartEvents(
+  ctx: InvocationContext,
+  inputId: number,
+  callId: string,
+  name: string,
+  input: () => Pick<HookInvocation, "argumentsText" | "freeform">,
 ) {
   const existing = findToolStreamIdentity(ctx.db.db, ctx.sessionId, callId),
     identity = existing ?? { messageId: callId, partId: callId },
     events: PlainStreamEventDraft[] = [];
   if (!existing) {
+    const { argumentsText, freeform } = input();
     events.push({
       ...identity,
       inputId,
@@ -47,9 +60,9 @@ export function recordHookToolStarted(
     });
   }
   events.push(toolStartedEvent(inputId, callId, identity));
-  ctx.db.appendPlainStreams(ctx.sessionId, events);
+  return events;
 }
-export function toolStartedEvent(
+function toolStartedEvent(
   inputId: number,
   callId: string,
   { messageId, partId }: ToolIdentity,
@@ -85,7 +98,11 @@ export async function recordInvocation(
   }
   const { messageId } = parts;
   if (part.type === "tool-input-start" || part.type === "tool-input-delta") {
-    const { index, partId } = toolPart(parts, part.id);
+    const stream = toolPart(parts, part.id),
+      { index, partId } = stream;
+    if (part.type === "tool-input-start") {
+      stream.phase = "identified";
+    }
     await ctx.db.appendStream(ctx.sessionId, {
       inputId,
       kind: "tool_call_delta",
@@ -104,29 +121,39 @@ export async function recordInvocation(
     });
     return;
   }
-  if (!part.providerExecuted) {
-    return;
-  }
   const { toolCallId: callId } = part;
   if (part.type === "tool-call") {
-    const { index, partId } = toolPart(parts, callId);
-    ctx.db.appendPlainStreams(ctx.sessionId, [
+    const stream = toolPart(parts, callId),
+      { index, partId } = stream,
+      anonymous = stream.phase === "anonymous";
+    stream.phase = "confirmed";
+    if (!anonymous && !part.providerExecuted) {
+      return;
+    }
+    const events: PlainStreamEventDraft[] = [
       {
         inputId,
         kind: "tool_call_delta",
         messageId,
         partId,
         value: {
-          argumentsText: toolValueText(displayToolInput(part.input)),
+          argumentsText: toolValueText(
+            part.providerExecuted ? displayToolInput(part.input) : part.input,
+          ),
           index,
-          providerExecuted: true,
+          ...(anonymous ? { idDelta: callId, nameDelta: part.toolName } : {}),
+          ...(!part.providerExecuted && typeof part.input === "string" ? { freeform: true } : {}),
+          ...(part.providerExecuted ? { providerExecuted: true } : {}),
         },
       },
-      toolStartedEvent(inputId, callId, { messageId, partId }),
-    ]);
+    ];
+    if (part.providerExecuted) {
+      events.push(toolStartedEvent(inputId, callId, { messageId, partId }));
+    }
+    ctx.db.appendPlainStreams(ctx.sessionId, events);
     return;
   }
-  if (part.type === "tool-result" && part.preliminary) {
+  if (!part.providerExecuted || (part.type === "tool-result" && part.preliminary)) {
     return;
   }
   const identity = parts.tools.has(callId)

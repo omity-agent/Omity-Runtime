@@ -5,7 +5,7 @@ import type { AttachmentSettings, PendingAttachment } from "../../../attachments
 import type { InitialSessionState } from "../../../initialState";
 import { type Page, sessionPage } from "../../route";
 import { createSession } from "../client";
-import { addSession } from "../queries";
+import { sessionDirectory } from "../events/sessionDirectory";
 import { useNewSessionDraft } from "./editorState";
 export function useNewSession({
   attachmentSettings,
@@ -48,7 +48,7 @@ export function useNewSession({
           initialState,
           attachments,
         );
-        addSession(queryClient, result.session);
+        sessionDirectory(queryClient).apply(result);
         await preparation.clear(initialState.draftRevision ?? 0);
         if (canNavigate()) {
           navigate(sessionPage(result.session.id));

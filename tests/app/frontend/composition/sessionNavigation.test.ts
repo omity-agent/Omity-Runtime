@@ -8,6 +8,7 @@ import {
   emitState,
   emptyTranscript,
   fixtureSessions,
+  message,
   openPreparation,
   projectPaths,
   setPreparationLayout,
@@ -36,6 +37,8 @@ test.each(["wide", "compact"] as const)(
     const running = page.getByRole("region", { name: "近期" }),
       projects = page.getByRole("region", { exact: true, name: "项目" }),
       history = page.getByRole("region", { name: "项目会话" }),
+      other = history.getByRole("link", { name: "Other" }),
+      working = running.getByRole("link", { name: /Working/u }),
       selectedProject = projects.locator('button[aria-pressed="true"]');
     await browserExpect(running.getByRole("link")).toHaveCount(3);
     await browserExpect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
@@ -58,23 +61,18 @@ test.each(["wide", "compact"] as const)(
     await browserExpect(history.getByRole("link")).toHaveCount(1);
     const updatedAt = Math.floor(Date.now() / 1000) - 120;
     await emitState(page, "session", { ...fixtureSessions[0]!, status: "idle", updatedAt });
-    await browserExpect(running.getByRole("link", { name: /Working/u }).locator("time")).toHaveText(
-      "2分钟前",
-    );
-    await browserExpect(history.getByRole("link", { name: "Other" })).toBeVisible();
-    await running.getByRole("link", { name: /Working/u }).click();
+    await browserExpect(working.locator("time")).toHaveText("2分钟前");
+    await browserExpect(other).toBeVisible();
+    await working.click();
     await browserExpect(page).toHaveURL(/#\/sessions\/working$/u);
     await showSessions();
     await browserExpect(running.getByRole("link")).toHaveCount(3);
-    await browserExpect(history.getByRole("link", { name: "Other" })).toBeVisible();
+    await browserExpect(other).toBeVisible();
     await browserExpect(selectedProject).toHaveAttribute("title", projectPaths[1]!);
-    await history.getByRole("link", { name: "Other" }).click();
+    await other.click();
     await browserExpect(page).toHaveURL(/#\/sessions\/other$/u);
     await showSessions();
-    await browserExpect(history.getByRole("link", { name: "Other" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await browserExpect(other).toHaveAttribute("aria-current", "page");
     await emitState(page, "session", { ...fixtureSessions[0]!, createdAt: 10 });
     await browserExpect(projects.getByRole("button").first()).toHaveAttribute(
       "title",
@@ -137,22 +135,7 @@ test("compact layout keeps setup, navigation and message preview controls usable
     mermaid = page.getByRole("figure", { name: "Mermaid 图表" }),
     diagrams = svg.or(mermaid);
   await page.route("**/api/sessions/working/transcript", (route) =>
-    route.fulfill({
-      json: {
-        ...emptyTranscript,
-        messages: [
-          {
-            content,
-            createdAt: 1,
-            id: 1,
-            inputId: null,
-            reasoning: "",
-            role: "assistant",
-            toolCalls: [],
-          },
-        ],
-      },
-    }),
+    route.fulfill({ json: { ...emptyTranscript, messages: [message(1, "assistant", content)] } }),
   );
   await history.getByRole("link", { name: "Working" }).click();
   await browserExpect(diagrams).toHaveCount(2, { timeout: 15_000 });

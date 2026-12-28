@@ -48,19 +48,21 @@ async function handleGraphEvent(
   cursor: number,
   writer: TextStreamWriter,
 ) {
-  if (
-    typeof part === "object" &&
-    part !== null &&
-    "kind" in part &&
-    part.kind === "hook_tool_started"
-  ) {
-    await writer.flush();
-    if (writer.signal.aborted) {
+  if (typeof part === "object" && part !== null && "kind" in part) {
+    if (part.kind === "model_waiting") {
+      state.activity.waiting(ctx);
       return;
     }
-    ctx.observer?.activity?.(ctx.sessionId, "tool");
-    recordHookToolStarted(ctx, inputId, hookInvocationSchema.parse(part));
-    return;
+    if (part.kind === "silent_hook_started" || part.kind === "hook_tool_started") {
+      ctx.observer?.activity?.(ctx.sessionId, "tool");
+      if (part.kind === "hook_tool_started") {
+        await writer.flush();
+        if (!writer.signal.aborted) {
+          recordHookToolStarted(ctx, inputId, hookInvocationSchema.parse(part));
+        }
+      }
+      return;
+    }
   }
   if (!isModelStreamEvent(part)) {
     throw new Error(localize("runtime:boundary.customEventInvalid"));

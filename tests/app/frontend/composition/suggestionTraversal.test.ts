@@ -8,7 +8,7 @@ import {
   sessionSubmissionSchema,
 } from "../../../../src/app/attachments/submission";
 import { browserFixture } from "../scrolling/browserSession";
-import { emitState, fixtureSessions, openPreparation } from "./preparationBrowser";
+import { emitState, fixtureSessions, nextStateId, openPreparation } from "./preparationBrowser";
 const browser = browserFixture(),
   messages = ["earlier question", "recent question"],
   predictions = ["next question", "another question"],
@@ -139,7 +139,7 @@ test.each(["new", "session"])(
           json:
             kind === "session"
               ? { content: candidate, inputId: 1 }
-              : { session: fixtureSessions[1] },
+              : { session: fixtureSessions[1], stateId: nextStateId() },
         });
       },
     );

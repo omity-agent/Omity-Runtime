@@ -7,7 +7,10 @@ interface StreamPartState {
   nextPart: number;
   reasoning: ReasoningStreamState;
   sequential?: { id: string; kind: SequentialPartKind };
-  tools: Map<string, { index: number; partId: string }>;
+  tools: Map<
+    string,
+    { index: number; partId: string; phase: "anonymous" | "identified" | "confirmed" }
+  >;
 }
 export function createStreamPartState(): StreamPartState {
   return {
@@ -30,6 +33,7 @@ export function toolPart(state: StreamPartState, callId: string) {
   return state.tools.getOrInsertComputed(callId, () => ({
     index: state.tools.size,
     partId: allocatePart(state),
+    phase: "anonymous",
   }));
 }
 function allocatePart(state: StreamPartState) {

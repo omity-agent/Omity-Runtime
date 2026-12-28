@@ -18,6 +18,7 @@ export function onNextFrame(run: () => void) {
 }
 export class FrameBatcher<T> {
   private items: T[] = [];
+  private paused = false;
   private readonly frame = onNextFrame(() => {
     const { items } = this;
     this.items = [];
@@ -26,7 +27,19 @@ export class FrameBatcher<T> {
   constructor(private readonly flush: (items: T[]) => void) {}
   add(item: T) {
     this.items.push(item);
-    this.frame.schedule();
+    if (!this.paused) {
+      this.frame.schedule();
+    }
+  }
+  pause() {
+    this.paused = true;
+    this.frame.cancel();
+  }
+  resume() {
+    this.paused = false;
+    if (this.items.length > 0) {
+      this.frame.schedule();
+    }
   }
   cancel() {
     this.frame.cancel();

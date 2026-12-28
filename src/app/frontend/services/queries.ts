@@ -1,20 +1,12 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
-import type { BootstrapResponse } from "../../contracts/results";
-import {
-  bootstrap,
-  loadPredictions,
-  loadUserMessages,
-  type SessionInfo,
-  stateEvents,
-} from "./client";
-import { sessionAttentionStore } from "./events/attention";
+import { loadPredictions, loadUserMessages, stateEvents } from "./client";
 import { subscribeStateEvents } from "./events/reception";
-import { transcriptKey } from "./transcript/query";
+import { predictionKey, sessionDirectory } from "./events/sessionDirectory";
+
 const bootstrapKey = ["bootstrap"] as const,
-  userMessagesKey = ["user-messages"] as const,
-  predictionKey = (sessionId: string) => ["predictions", sessionId] as const;
+  userMessagesKey = ["user-messages"] as const;
 export function useUserMessages() {
   return useQuery({
     queryFn: ({ signal }) => loadUserMessages(signal),
@@ -32,79 +24,33 @@ export function usePredictions(sessionId: string | undefined, idle: boolean) {
 }
 export function useBootstrap() {
   const queryClient = useQueryClient(),
-    attention = sessionAttentionStore(queryClient),
-    streamedSessions = useRef<SessionInfo[] | undefined>(undefined),
-    query = useQuery({
-      queryFn: async ({ signal }) => {
-        const data = await bootstrap(signal);
-        return streamedSessions.current ? { ...data, sessions: streamedSessions.current } : data;
-      },
+    directory = sessionDirectory(queryClient),
+    sessions = useSyncExternalStore(directory.subscribe, directory.list),
+    { data } = useQuery({
+      queryFn: ({ signal }) => directory.load(signal),
       queryKey: bootstrapKey,
     });
   useEffect(
     () =>
       subscribeStateEvents(stateEvents(), {
-        deleted(sessionId) {
-          attention.remove(sessionId);
-          if (streamedSessions.current) {
-            streamedSessions.current = withoutSession(streamedSessions.current, sessionId);
-          }
-          updateCachedSessions(queryClient, (sessions) => withoutSession(sessions, sessionId));
-          queryClient.removeQueries({ queryKey: transcriptKey(sessionId) });
-          queryClient.removeQueries({ queryKey: predictionKey(sessionId) });
+        deleted(change) {
+          directory.apply(change);
         },
-        session(session) {
-          attention.upsert(session);
-          if (streamedSessions.current) {
-            streamedSessions.current = upsertSessionList(streamedSessions.current, session);
+        session(change) {
+          if (directory.apply(change)) {
+            void queryClient.invalidateQueries({ queryKey: predictionKey(change.session.id) });
           }
-          updateCachedSessions(queryClient, (sessions) => upsertSessionList(sessions, session));
-          void queryClient.invalidateQueries({ queryKey: predictionKey(session.id) });
         },
-        sessions(sessions) {
-          attention.replace(sessions);
-          streamedSessions.current = sessions;
-          updateCachedSessions(queryClient, () => sessions);
+        sessions(snapshot) {
+          directory.synchronize(snapshot);
           refreshUserMessages(queryClient);
         },
         userMessages: () => refreshUserMessages(queryClient),
       }),
-    [attention, queryClient],
+    [directory, queryClient],
   );
-  return query;
-}
-export function addSession(queryClient: QueryClient, session: SessionInfo) {
-  sessionAttentionStore(queryClient).upsert(session);
-  updateCachedSessions(queryClient, (sessions) => upsertSessionList(sessions, session));
-}
-export function updateSession(queryClient: QueryClient, session: SessionInfo) {
-  sessionAttentionStore(queryClient).upsert(session);
-  updateCachedSessions(queryClient, (sessions) =>
-    sessions.map((current) => (current.id === session.id ? session : current)),
-  );
-}
-export function removeSession(queryClient: QueryClient, sessionId: string) {
-  sessionAttentionStore(queryClient).remove(sessionId);
-  updateCachedSessions(queryClient, (sessions) => withoutSession(sessions, sessionId));
-  queryClient.removeQueries({ queryKey: transcriptKey(sessionId) });
-  queryClient.removeQueries({ queryKey: predictionKey(sessionId) });
+  return { data, sessions };
 }
 function refreshUserMessages(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: userMessagesKey }, { cancelRefetch: false });
-}
-function updateCachedSessions(
-  queryClient: QueryClient,
-  update: (sessions: SessionInfo[]) => SessionInfo[],
-) {
-  queryClient.setQueryData<BootstrapResponse>(bootstrapKey, (current) =>
-    current ? { ...current, sessions: update(current.sessions) } : current,
-  );
-}
-function upsertSessionList(sessions: SessionInfo[], session: SessionInfo) {
-  return [session, ...sessions.filter(({ id }) => id !== session.id)].toSorted(
-    (left, right) => right.updatedAt - left.updatedAt || right.createdAt - left.createdAt,
-  );
-}
-function withoutSession(sessions: SessionInfo[], sessionId: string) {
-  return sessions.filter(({ id }) => id !== sessionId);
 }

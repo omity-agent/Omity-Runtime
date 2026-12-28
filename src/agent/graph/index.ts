@@ -90,8 +90,9 @@ export function createAgentGraph(options: GraphOptions) {
       settings: options.settings,
       toolExecutions: options.toolExecutions,
     }),
-    requestModel = task("request_model", (messages: BaseMessage[]) =>
-      streamAiModel({
+    requestModel = task("request_model", (messages: BaseMessage[]) => {
+      const write = getWriter();
+      return streamAiModel({
         freeformToolNames,
         messages,
         model,
@@ -99,9 +100,10 @@ export function createAgentGraph(options: GraphOptions) {
         settings: options.settings,
         signal: getConfig().signal,
         tools: modelTools,
-        write: getWriter(),
-      }),
-    ),
+        waiting: () => write?.({ kind: "model_waiting" }),
+        write,
+      });
+    }),
     invokeToolTask = task("invoke_tool", (call: ToolCall, mode: HookRule["mode"]) => {
       if (mode === "takeover") {
         const raw = freeformCallInput(call);
@@ -112,6 +114,8 @@ export function createAgentGraph(options: GraphOptions) {
           kind: "hook_tool_started",
           name: call.name,
         } satisfies HookInvocation);
+      } else {
+        getWriter()?.({ kind: "silent_hook_started" });
       }
       return invokeTool(call, getConfig());
     }),

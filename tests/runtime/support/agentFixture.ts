@@ -96,7 +96,12 @@ export function textResponse(text = "continued") {
     }),
   };
 }
-export function toolResponse(calls = [{ id: "echo-call", name: "echo" }], reasoning?: string) {
+export function toolResponse(
+  calls: { id: string; name: string; inputId?: string | null }[] = [
+    { id: "echo-call", name: "echo" },
+  ],
+  reasoning?: string,
+) {
   return {
     stream: simulateReadableStream({
       chunks: [
@@ -107,10 +112,14 @@ export function toolResponse(calls = [{ id: "echo-call", name: "echo" }], reason
               { delta: reasoning, id: "0", type: "reasoning-delta" as const },
               { id: "0", type: "reasoning-end" as const },
             ]),
-        ...calls.flatMap(({ id, name }) => [
-          { id, toolName: name, type: "tool-input-start" as const },
-          { delta: "{}", id, type: "tool-input-delta" as const },
-          { id, type: "tool-input-end" as const },
+        ...calls.flatMap(({ id, name, inputId = id }) => [
+          ...(inputId
+            ? [
+                { id: inputId, toolName: name, type: "tool-input-start" as const },
+                { delta: "{}", id: inputId, type: "tool-input-delta" as const },
+                { id: inputId, type: "tool-input-end" as const },
+              ]
+            : []),
           { input: "{}", toolCallId: id, toolName: name, type: "tool-call" as const },
         ]),
         {

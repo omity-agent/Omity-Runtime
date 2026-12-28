@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { setTimeout as delay } from "node:timers/promises";
 
 import { AIMessage, ToolMessage } from "@langchain/core/messages";
 import { tool } from "@langchain/core/tools";
 import { MockLanguageModelV4 } from "ai/test";
+import { raceSignal } from "race-signal";
 import { z } from "zod";
 
 import { buildTimeline } from "../../src/app/timeline";
@@ -16,14 +16,13 @@ afterEach(cleanupDatabaseDirs);
 test("Freeform hooks bracket a structured tool call without recursive hooks", async () => {
   const calls: string[] = [],
     text = "inspect\n  another line\n",
-    release = Promise.withResolvers<void>(),
+    gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()],
     visible = Promise.withResolvers<void>(),
+    toolActivity = Promise.withResolvers<void>(),
     hookTool = tool(
       async ({ message }) => {
         calls.push(message);
-        if (calls.length === 2) {
-          await release.promise;
-        }
+        await gates[calls.length - 1]?.promise;
         return message;
       },
       { description: "hook", name: "hook", schema: z.object({ message: z.string() }) },
@@ -65,15 +64,28 @@ test("Freeform hooks bracket a structured tool call without recursive hooks", as
       }
     },
   });
+  fixture.context.observer = {
+    activity: (_, status) => {
+      if (status === "tool") {
+        toolActivity.resolve();
+      }
+    },
+  };
   const processing = processInput(fixture.context, required(fixture.db.nextInput("session")));
   try {
-    await Promise.race([visible.promise, delay(5000, undefined, { ref: false })]);
+    const timeout = AbortSignal.timeout(5000);
+    await raceSignal(toolActivity.promise, timeout);
+    expect(calls).toEqual([text]);
+    gates[0]!.resolve();
+    await raceSignal(visible.promise, timeout);
     const live = buildTimeline(loadTranscript(fixture.db.db, "session"))
       .flatMap(({ parts }) => parts)
       .filter((part) => part.type === "tool" && isHookCallId(part.call.id));
     expect(live).toMatchObject([{ call: { name: "hook", rawInput: text }, phase: "running" }]);
   } finally {
-    release.resolve();
+    for (const gate of gates) {
+      gate.resolve();
+    }
     await processing;
   }
   expect(calls).toEqual([text, text, "original", ""]);

@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import { navigateLink, pagePath } from "../../route";
 import type { SessionInfo } from "../../services/client";
-import { useSessionAttention } from "../../services/events/attention";
+import { useSessionAttention } from "../../services/events/sessionDirectory";
 import { CredentialAction } from "../Access/CredentialAction";
 import { MarkdownSourceContext } from "../Markdown/Source";
 import { Sidebar } from "../Sidebar";

@@ -4,30 +4,33 @@ import {
   sessionFailureSchema,
   sessionInfoSchema,
   sessionsEventSchema,
+  stateIdSchema,
   syncEventSchema,
   warningEventSchema,
 } from "../../../events/contracts";
 import { localize } from "../../i18n";
 import type { z } from "../validation";
 export function readSessionsEvent(event: Event) {
-  readStateEventId(event, "sessions");
-  return readEventData(event, sessionsEventSchema, "sessions").sessions;
-}
-export function readRestorationEvent(event: Event) {
-  readStateEventId(event, "restore");
-  return readEventData(event, sessionsEventSchema, "restore").sessions;
+  return {
+    ...readEventData(event, sessionsEventSchema, event.type),
+    stateId: readStateEventId(event, event.type),
+  };
 }
 export function readFailureEvent(event: Event) {
   readStateEventId(event, "failure");
   return readEventData(event, sessionFailureSchema, "failure");
 }
 export function readSessionEvent(event: Event) {
-  readStateEventId(event, "session");
-  return readEventData(event, sessionInfoSchema, "session");
+  return {
+    session: readEventData(event, sessionInfoSchema, "session"),
+    stateId: readStateEventId(event, "session"),
+  };
 }
 export function readDeletedEvent(event: Event) {
-  readStateEventId(event, "deleted");
-  return readEventData(event, deletedEventSchema, "deleted").sessionId;
+  return {
+    deleted: readEventData(event, deletedEventSchema, "deleted").sessionId,
+    stateId: readStateEventId(event, "deleted"),
+  };
 }
 export function readWarningEvent(event: Event) {
   readStateEventId(event, "warning");
@@ -75,12 +78,11 @@ function readNumericEventId(event: Event, name: string) {
   return id;
 }
 function readStateEventId(event: Event, name: string) {
-  const id = readEventId(event, name);
-  if (
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[1-9]\d*$/iu.test(id)
-  ) {
+  const result = stateIdSchema.safeParse(readEventId(event, name));
+  if (!result.success) {
     throw new Error(localize("diagnostics:events.stateIdInvalid", { eventName: name }));
   }
+  return result.data;
 }
 function readEventId(event: Event, name: string) {
   if (!("lastEventId" in event) || typeof event.lastEventId !== "string" || !event.lastEventId) {

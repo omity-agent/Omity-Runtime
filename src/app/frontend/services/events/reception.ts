@@ -1,9 +1,7 @@
-import type { SessionInfo } from "../../../events/contracts";
 import { reportBrowserWarning, reportSessionFailure, restoreSessionConsole } from "./console";
 import {
   readDeletedEvent,
   readFailureEvent,
-  readRestorationEvent,
   readSessionEvent,
   readSessionsEvent,
   readWarningEvent,
@@ -12,9 +10,9 @@ import { subscribeEvents } from "./subscription";
 export function subscribeStateEvents(
   source: Parameters<typeof subscribeEvents>[0],
   handlers: {
-    deleted: (sessionId: string) => void;
-    session: (session: SessionInfo) => void;
-    sessions: (sessions: SessionInfo[]) => void;
+    deleted: (change: ReturnType<typeof readDeletedEvent>) => void;
+    session: (change: ReturnType<typeof readSessionEvent>) => void;
+    sessions: (snapshot: ReturnType<typeof readSessionsEvent>) => void;
     userMessages?: () => void;
   },
 ) {
@@ -22,9 +20,9 @@ export function subscribeStateEvents(
     deleted: (event) => handlers.deleted(readDeletedEvent(event)),
     failure: (event) => reportSessionFailure(readFailureEvent(event)),
     restore(event) {
-      const sessions = readRestorationEvent(event);
-      handlers.sessions(sessions);
-      restoreSessionConsole(sessions);
+      const snapshot = readSessionsEvent(event);
+      handlers.sessions(snapshot);
+      restoreSessionConsole(snapshot.sessions);
     },
     session: (event) => handlers.session(readSessionEvent(event)),
     sessions: (event) => handlers.sessions(readSessionsEvent(event)),

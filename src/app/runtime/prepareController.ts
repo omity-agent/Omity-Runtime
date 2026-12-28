@@ -30,6 +30,7 @@ export function prepareController(root: string, options: ControllerOptions) {
     runTransaction(database.db, () => {
       for (const session of registry.list()) {
         if (
+          session.runStatus === "pending" ||
           session.runStatus === "running" ||
           session.control === "cancel" ||
           session.control === "pause_cancel" ||
@@ -51,6 +52,7 @@ export function bootstrapPayload(
   settings: AppSettings,
   context: SettingsContext,
   sessions: SessionInfo[],
+  stateId: string,
 ): BootstrapResponse {
   return {
     attachments: settings.attachments,
@@ -58,5 +60,6 @@ export function bootstrapPayload(
     frontend: settings.frontend,
     profiles: { available: availableSettingsProfiles(context) },
     sessions,
+    stateId,
   };
 }

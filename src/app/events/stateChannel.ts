@@ -10,7 +10,10 @@ export class StateChannel {
   private readonly bus = mitt<{ broadcast: OutboundEvent }>();
   private readonly epoch = randomUUID();
   private readonly published = new Map<string, SessionInfo>();
-  private sequence = 0;
+  private sequence = 1;
+  get stateId() {
+    return `${this.epoch}:${this.sequence.toString()}`;
+  }
   notifySession(session: SessionInfo) {
     if (isEqual(this.published.get(session.id), session)) {
       return;
@@ -44,6 +47,6 @@ export class StateChannel {
   }
   private version(event: string, data: unknown): OutboundEvent {
     this.sequence += 1;
-    return { data, event, id: `${this.epoch}:${this.sequence.toString()}` };
+    return { data, event, id: this.stateId };
   }
 }

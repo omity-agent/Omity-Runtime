@@ -41,7 +41,10 @@ export function createApi(
   });
   app.onError(handleApiError);
   return routes
-    .get("/api/bootstrap", (c) => c.json(controller.bootstrap()))
+    .get("/api/bootstrap", (c) => {
+      c.header("Cache-Control", "no-store");
+      return c.json(controller.bootstrap());
+    })
     .get("/api/user-messages", (c) => c.json({ messages: controller.views.userMessages.read() }))
     .get("/api/session-preparation", (c) => c.json(controller.drafts.preparation()))
     .on(["PUT", "POST"], "/api/session-preparation", ...jsonBody(preparationDraftBody), (c) => {
@@ -57,9 +60,7 @@ export function createApi(
       c.json({ workspace: await pickWorkspaceDirectory() }),
     )
     .post("/api/sessions", attachmentRequestLimit, sessionForm, async (c) =>
-      c.json({
-        session: await controller.createSession(c.req.valid("form")),
-      }),
+      c.json(await controller.createSession(c.req.valid("form"))),
     )
     .delete("/api/sessions/:sessionId", async (c) => {
       const deletedSessionId = decodeSessionId(c.req.param("sessionId"));
@@ -67,9 +68,7 @@ export function createApi(
     })
     .put("/api/sessions/:sessionId/profile", ...jsonBody(profileBody), async (c) => {
       const body = c.req.valid("json");
-      return c.json({
-        session: await controller.updateProfile(sessionId(c), body.profile),
-      });
+      return c.json(await controller.updateProfile(sessionId(c), body.profile));
     })
     .delete("/api/sessions/:sessionId/temporary-files", async (c) =>
       c.json(await controller.clearTemporaryFiles(sessionId(c))),
@@ -132,9 +131,7 @@ export function createApi(
       ...jsonBody(forkMaterializationBody),
       async (c) => {
         const body = c.req.valid("json");
-        return c.json({
-          session: await controller.materializeFork(sessionId(c), body),
-        });
+        return c.json(await controller.materializeFork(sessionId(c), body));
       },
     );
 }

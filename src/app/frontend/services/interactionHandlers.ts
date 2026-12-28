@@ -4,7 +4,7 @@ import { isRunningStatus, type PlaybackControl } from "../../../types";
 import type { SessionInfo } from "../../sessionState";
 import { setControl, setSessionProfile } from "./client";
 import { reportError } from "./errors";
-import { updateSession } from "./queries";
+import { sessionDirectory } from "./events/sessionDirectory";
 export function createProfileChangeHandler(options: {
   activeSession?: SessionInfo;
   pendingFork: boolean;
@@ -24,7 +24,7 @@ export function createProfileChangeHandler(options: {
     options.setProfileChangePending(true);
     try {
       const result = await setSessionProfile(options.activeSession.id, profile);
-      updateSession(options.queryClient, result.session);
+      sessionDirectory(options.queryClient).apply(result);
     } catch (error) {
       reportError(error);
     } finally {

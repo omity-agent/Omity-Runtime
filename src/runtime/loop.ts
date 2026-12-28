@@ -12,7 +12,6 @@ export async function hostLoop(ctx: HostContext) {
       return;
     }
     if (item) {
-      ctx.observer?.activity?.(ctx.sessionId, "waiting");
       await processInput(ctx, item);
     } else {
       ctx.observer?.activity?.(ctx.sessionId, "idle");

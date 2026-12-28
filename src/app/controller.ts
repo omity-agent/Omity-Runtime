@@ -58,7 +58,6 @@ export class AppController {
     this.prediction = createSessionPredictions(this.registry, this.settingsContext);
     this.hosts = createControllerHosts({
       askUser: this.askUser,
-      changed: (id) => this.views.refresh(id),
       context: this.settingsContext,
       database: this.database,
       events: this.events,
@@ -66,13 +65,19 @@ export class AppController {
         void this.prediction.onIdle(sessionId);
       },
       root: appRoot,
-      sessionInfo: (id) => this.sessionInfo(this.registry.require(id)),
       settings: this.settings,
+      views: this.views,
     });
   }
   close = once(() => closeControllerResources(this.prediction, this.hosts, this.database));
   bootstrap() {
-    return bootstrapPayload(this.appRoot, this.settings, this.settingsContext, this.sessions());
+    return bootstrapPayload(
+      this.appRoot,
+      this.settings,
+      this.settingsContext,
+      this.sessions(),
+      this.events.stateId,
+    );
   }
   sessions() {
     return this.registry.list().map((session) => this.sessionInfo(session));
@@ -106,9 +111,9 @@ export class AppController {
         root: this.appRoot,
         submission,
       }),
-      info = this.views.add(sessionId, submission.history.length > 0);
+      snapshot = this.views.add(sessionId, submission.history.length > 0);
     this.hosts.scheduleStart(sessionId, workspace);
-    return info;
+    return snapshot;
   }
   async sendMessage(sessionId: string, submission: MessageSubmission) {
     const session = this.registry.require(sessionId),
@@ -174,7 +179,7 @@ export class AppController {
           this.views.remove(sessionId);
         }
       }
-      return { deleted: sessionId };
+      return { deleted: sessionId, stateId: this.events.stateId };
     });
   }
   clearTemporaryFiles(sessionId: string) {

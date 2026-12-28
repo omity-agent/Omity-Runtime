@@ -8,6 +8,9 @@ import type { DisplayEvent } from "./timeline";
 export class AppEvents {
   private readonly content = new ContentChannel();
   private readonly state = new StateChannel();
+  get stateId() {
+    return this.state.stateId;
+  }
   notifySession(session: SessionInfo) {
     this.state.notifySession(session);
   }

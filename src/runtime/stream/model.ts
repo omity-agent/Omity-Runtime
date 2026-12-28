@@ -2,12 +2,12 @@ import type { BaseMessage } from "@langchain/core/messages";
 
 import { pendingToolBatch } from "../../agent/graph/toolBatch";
 import type { ModelStreamEvent } from "../../agent/model/request";
-import { hasModelContent } from "../../agent/model/request/race";
-import { findToolStreamIdentity } from "../../infrastructure/database/records/transcript/toolStreamIdentity";
+import { discardProvisionalInputs } from "../../infrastructure/database/records/transcript/toolStreamIdentity";
 import type { HostContext } from "../context";
 import { appendReasoningDelta, flushReasoning } from "../reasoning";
 import type { StreamLogState } from "../stream";
-import { recordInvocation, toolStartedEvent } from "./invocations";
+import { freeformCallInput, toolValueText } from "../tools/arguments";
+import { recordInvocation, toolStartEvents } from "./invocations";
 import { sequentialPart } from "./parts";
 import type { TextStreamWriter } from "./textWriter";
 type StreamContext = Pick<HostContext, "db" | "observer" | "sessionId" | "settings">;
@@ -18,11 +18,18 @@ export async function recordModelStreamPart(
   state: StreamLogState,
   writer: TextStreamWriter,
 ) {
-  if (!state.modelResponding && hasModelContent(event.part)) {
-    state.modelResponding = true;
-    ctx.observer?.activity?.(ctx.sessionId, "streaming");
-  }
   const { part } = event;
+  state.activity.receive(ctx, part);
+  if (part.type === "finish") {
+    const { messageId, tools } = state.parts;
+    discardProvisionalInputs(
+      ctx.db.db,
+      ctx.sessionId,
+      messageId,
+      [...tools.values()].filter((tool) => tool.phase !== "confirmed").map((tool) => tool.partId),
+    );
+    return;
+  }
   if (part.type === "reasoning-end") {
     const value = flushReasoning(state.parts.reasoning);
     if (!value) {
@@ -60,17 +67,14 @@ export async function recordModelStreamPart(
   }
 }
 export function recordToolStarted(ctx: StreamContext, messages: BaseMessage[], inputId: number) {
-  const events = pendingToolBatch(messages, ctx.settings.toolExecution.parallel).flatMap(
-    ({ id: callId }) => {
-      if (ctx.db.toolCancellation(ctx.sessionId, callId) !== undefined) {
-        return [];
-      }
-      const identity = findToolStreamIdentity(ctx.db.db, ctx.sessionId, callId) ?? {
-        messageId: callId,
-        partId: callId,
-      };
-      return [toolStartedEvent(inputId, callId, identity)];
-    },
-  );
+  const events = pendingToolBatch(messages, ctx.settings.toolExecution.parallel).flatMap((call) => {
+    if (ctx.db.toolCancellation(ctx.sessionId, call.id) !== undefined) {
+      return [];
+    }
+    return toolStartEvents(ctx, inputId, call.id, call.name, () => {
+      const raw = freeformCallInput(call);
+      return { argumentsText: raw ?? toolValueText(call.args), freeform: raw !== undefined };
+    });
+  });
   ctx.db.appendPlainStreams(ctx.sessionId, events);
 }

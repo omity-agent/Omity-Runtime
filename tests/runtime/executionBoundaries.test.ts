@@ -118,7 +118,9 @@ test("paused cancellation is visible immediately and survives host reconstructio
     },
   );
   using first = agentFixture({
-    model: new MockLanguageModelV4({ doStream: toolResponse() }),
+    model: new MockLanguageModelV4({
+      doStream: toolResponse([{ id: "echo-call", inputId: null, name: "echo" }]),
+    }),
     tools: [echo],
   });
   const { db } = first,

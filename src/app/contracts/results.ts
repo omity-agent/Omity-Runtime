@@ -5,7 +5,7 @@ import {
   frontendSettingsSchema,
 } from "../../infrastructure/configuration/settings/fieldSchemas";
 import { controlCommandSchema } from "../../types";
-import { sessionInfoSchema } from "../events/contracts";
+import { sessionInfoSchema, stateIdSchema } from "../events/contracts";
 export {
   reasoningTranslationSchema as reasoningTranslationResponseSchema,
   transcriptResponseSchema,
@@ -25,6 +25,7 @@ export const bootstrapResponseSchema = z.object({
     available: z.array(z.string()),
   }),
   sessions: z.array(sessionInfoSchema),
+  stateId: stateIdSchema,
 });
 export const sessionOptionsSchema = z.object({
   builtInTools: z.array(capabilitySchema.omit({ description: true }).required({ name: true })),
@@ -42,8 +43,11 @@ export const userMessagesResponseSchema = z.object({
 export const predictionsResponseSchema = z.object({
   predictions: z.array(z.string()),
 });
-export const sessionResponseSchema = z.object({ session: sessionInfoSchema });
-export const deletedResponseSchema = z.object({ deleted: z.string() });
+export const sessionResponseSchema = z.object({
+  session: sessionInfoSchema,
+  stateId: stateIdSchema,
+});
+export const deletedResponseSchema = z.object({ deleted: z.string(), stateId: stateIdSchema });
 export const cleanupResponseSchema = z.object({ skipped: z.array(z.string()) });
 export const workspaceResponseSchema = z.object({ workspace: z.string().nullable() });
 export const draftResponseSchema = z.object({

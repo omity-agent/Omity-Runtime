@@ -20,19 +20,20 @@ afterEach(() => {
   }
   rmSync(join(userDataDirectory(), "sessions"), { force: true, recursive: true });
 });
-test("app startup atomically pauses an orphaned run", async () => {
-  const fixture = interruptedSession("orphan"),
-    pending = fixture.db.appendUser("orphan", "尚未消费的追加输入");
+test.each(["running", "pending"])("app startup pauses an orphaned %s run", async (initial) => {
+  const fixture = interruptedSession(initial, initial === "running"),
+    pending = fixture.db.appendUser(initial, "尚未消费的追加输入");
   fixture.db.close();
   const controller = new AppController(fixture.root, { settingsContext: fixture.context }),
-    transcript = controller.transcript("orphan");
-  expect(controller.bootstrap().sessions[0]?.status).toBe("paused");
+    transcript = controller.transcript(initial),
+    session = controller.bootstrap().sessions.find(({ id }) => id === initial);
+  await controller.close();
+  expect(session?.status).toBe("paused");
   expect(transcript.control).toBe("pause");
-  expect(transcript.queue.map(({ id, status }) => ({ id, status }))).toEqual([
+  expect(transcript.queue).toMatchObject([
     { id: fixture.inputId, status: "paused" },
     { id: pending, status: "pending" },
   ]);
-  await controller.close();
 });
 test("app startup preserves the activity time of an already paused session", async () => {
   const fixture = interruptedSession("already-paused");
@@ -43,7 +44,9 @@ test("app startup preserves the activity time of an already paused session", asy
   const revision = fixture.db.transcriptRevision("already-paused");
   fixture.db.close();
   const controller = new AppController(fixture.root, { settingsContext: fixture.context });
-  expect(controller.bootstrap().sessions[0]?.updatedAt).toBe(1);
+  expect(controller.bootstrap().sessions.find(({ id }) => id === "already-paused")?.updatedAt).toBe(
+    1,
+  );
   expect(controller.transcript("already-paused").transcriptRevision).toBe(revision);
   await controller.close();
 });
@@ -67,13 +70,13 @@ test("resume reloads the current MCP configuration", async () => {
     failures.mockRestore();
   }
 });
-function interruptedSession(sessionId: string) {
+function interruptedSession(sessionId: string, consume = true) {
   const root = createTestDirectory("app-recovery");
   roots.push(root);
   const configuration = writeTestConfiguration(root),
     workspace = join(root, "workspace");
   mkdirSync(workspace);
-  const db = openSession(sessionId),
+  const db = new AgentDatabase(sessionPaths(sessionId).dbPath),
     definition = emptySessionDefinition();
   definition.prefix.model = {
     adapter: "completions",
@@ -83,9 +86,8 @@ function interruptedSession(sessionId: string) {
   };
   db.createSession(sessionId, workspace, settingsProfileNames(configuration.context), definition);
   const inputId = db.appendUser(sessionId, "运行中的输入");
-  db.consumeInput(sessionId, required(db.nextInput(sessionId)));
+  if (consume) {
+    db.consumeInput(sessionId, required(db.nextInput(sessionId)));
+  }
   return { ...configuration, db, inputId, root };
-}
-function openSession(sessionId: string) {
-  return new AgentDatabase(sessionPaths(sessionId).dbPath);
 }

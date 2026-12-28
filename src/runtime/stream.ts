@@ -1,12 +1,13 @@
 import type { HostContext } from "./context";
+import { ModelActivity } from "./stream/activity";
 import { createStreamPartState } from "./stream/parts";
 export interface StreamLogState {
-  modelResponding: boolean;
+  activity: ModelActivity;
   parts: ReturnType<typeof createStreamPartState>;
 }
 export function createStreamLogState(): StreamLogState {
   return {
-    modelResponding: false,
+    activity: new ModelActivity(),
     parts: createStreamPartState(),
   };
 }
@@ -21,6 +22,6 @@ export function discardActiveStream(
   completeActiveStream(state);
 }
 export function completeActiveStream(state: StreamLogState) {
-  state.modelResponding = false;
+  state.activity = new ModelActivity();
   state.parts = createStreamPartState();
 }

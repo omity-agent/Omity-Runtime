@@ -44,6 +44,7 @@ export async function waitIfPaused(ctx: HostContext, run: ActiveRun) {
       throw new CanceledRunError(localize("runtime:pause.runCancelled"));
     }
     if (control === "running" || control === "step") {
+      ctx.observer?.activity?.(ctx.sessionId, "waiting");
       setRunStatus(ctx, run, "running");
       return control;
     }

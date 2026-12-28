@@ -6,17 +6,17 @@ import { ApplicationFrame } from "./components/Application";
 import { ChatPage } from "./components/Chat/ChatPage";
 import { useSessionToolActions } from "./components/Chat/toolActions";
 import { pagePath, sessionPage, transcriptSessionId, usePageRouting } from "./route";
-import { deleteSession, pickWorkspacePath, type SessionInfo } from "./services/client";
+import { deleteSession, pickWorkspacePath } from "./services/client";
+import { sessionDirectory } from "./services/events/sessionDirectory";
 import {
   createControlChangeHandler,
   createProfileChangeHandler,
 } from "./services/interactionHandlers";
 import { useNewSession } from "./services/preparation/newSession";
-import { removeSession, useBootstrap, useUserMessages } from "./services/queries";
+import { useBootstrap, useUserMessages } from "./services/queries";
 import { recentWorkspaces } from "./services/recentWorkspaces";
 import { useForkableTranscript } from "./services/transcript/fork";
-const emptySessions: SessionInfo[] = [],
-  emptyMessages: readonly string[] = [],
+const emptyMessages: readonly string[] = [],
   emptyProfiles: string[] = [];
 type ChatPageProps = ComponentProps<typeof ChatPage>;
 export function App() {
@@ -32,7 +32,7 @@ function AuthenticatedApp() {
     { data: userMessages = emptyMessages } = useUserMessages(),
     [deletingId, setDeletingId] = useState<string>(),
     [profileChangePending, setProfileChangePending] = useState(false),
-    sessions = bootstrap.data?.sessions ?? emptySessions,
+    { sessions } = bootstrap,
     cwd = bootstrap.data?.cwd ?? "",
     {
       captureNavigation,
@@ -107,10 +107,10 @@ function AuthenticatedApp() {
       const sessionId = activeSession.id,
         canNavigate = captureNavigation(sessionPage(sessionId));
       setDeletingId(sessionId);
-      await deleteSession(sessionId).finally(() => {
+      const deletion = await deleteSession(sessionId).finally(() => {
         setDeletingId(undefined);
       });
-      removeSession(queryClient, sessionId);
+      sessionDirectory(queryClient).apply(deletion);
       if (canNavigate()) {
         navigate({ kind: "new" });
       }

@@ -3,7 +3,14 @@ import { expect, test } from "bun:test";
 import { expect as browserExpect } from "playwright/test";
 
 import { browserFixture, settleLayout } from "../scrolling/browserSession";
-import { emitState, emptyTranscript, fixtureSessions, openPreparation } from "./preparationBrowser";
+import {
+  emitState,
+  emptyTranscript,
+  fixtureSessions,
+  message,
+  nextStateId,
+  openPreparation,
+} from "./preparationBrowser";
 const browser = browserFixture();
 test("session controls follow live status and Ctrl-click upgrades a pending pause", async () => {
   const fixture = await openPreparation(browser);
@@ -49,10 +56,12 @@ test("session controls follow live status and Ctrl-click upgrades a pending paus
   await browserExpect
     .poll(() => commands)
     .toEqual([{ control: "pause" }, { control: "force_pause" }, { control: "force_pause" }]);
+  const oldSnapshot = nextStateId();
   await emitState(page, "session", working);
   await browserExpect(session.getByLabel("接收中", { exact: true })).toBeVisible();
   await browserExpect(pause).toBeEnabled();
   await emitState(page, "session", { ...working, status: "idle" });
+  await emitState(page, "restore", { sessions: fixtureSessions }, oldSnapshot);
   await browserExpect(session.getByLabel("空闲", { exact: true })).toBeVisible();
   await browserExpect(resume).toBeDisabled();
   await browserExpect(remove).toBeEnabled();
@@ -61,14 +70,13 @@ test("session controls follow live status and Ctrl-click upgrades a pending paus
 test("sync bursts during a pending transcript request schedule one later snapshot", async () => {
   const fixture = await openPreparation(browser);
   await using page = fixture.page;
-  const initial = Promise.withResolvers<void>(),
+  const initial = page.waitForRequest("**/api/sessions/working/transcript"),
     release = Promise.withResolvers<void>(),
     latest = "Changed without a new stream event";
   let reads = 0;
   await page.route("**/api/sessions/working/transcript", async (route) => {
     const revision = ++reads;
     if (revision === 1) {
-      initial.resolve();
       await release.promise;
     }
     await route.fulfill({
@@ -80,15 +88,11 @@ test("sync bursts during a pending transcript request schedule one later snapsho
     .getByRole("link", { name: "Working" })
     .click();
   try {
-    await initial.promise;
+    await initial;
     await page.evaluate(() => {
+      const sync = { data: '{"eventCursor":0,"transcriptRevision":2}', lastEventId: "0" };
       for (let index = 0; index < 3; index += 1) {
-        dispatchEvent(
-          new MessageEvent("sync", {
-            data: '{"eventCursor":0,"transcriptRevision":2}',
-            lastEventId: "0",
-          }),
-        );
+        dispatchEvent(new MessageEvent("sync", sync));
       }
     });
     await settleLayout(page);
@@ -103,50 +107,45 @@ test("sync bursts during a pending transcript request schedule one later snapsho
 test("a pending Fork does not disable another session or override its route", async () => {
   const fixture = await openPreparation(browser);
   await using page = fixture.page;
-  const started = Promise.withResolvers<void>(),
+  const sessions = page.getByRole("region", { name: "项目会话" }),
+    link = (name: string) => sessions.getByRole("link", { name }),
+    control = "**/api/sessions/branch/control",
+    materialize = "**/api/sessions/history/fork/materialize",
+    pending = page.waitForRequest(materialize),
+    applied = page.waitForResponse(control),
     release = Promise.withResolvers<void>(),
-    applied = Promise.withResolvers<void>(),
-    sessions = page.getByRole("region", { name: "项目会话" }),
-    branch = { ...fixtureSessions[1]!, id: "branch", status: "paused", title: "Branch" };
+    stateId = nextStateId(),
+    branch = { ...fixtureSessions[1]!, id: "branch", status: "paused", title: "Branch" } as const,
+    messages = [message(1, "user", "First"), message(2, "user", "Second")];
   await page.route("**/api/sessions/history/transcript", (route) =>
-    route.fulfill({
-      json: {
-        ...queuedTranscript("", 1),
-        messages: ["First question", "Second question"].map((content, index) => ({
-          content,
-          createdAt: 1,
-          id: index + 1,
-          inputId: null,
-          reasoning: "",
-          role: "user",
-          toolCalls: [],
-        })),
-        queue: [],
-      },
-    }),
+    route.fulfill({ json: { ...emptyTranscript, messages } }),
   );
-  await page.route("**/api/sessions/history/fork/materialize", async (route) => {
-    started.resolve();
+  await page.route(materialize, async (route) => {
     await release.promise;
-    await route.fulfill({ json: { session: branch } });
+    await route.fulfill({ json: { session: branch, stateId } });
   });
-  await page.route("**/api/sessions/branch/control", async (route) => {
-    await route.fulfill({ json: { control: "running" } });
-    applied.resolve();
-  });
-  await sessions.getByRole("link", { name: "History" }).click();
+  await page.route(control, (route) => route.fulfill({ json: { control: "running" } }));
+  await link("History").click();
   await page.getByRole("button", { exact: true, name: "Fork" }).click();
   await page.getByRole("button", { name: "继续持续运行" }).click();
   try {
-    await started.promise;
-    await sessions.getByRole("link", { name: "Working" }).click();
+    await pending;
+    await emitState(page, "session", { ...branch, status: "idle" });
+    await link("Working").click();
     await browserExpect(page.locator(".cm-content")).toBeEditable();
   } finally {
     release.resolve();
   }
-  await applied.promise;
+  await applied;
   await settleLayout(page);
-  await browserExpect(sessions.getByRole("link", { name: "Branch" })).toBeVisible();
+  await browserExpect(link("Branch").getByLabel("空闲")).toBeVisible();
+  await emitState(page, "deleted", { sessionId: branch.id });
+  await emitState(page, "session", branch, stateId);
+  await browserExpect(link("Branch")).toHaveCount(0);
+  const restarted = fixtureSessions.map((session) => ({ ...session, status: "idle" as const }));
+  await emitState(page, "restore", { sessions: restarted }, `${crypto.randomUUID()}:1`);
+  await emitState(page, "session", fixtureSessions[0]!);
+  await browserExpect(link("Working").getByLabel("空闲")).toBeVisible();
   await browserExpect(page).toHaveURL(/#\/sessions\/working$/u);
   expect(fixture.errors).toEqual([]);
 }, 30_000);

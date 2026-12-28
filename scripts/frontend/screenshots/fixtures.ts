@@ -53,6 +53,7 @@ const workspace = "/projects/observatory",
     },
     profiles: { available: ["review", "writing"] },
     sessions,
+    stateId: `${crypto.randomUUID()}:1`,
   },
   preparation: SessionPreparation = {
     message: "读取昨晚的导星帧，判断哪些帧的曝光超过了饱和阈值。",
