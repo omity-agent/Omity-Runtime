@@ -1,6 +1,15 @@
 import type { Database } from "bun:sqlite";
 
-import { type ConversationMessage } from "../agent/messages/conversation";
+import type { DisplayMessage } from "../contracts/transcript/records";
+import {
+  contentToText,
+  messageContentParts,
+  messageContentToText,
+  toolPartText,
+} from "../domain/conversation/content";
+import { type ConversationMessage } from "../domain/conversation/messages";
+import { messageReasoning } from "../domain/conversation/reasoning";
+import { toolOutputSnapshot } from "../domain/tools/snapshots";
 import {
   transcriptEvents,
   transcriptMessageRows,
@@ -16,17 +25,8 @@ import { decodeMessage } from "../infrastructure/database/records/transcript/mes
 import { loadReasoningTranslations } from "../infrastructure/database/records/transcript/reasoningTranslations";
 import { streamEventCursor } from "../infrastructure/database/records/transcript/streamEvents";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
-import {
-  contentToText,
-  messageContentParts,
-  messageContentToText,
-  toolPartText,
-} from "../runtime/content";
-import { messageReasoning } from "../runtime/reasoning";
-import { toolOutputSnapshot } from "../runtime/tools/snapshots";
-import type { DisplayMessage } from "./timeline";
-import { prependInstructions } from "./timeline/build/instructions";
-import { extractToolActivity } from "./timeline/tool/extraction";
+import { prependInstructions } from "./transcript/instructions";
+import { extractToolActivity } from "./transcript/toolActivity";
 export function loadTranscript(
   db: Database,
   sessionId: string,

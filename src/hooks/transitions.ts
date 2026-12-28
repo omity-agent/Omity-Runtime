@@ -2,22 +2,29 @@ import {
   type AssistantMessage,
   assistantMessage,
   type ConversationMessage,
+  type ExecutionResult,
   isLocalCall,
   localCalls,
-} from "../agent/messages/conversation";
-import type { ExecutionResult } from "../agent/toolExecution";
+} from "../domain/conversation/messages";
+import type { RunCursor, Transition } from "../domain/execution/cursor";
+import { readToolOutput, resolveOutputs } from "../domain/execution/hookOutputs";
+import {
+  type HookPlan,
+  nextToolStage,
+  originalResponse,
+  type ToolHookPlan,
+} from "../domain/execution/hookPlan";
+import type { HookQuota } from "../domain/execution/runStore";
+import type { HookRule } from "../domain/settings/hookPolicy";
 import { localize } from "../i18n/server";
-import type { RunCursor, Transition } from "../runtime/execution/actions";
-import type { HookRule } from "../types";
-import { type HookPlan, nextToolStage, originalResponse, type ToolHookPlan } from "./plan";
 import type { HookRuntime } from "./runtime";
-import { readToolOutput, resolveOutputs } from "./storage/outputs";
 
 export function advanceHooks(
   cursor: Extract<RunCursor, { kind: "hooks" }>,
   messages: ConversationMessage[],
   hooks: HookRuntime,
   runId: number,
+  quota: HookQuota,
 ): Transition {
   const { outputs } = cursor;
   let plan: HookPlan = { ...cursor.plan };
@@ -58,7 +65,13 @@ export function advanceHooks(
       }
       sourceId = call.toolCallId;
     }
-    const call = hooks.reserve(rule, sourceId, runId, resolveOutputs(outputs ?? [], messages));
+    const call = hooks.reserve(
+      quota,
+      rule,
+      sourceId,
+      runId,
+      resolveOutputs(outputs ?? [], messages),
+    );
     plan.hookIndex += 1;
     if (call) {
       return { next: { call, kind: "hook", mode: rule.mode, outputs, plan } };

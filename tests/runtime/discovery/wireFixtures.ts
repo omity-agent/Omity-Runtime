@@ -1,4 +1,4 @@
-import type { ModelToolDefinition } from "../../../src/infrastructure/mcp/tools/definitions";
+import type { ModelToolDefinition } from "../../../src/domain/tools/definitions";
 import { eventStream, modelEndpoint } from "../support/modelEndpoint";
 const models = {
   completions: "gpt-4.1",

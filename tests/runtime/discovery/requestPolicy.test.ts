@@ -4,7 +4,7 @@ import { rejects } from "node:assert/strict";
 import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
 
-import { aiModelTools } from "../../../src/agent/model/tools";
+import { aiModelTools } from "../../../src/infrastructure/model/tools";
 import { expectCaptured } from "../support/modelEndpoint";
 import { wireModel } from "./wireFixtures";
 function localTool(name: string, freeform = false) {

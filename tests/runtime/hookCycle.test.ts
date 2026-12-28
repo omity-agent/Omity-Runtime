@@ -4,11 +4,11 @@ import { MockLanguageModelV4 } from "ai/test";
 import { raceSignal } from "race-signal";
 import { z } from "zod";
 
-import { localCalls } from "../../src/agent/messages/conversation";
-import { buildTimeline } from "../../src/app/timeline";
+import { buildTimeline } from "../../src/app/frontend/timeline";
 import { loadTranscript } from "../../src/app/transcript";
-import { isHookCallId } from "../../src/hooks/storage/calls";
-import { defineTool } from "../../src/runtime/tools/contract";
+import { localCalls } from "../../src/domain/conversation/messages";
+import { defineTool } from "../../src/domain/tools/contract";
+import { isHookCallId } from "../../src/hooks/callIdentity";
 import { cleanupDatabaseDirs, required } from "../support/database";
 import { agentFixture, emptyTool, textResponse, toolResponse } from "./support/agentFixture";
 afterEach(cleanupDatabaseDirs);

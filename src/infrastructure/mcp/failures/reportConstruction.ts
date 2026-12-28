@@ -1,15 +1,15 @@
 import { uniq } from "es-toolkit";
 
-import { suppressTerminalError } from "../../../failures/output";
-import { localize } from "../../../i18n/server";
-import { collectReadableZodIssues } from "../tools/issues";
-import { createSecretFilter } from "./secretFilter";
 import {
-  type McpConnection,
   type McpFailure,
   type McpLoadDetails,
   mcpLoadDetailsSchema,
-} from "./wireFormat";
+} from "../../../failures/mcpDiagnostics";
+import { suppressTerminalError } from "../../../failures/output";
+import { localize } from "../../../i18n/server";
+import { type McpConnection } from "../configuration/connections";
+import { collectReadableZodIssues } from "../tools/issues";
+import { createSecretFilter } from "./secretFilter";
 interface FailureContext extends Omit<McpFailure, "connection" | "error" | "transportErrors"> {
   connection?: McpConnection;
   cwd?: string;

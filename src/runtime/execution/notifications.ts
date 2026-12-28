@@ -1,7 +1,7 @@
 import { once } from "node:events";
 
+import type { ControlCommand } from "../../domain/session/control";
 import { localize } from "../../i18n/server";
-import type { ControlCommand } from "../../types";
 export class HostNotifications {
   private readonly changes = new EventTarget();
   private sequence = {};

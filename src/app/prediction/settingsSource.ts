@@ -1,3 +1,4 @@
+import { restoreSessionModel } from "../../domain/session/snapshot";
 import {
   selectSettingsProfiles,
   type SettingsContext,
@@ -10,7 +11,6 @@ import {
   readDefinitionRecord,
   readProfilesRecord,
 } from "../../infrastructure/database/records/session/metadata";
-import { restoreSessionModel } from "../../infrastructure/database/session/sessionDefinition";
 import { runTransaction } from "../../infrastructure/database/sqlite/connection";
 import type { AppRegistry } from "../registry";
 import { PredictionService } from "./service";

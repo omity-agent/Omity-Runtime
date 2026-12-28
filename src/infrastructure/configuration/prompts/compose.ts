@@ -1,13 +1,13 @@
 import { join } from "node:path";
 
+import type { AgentSettings } from "../../../domain/settings/definition";
+import type { PromptSelection } from "../../../domain/settings/promptSelection";
 import { DomainError } from "../../../failures/domain";
 import { localize } from "../../../i18n/server";
 import { abbreviateHomePath } from "../configuredPath";
 import { type PlaceholderOptions, readSettingsText } from "../placeholders";
 import type { SettingsContext } from "../settings/context";
-import type { AgentSettings } from "../settings/definition";
 import { resolveLayeredSettingsText } from "../settings/files";
-import type { PromptSelection } from "./selection";
 import { readSkillCatalog, renderSkillBlock, renderSkillIndex } from "./skillCatalog";
 export interface PromptComposition {
   kind: "submission" | "profile";

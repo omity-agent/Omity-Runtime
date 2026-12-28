@@ -1,7 +1,7 @@
 import { z } from "zod";
 
+import type { RuntimeTool } from "../../../domain/tools/contract";
 import { localize } from "../../../i18n/server";
-import type { RuntimeTool } from "../../../runtime/tools/contract";
 import { resolvePlaceholders, type SessionPlaceholders } from "../../configuration/placeholders";
 import { hasSessionDescription, sessionDescription } from "./descriptions";
 interface FreeformMcpTools {

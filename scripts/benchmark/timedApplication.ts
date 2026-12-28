@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { raceSignal } from "race-signal";
 
 import { AppController } from "../../src/app/controller";
+import { snapshotModel } from "../../src/domain/session/snapshot";
 import { sessionPaths } from "../../src/infrastructure/configuration/sessionPaths";
 import {
   type SettingsContext,
   settingsProfileNames,
 } from "../../src/infrastructure/configuration/settings/context";
 import { AgentDatabase } from "../../src/infrastructure/database/agentDatabase";
-import { snapshotModel } from "../../src/infrastructure/database/session/sessionDefinition";
 import type { TypicalHistory } from "./historyFixture";
 import { RoundtripCapture } from "./timing/roundtripCapture";
 import type { LatencyProfile } from "./typicalProfile";

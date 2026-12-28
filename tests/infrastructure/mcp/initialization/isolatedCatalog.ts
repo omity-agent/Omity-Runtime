@@ -1,10 +1,10 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
+import type { RuntimeTool } from "../../../../src/domain/tools/contract";
 import { Logger } from "../../../../src/infrastructure/logging/logger";
 import { McpLoadError } from "../../../../src/infrastructure/mcp/failures/reportConstruction";
 import { loadMcp } from "../../../../src/infrastructure/mcp/tools/catalog";
-import type { RuntimeTool } from "../../../../src/runtime/tools/contract";
 import { createTestDirectory } from "../../../support/artifacts";
 import { fixtureDiagnosticLimits } from "../../../support/builtins";
 import { testProfiles, writeFixtureYaml } from "../../../support/configuration";

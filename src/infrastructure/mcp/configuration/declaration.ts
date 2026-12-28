@@ -1,7 +1,7 @@
 import { z } from "zod";
 
+import { emptyAs } from "../../../domain/settings/fieldSchemas";
 import { localize } from "../../../i18n/server";
-import { emptyAs } from "../../configuration/settings/fieldSchemas";
 import { builtInPreferencesSchema } from "../../toolbox/metadata";
 import { mcpServerSchema, normalizeMcpServers } from "./connections";
 const nonEmpty = z.string().min(1),

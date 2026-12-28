@@ -1,4 +1,4 @@
-import type { TimelineMessage } from "../../../../timeline";
+import type { TimelineMessage } from "../../../timeline";
 import { Body } from "../../Transcript/Body";
 import { CopyButton } from "./CopyButton";
 import { ForkButton } from "./ForkButton";

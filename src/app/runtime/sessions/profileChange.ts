@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 
+import { refreshSessionDefinition } from "../../../domain/session/snapshot";
 import {
   prioritizeSettingsProfile,
   selectSettingsProfiles,
@@ -9,7 +10,6 @@ import {
 import { loadSettings } from "../../../infrastructure/configuration/settings/load";
 import { readDefinitionRecord } from "../../../infrastructure/database/records/session/metadata";
 import { writeSessionConfigurationRecord } from "../../../infrastructure/database/records/session/sessionConfiguration";
-import { refreshSessionDefinition } from "../../../infrastructure/database/session/sessionDefinition";
 import type { RegisteredSession } from "../../registry";
 export function storeSessionProfile(
   db: Database,

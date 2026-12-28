@@ -12,15 +12,15 @@ const [
   largeOutput,
   tokenizer,
 ] = await Promise.all([
-  import("../../../src/agent/messages/encode"),
-  import("../../../src/agent/messages/decode"),
-  import("../../../src/agent/model/provider"),
-  import("../../../src/agent/model/request"),
-  import("../../../src/fileLinks/messageSources"),
+  import("../../../src/infrastructure/model/messages/encode"),
+  import("../../../src/infrastructure/model/messages/decode"),
+  import("../../../src/infrastructure/model/provider"),
+  import("../../../src/infrastructure/model/request"),
+  import("../../../src/infrastructure/database/indexing/messageSources"),
   import("../../../src/infrastructure/database/records/transcript/messages/sync"),
   import("../../../src/runtime/stream/model"),
-  import("../../../src/runtime/tools/redirect"),
-  import("../../../src/runtime/tokenizer"),
+  import("../../../src/infrastructure/toolbox/largeOutput"),
+  import("../../../src/domain/conversation/tokenizer"),
 ]);
 export class FunctionTracing {
   private readonly restorations: { mockRestore: () => void }[] = [];

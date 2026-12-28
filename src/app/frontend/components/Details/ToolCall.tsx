@@ -2,13 +2,13 @@ import { Wrench } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
+import { toolPartText } from "../../../../domain/conversation/content";
+import type { ToolOutputSnapshot } from "../../../../domain/conversation/toolContent";
 import { formatToolInput } from "../../../../fileLinks/toolInput";
 import type { FilePathMatch } from "../../../../fileLinks/types";
-import { toolPartText } from "../../../../runtime/content";
-import type { ToolOutputSnapshot } from "../../../../types";
-import { canCancelToolCall, type TimelinePart } from "../../../timeline";
-import { linksInRange } from "../../../timeline/build/fileLinks";
 import { formatTokens } from "../../presentation/tokenUnits";
+import { canCancelToolCall, type TimelinePart } from "../../timeline";
+import { linksInRange } from "../../timeline/build/fileLinks";
 import { CopyButton } from "../Chat/messages/CopyButton";
 import { ForkButton } from "../Chat/messages/ForkButton";
 import { HighlightedCode } from "../HighlightedCode";

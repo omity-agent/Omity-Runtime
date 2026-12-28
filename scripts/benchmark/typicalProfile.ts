@@ -4,11 +4,8 @@ import { join } from "node:path";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
 
+import { parseAgentSettings, parseModelSettings } from "../../src/domain/settings/schema";
 import { createSettingsContext } from "../../src/infrastructure/configuration/settings/context";
-import {
-  parseAgentSettings,
-  parseModelSettings,
-} from "../../src/infrastructure/configuration/settings/schema";
 const positive = z.number().int().positive(),
   contextSchema = z
     .strictObject({

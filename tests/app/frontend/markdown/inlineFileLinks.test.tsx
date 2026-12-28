@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { FileLinkProvider } from "../../../../src/app/frontend/components/FileLink/context";
 import { MarkdownView } from "../../../../src/app/frontend/components/Markdown";
 import { i18nReady } from "../../../../src/app/frontend/i18n";
-import { streamTimelineMessages } from "../../../../src/app/timeline/streamEvents";
+import { streamTimelineMessages } from "../../../../src/app/frontend/timeline/streamEvents";
 import { elementAttributes } from "../elementAttributes";
 const linkCases = ["“src/demo(1).ts”", "`src/demo(1).ts`"].map((text) => {
   const path = "src/demo(1).ts",

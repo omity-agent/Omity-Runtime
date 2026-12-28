@@ -1,21 +1,23 @@
-import type { createAgent } from "../agent";
+import type { Agent } from "../agent/contract";
+import type { ModelRetryWarning } from "../domain/execution/retryWarning";
+import type { RunStore } from "../domain/execution/runStore";
+import type { RunLogger } from "../domain/logging";
+import type { HostActivity } from "../domain/session/control";
+import type { Settings } from "../domain/settings/definition";
 import type { ErrorDetails } from "../failures/details";
-import type { AgentDatabase } from "../infrastructure/database/agentDatabase";
-import type { Logger } from "../infrastructure/logging/logger";
-import type { BrowserWarning, HostActivity, Settings } from "../types";
 import type { HostNotifications } from "./execution/notifications";
 export interface HostObserver {
   activity?: (sessionId: string, status: HostActivity) => void;
   changed?: (sessionId: string) => void;
   failure?: (sessionId: string, error: ErrorDetails) => void;
   token?: (sessionId: string, inputId: number, text: string) => void;
-  warning?: (sessionId: string, warning: BrowserWarning) => void;
+  warning?: (sessionId: string, warning: ModelRetryWarning) => void;
 }
 export interface HostContext {
   controller: AbortController;
-  db: AgentDatabase;
-  agent: ReturnType<typeof createAgent>;
-  logger: Logger;
+  db: RunStore;
+  agent: Agent;
+  logger: RunLogger;
   notifications: HostNotifications;
   observer?: HostObserver;
   sessionId: string;

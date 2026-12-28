@@ -1,11 +1,11 @@
 import type { Database } from "bun:sqlite";
 
-import { localCalls } from "../../agent/messages/conversation";
+import { contentToText, messageContentToText } from "../../domain/conversation/content";
+import { localCalls } from "../../domain/conversation/messages";
+import { countTokens } from "../../domain/conversation/tokenizer";
 import { localize } from "../../i18n/server";
 import { decodeMessage } from "../../infrastructure/database/records/transcript/messages/serialization";
 import { queryAll } from "../../infrastructure/database/sqlite/connection";
-import { contentToText, messageContentToText } from "../../runtime/content";
-import { countTokens } from "../../runtime/tokenizer";
 interface MessageRow {
   created_at: number;
   message_json: string;

@@ -1,9 +1,12 @@
-import { type ConversationMessage, userMessage } from "../agent/messages/conversation";
-import { agentPlan } from "../hooks/plan";
+import {
+  type ConversationMessage,
+  inputMessageId,
+  userMessage,
+} from "../domain/conversation/messages";
+import type { RunCursor } from "../domain/execution/cursor";
+import { agentPlan } from "../domain/execution/hookPlan";
 import { localize } from "../i18n/server";
-import { inputMessageId } from "../infrastructure/database/records/transcript/messages/history";
 import type { HostContext } from "./context";
-import type { RunCursor } from "./execution/actions";
 import type { ActiveRun } from "./run";
 
 export function acceptInputs(

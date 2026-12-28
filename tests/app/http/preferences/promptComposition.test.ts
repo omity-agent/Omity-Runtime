@@ -3,7 +3,7 @@ import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { sessionOptionsSchema } from "../../../../src/app/contracts/results";
+import { sessionOptionsSchema } from "../../../../src/contracts/results";
 import { abbreviateHomePath } from "../../../../src/infrastructure/configuration/configuredPath";
 import { readDefinitionRecord } from "../../../../src/infrastructure/database/records/session/metadata";
 import { containingItems, partialObject } from "../../../support/asymmetric";

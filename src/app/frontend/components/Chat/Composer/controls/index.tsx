@@ -2,9 +2,9 @@ import { BrushCleaning, Trash2 } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { PlaybackControl, SessionStatus } from "../../../../../../types";
-import type { TokenUsage } from "../../../../../timeline";
+import type { PlaybackControl, SessionStatus } from "../../../../../../domain/session/control";
 import { clearTemporaryFiles } from "../../../../services/client";
+import type { TokenUsage } from "../../../../timeline";
 import { ContextUsage } from "../../ContextUsage";
 import { ActionPanel } from "./ActionPanel";
 import { ConfirmAction } from "./ConfirmAction";

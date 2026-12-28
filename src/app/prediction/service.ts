@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 
+import type { Settings } from "../../domain/settings/definition";
 import { localize } from "../../i18n/server";
 import {
   readPredictionContext,
@@ -7,7 +8,6 @@ import {
   writePredictionRecord,
 } from "../../infrastructure/database/records/session/inputForecast";
 import { runTransaction } from "../../infrastructure/database/sqlite/connection";
-import type { Settings } from "../../types";
 import { requestCandidates } from "./requestCandidates";
 import { loadPredictionSnapshot, type PredictionSample } from "./samples";
 import { PredictionExamples, type PredictionSettings } from "./selectExamples";

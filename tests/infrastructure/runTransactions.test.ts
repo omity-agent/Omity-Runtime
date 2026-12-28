@@ -1,11 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { assistantMessage } from "../../src/agent/messages/conversation";
-import {
-  readProgress,
-  saveProgress,
-} from "../../src/infrastructure/database/records/execution/runs/progress";
+import { assistantMessage } from "../../src/domain/conversation/messages";
 import {
   cleanupDatabaseDirs,
   makeDatabases,
@@ -43,8 +39,8 @@ test("stale progress cannot publish messages over a competing commit", async () 
   const item = required(db.nextInput("target")),
     { runId } = item;
   db.consumeInputs("target", [item], { next: { kind: "model" }, runId, version: 0 });
-  const { version } = required(readProgress(db.db, runId));
-  saveProgress(other.db, "target", {
+  const { version } = required(db.readProgress(runId));
+  other.saveProgress("target", {
     next: { kind: "model", outputs: [{ output: "kept", structuredOutput: { value: 1 } }] },
     runId,
     version,
@@ -59,9 +55,26 @@ test("stale progress cannot publish messages over a competing commit", async () 
     }),
   );
   expect(db.history("target").map((m) => m.content)).toEqual(["hello"]);
-  const saved = required(readProgress(db.db, runId));
+  const saved = required(db.readProgress(runId));
   saved.action.outputs?.pop();
-  expect(readProgress(db.db, runId)?.action.outputs).toEqual([
+  expect(db.readProgress(runId)?.action.outputs).toEqual([
     { output: "kept", structuredOutput: { value: 1 } },
   ]);
+});
+
+test("a rejected hook checkpoint does not consume the session quota", () => {
+  using db = makeDb();
+  db.createSession("target", workspace);
+  db.appendUser("target", "hello");
+  const { runId } = required(db.nextInput("target"));
+  const advance = (version: number) =>
+    db.planHooks("target", runId, version, (quota) => ({
+      next: quota.consume("before", 1)
+        ? { kind: "model" }
+        : { kind: "done", finalMessageId: "exhausted" },
+    }));
+  expect(() => advance(1)).toThrow();
+  expect(db.readProgress(runId)).toBeUndefined();
+  expect(advance(0).next.kind).toBe("model");
+  expect(advance(1).next.kind).toBe("done");
 });

@@ -1,10 +1,12 @@
-import type { FileLinkAction } from "../../../fileLinks/types";
-import type { ControlCommand, Settings } from "../../../types";
-import type { PendingAttachment } from "../../attachments/contract";
-import { submissionForm } from "../../attachments/submission";
-import type { ForkPoint } from "../../contracts/commands";
+import type { ForkPoint } from "../../../contracts/commands";
+import {
+  type InitialSessionState,
+  type PendingAttachment,
+  submissionForm,
+} from "../../../contracts/composition/submission";
 import {
   activatedFileResponseSchema,
+  type BootstrapResponse,
   bootstrapResponseSchema,
   cleanupResponseSchema,
   controlResponseSchema,
@@ -19,14 +21,15 @@ import {
   transcriptResponseSchema,
   userMessagesResponseSchema,
   workspaceResponseSchema,
-} from "../../contracts/results";
-import type { InitialSessionState } from "../../initialState";
-import type { ReasoningTranslation } from "../../timeline";
-import { transcriptHistoryHeader } from "../../timeline/contracts/records";
+} from "../../../contracts/results";
+import { transcriptHistoryHeader } from "../../../contracts/transcript/records";
+import type { ControlCommand } from "../../../domain/session/control";
+import type { FileLinkAction } from "../../../fileLinks/types";
+import type { ReasoningTranslation } from "../timeline";
 import { api, request } from "./httpTransport";
-export type { SessionInfo } from "../../sessionState";
+export type { SessionInfo } from "../../../contracts/events";
 const sessions = api.sessions[":sessionId"];
-export type FrontendSettings = Settings["frontend"];
+export type FrontendSettings = BootstrapResponse["frontend"];
 export async function bootstrap(signal?: AbortSignal) {
   return request(api.bootstrap.$get({}, { init: { signal } }), bootstrapResponseSchema);
 }

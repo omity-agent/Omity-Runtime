@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { HighlightedCode } from "../../../../src/app/frontend/components/HighlightedCode";
 import { Transcript } from "../../../../src/app/frontend/components/Transcript";
 import { i18nReady } from "../../../../src/app/frontend/i18n";
-import type { TimelineMessage } from "../../../../src/app/timeline";
+import type { TimelineMessage } from "../../../../src/app/frontend/timeline";
 declare global {
   interface Window {
     scrolling: { advance: () => void; revision: number };

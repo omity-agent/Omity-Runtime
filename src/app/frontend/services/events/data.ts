@@ -1,4 +1,3 @@
-import { streamEventSchema } from "../../../../types";
 import {
   deletedEventSchema,
   sessionFailureSchema,
@@ -6,8 +5,9 @@ import {
   sessionsEventSchema,
   stateIdSchema,
   syncEventSchema,
-  warningEventSchema,
-} from "../../../events/contracts";
+} from "../../../../contracts/events";
+import { warningEventSchema } from "../../../../domain/execution/retryWarning";
+import { streamEventSchema } from "../../../../domain/execution/streamEvent";
 import { localize } from "../../i18n";
 import type { z } from "../validation";
 export function readSessionsEvent(event: Event) {

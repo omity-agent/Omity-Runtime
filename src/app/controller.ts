@@ -1,16 +1,17 @@
 import { once } from "es-toolkit";
 
+import type { ForkPoint } from "../contracts/commands";
+import type { MessageSubmission, SessionSubmission } from "../contracts/composition/submission";
+import { type ControlCommand, isRunningStatus } from "../domain/session/control";
+import { type AppSettings } from "../domain/settings/definition";
 import { sessionProfileBusy } from "../failures/rejections";
 import type { FileLinkAction } from "../fileLinks/types";
 import type { SettingsContext } from "../infrastructure/configuration/settings/context";
 import type { AgentDatabase } from "../infrastructure/database/agentDatabase";
 import { requestControlRecord } from "../infrastructure/database/records/execution/control";
 import { AskUserRuntime } from "../infrastructure/toolbox/runtime";
-import { type AppSettings, type ControlCommand, isRunningStatus } from "../types";
-import type { MessageSubmission, SessionSubmission } from "./attachments/contract";
 import { enqueueMessageWithAttachments } from "./attachments/message";
 import { DraftStorage } from "./composition/draftStorage";
-import type { ForkPoint } from "./contracts/commands";
 import { AppEvents } from "./events";
 import { controllerSessionInfo, createControllerHosts } from "./hostCoordination";
 import type { AppHosts } from "./hosts";

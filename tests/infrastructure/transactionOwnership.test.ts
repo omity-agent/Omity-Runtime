@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 
+import { contentToText } from "../../src/domain/conversation/content";
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
-import { contentToText } from "../../src/runtime/content";
 import { cleanupDatabaseDirs, makeDatabases, required, workspace } from "../support/database";
 afterEach(cleanupDatabaseDirs);
 test("SQLite enforces input claims and nested rollback boundaries", () => {

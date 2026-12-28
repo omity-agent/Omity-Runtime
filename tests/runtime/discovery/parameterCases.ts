@@ -1,4 +1,4 @@
-import type { ModelToolDefinition } from "../../../src/infrastructure/mcp/tools/definitions";
+import type { ModelToolDefinition } from "../../../src/domain/tools/definitions";
 type ParameterSchema = ModelToolDefinition["inputSchema"];
 export function objectParameters(
   properties: NonNullable<ParameterSchema["properties"]>,

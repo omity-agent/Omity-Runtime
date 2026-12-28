@@ -3,11 +3,14 @@ import type { Database } from "bun:sqlite";
 import { and, eq, lt, ne, type SQL, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
+import type { Control } from "../../../../domain/session/control";
+import {
+  emptySessionDefinition,
+  type SessionDefinition,
+} from "../../../../domain/session/snapshot";
 import { sessionConflict, sessionNotFound } from "../../../../failures/rejections";
 import { localize } from "../../../../i18n/server";
-import type { Control } from "../../../../types";
 import { inputs, sessions } from "../../schema";
-import { emptySessionDefinition, type SessionDefinition } from "../../session/sessionDefinition";
 import { sessionDatabase } from "../../sqlite/connection";
 const statements = new WeakMap<Database, ReturnType<typeof prepareSessionStatements>>();
 export function createSessionRecord(

@@ -2,7 +2,7 @@ import { GitFork } from "lucide-react";
 import { createContext, useCallback, useContext } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ForkPoint } from "../../../../contracts/commands";
+import type { ForkPoint } from "../../../../../contracts/commands";
 import { reportPromiseErrors } from "../../../services/errors";
 import { IconButton } from "../../ui";
 export interface ForkActions {

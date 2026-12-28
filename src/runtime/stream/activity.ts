@@ -1,6 +1,5 @@
-import type { ModelStreamEvent } from "../../agent/model/request";
-import { hasModelContent } from "../../agent/model/request/race";
-import type { HostActivity } from "../../types";
+import { hasModelContent, type ModelStreamEvent } from "../../domain/execution/modelStream";
+import type { HostActivity } from "../../domain/session/control";
 import type { HostContext } from "../context";
 type ActivityContext = Pick<HostContext, "observer" | "sessionId">;
 export class ModelActivity {

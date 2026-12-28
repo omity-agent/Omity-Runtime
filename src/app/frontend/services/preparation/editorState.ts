@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 
-import { claimShortId } from "../../../../infrastructure/randomId";
-import { type AttachmentSettings, initialAttachmentTexts } from "../../../attachments/contract";
+import {
+  type AttachmentSettings,
+  initialAttachmentTexts,
+} from "../../../../contracts/composition/attachments";
 import {
   type EditablePair,
   emptyPreparation,
   type SessionPreparation,
-} from "../../../composition/preparation";
-import type { InitialMessagePair } from "../../../initialState";
+} from "../../../../contracts/composition/preparation";
+import type { InitialMessagePair } from "../../../../contracts/composition/submission";
+import { claimShortId } from "../../../../domain/session/shortId";
 import { usePendingAttachments } from "../drafts/pendingAttachments";
 import { nextDraftRevision, useDraftPersistence } from "../drafts/persistence";
 import { reportPromiseErrors } from "../errors";

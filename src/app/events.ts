@@ -1,10 +1,10 @@
 import type { Context } from "hono";
 
+import type { SessionFailure, SessionInfo, SyncPoint } from "../contracts/events";
+import type { ModelRetryWarning } from "../domain/execution/retryWarning";
+import type { StreamEvent } from "../domain/execution/streamEvent";
 import { ContentChannel } from "./events/contentChannel";
-import type { BrowserWarning, SessionFailure, SyncPoint } from "./events/contracts";
 import { StateChannel } from "./events/stateChannel";
-import type { SessionInfo } from "./sessionState";
-import type { DisplayEvent } from "./timeline";
 export class AppEvents {
   private readonly content = new ContentChannel();
   private readonly state = new StateChannel();
@@ -20,7 +20,7 @@ export class AppEvents {
   notifyUserMessages() {
     this.state.notifyUserMessages();
   }
-  notifyWarning(warning: BrowserWarning) {
+  notifyWarning(warning: ModelRetryWarning) {
     this.state.notifyWarning(warning);
   }
   notifyFailure(failure: SessionFailure) {
@@ -29,7 +29,7 @@ export class AppEvents {
   invalidateTranscript(sessionId: string, point: SyncPoint) {
     this.content.invalidate(sessionId, point);
   }
-  notifyTranscript(sessionId: string, event: DisplayEvent) {
+  notifyTranscript(sessionId: string, event: StreamEvent) {
     this.content.notify(sessionId, event);
   }
   streamState(c: Context, getSessions: () => SessionInfo[]) {

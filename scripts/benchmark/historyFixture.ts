@@ -8,9 +8,9 @@ import {
   type ConversationMessage,
   toolMessage,
   userMessage,
-} from "../../src/agent/messages/conversation";
-import type { ModelToolDefinition } from "../../src/infrastructure/mcp/tools/definitions";
-import { countTokens } from "../../src/runtime/tokenizer";
+} from "../../src/domain/conversation/messages";
+import { countTokens } from "../../src/domain/conversation/tokenizer";
+import type { ModelToolDefinition } from "../../src/domain/tools/definitions";
 import type { TypicalContext } from "./typicalProfile";
 function syntheticText(tokens: number) {
   assert.ok(Number.isSafeInteger(tokens) && tokens >= 0, "合成文本的 token 数无效");

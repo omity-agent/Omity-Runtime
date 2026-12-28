@@ -1,3 +1,4 @@
+import type { SessionInfo } from "../contracts/events";
 import type { AgentDatabase } from "../infrastructure/database/agentDatabase";
 import {
   type ReasoningTranslation,
@@ -6,7 +7,6 @@ import {
 import { TranscriptFeed } from "./contentFeed";
 import type { AppEvents } from "./events";
 import type { AppRegistry, RegisteredSession } from "./registry";
-import type { SessionInfo } from "./sessionState";
 import { UserMessageHistory } from "./userMessages";
 export class ObservedSessions {
   readonly transcript: TranscriptFeed;

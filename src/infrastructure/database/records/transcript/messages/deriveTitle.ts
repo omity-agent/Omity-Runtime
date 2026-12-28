@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 
 import { z } from "zod";
 
-import { conversationSchema, isLocalCall } from "../../../../../agent/messages/conversation";
+import { conversationSchema, isLocalCall } from "../../../../../domain/conversation/messages";
 import { localize } from "../../../../../i18n/server";
 import { cachedQuery } from "../../../sqlite/connection";
 export function deriveSessionTitle(db: Database, sessionId: string) {

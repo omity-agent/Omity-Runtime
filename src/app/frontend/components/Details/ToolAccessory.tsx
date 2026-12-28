@@ -3,8 +3,8 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
-import type { ToolCallPhase } from "../../../timeline";
 import { reportPromiseErrors } from "../../services/errors";
+import type { ToolCallPhase } from "../../timeline";
 import { Badge, IconButton } from "../ui";
 const accessory = css({ alignItems: "center", display: "flex", gap: "2" }),
   stopButton = css({

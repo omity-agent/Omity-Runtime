@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { assistantMessage, userMessage } from "../../../src/agent/messages/conversation";
+import { assistantMessage, userMessage } from "../../../src/domain/conversation/messages";
 import { createPredictionFixture } from "./modelFixture";
 test("a new reply replaces an in-flight prediction and all readers receive the new result", async () => {
   await using value = await createPredictionFixture(),

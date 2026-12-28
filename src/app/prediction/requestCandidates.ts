@@ -2,8 +2,11 @@ import { generateText, Output, streamText } from "ai";
 import { escape as escapeXml } from "es-toolkit";
 import { z } from "zod";
 
-import { buildConfiguredAiModel, structuredRequestOptions } from "../../agent/model/provider";
-import { raceModelStreams } from "../../agent/model/request/race";
+import {
+  buildConfiguredAiModel,
+  structuredRequestOptions,
+} from "../../infrastructure/model/provider";
+import { raceModelStreams } from "../../infrastructure/model/request/race";
 import type { PredictionSample } from "./samples";
 import type { PredictionSettings } from "./selectExamples";
 interface PredictionInput {

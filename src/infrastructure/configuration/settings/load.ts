@@ -3,22 +3,23 @@ import { resolve } from "node:path";
 
 import { isPlainObject, omit } from "es-toolkit";
 
-import type { Settings } from "../../../types";
-import { normalizeWorkspacePath, resolveConfiguredPath } from "../configuredPath";
-import { loadConfiguredHookRules } from "../hookRules";
-import { readSettingsText } from "../placeholders";
-import { composeSystemPrompt, type PromptComposition } from "../prompts/compose";
-import { safeId } from "../sessionPaths";
-import { createSettingsContext, type SettingsContext } from "./context";
-import { requireLayeredSettingsYaml, resolveLayeredSettingsText, userDataDirectory } from "./files";
-import { prepareMainSettings } from "./models";
+import type { Settings } from "../../../domain/settings/definition";
+import { prepareMainSettings } from "../../../domain/settings/models";
 import {
   omitCodexConnectionSettings,
   parseAgentSettings,
   parseAppSettings,
   parseMainSettings,
   parseModelSettings,
-} from "./schema";
+} from "../../../domain/settings/schema";
+import { normalizeWorkspacePath, resolveConfiguredPath } from "../configuredPath";
+import { loadConfiguredHookRules } from "../hooks/rules";
+import { readSettingsText } from "../placeholders";
+import { composeSystemPrompt, type PromptComposition } from "../prompts/compose";
+import { safeId } from "../sessionPaths";
+import { createSettingsContext, type SettingsContext } from "./context";
+import { userDataDirectory } from "./environment";
+import { requireLayeredSettingsYaml, resolveLayeredSettingsText } from "./files";
 interface LoadSettingsOptions {
   cwd?: string;
   prompt?: PromptComposition | { content: string; kind: "snapshot" };

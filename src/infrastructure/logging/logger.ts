@@ -2,7 +2,7 @@ import { type ConsolaInstance, createConsola, LogLevels } from "consola/basic";
 import { once } from "es-toolkit";
 import { serializeError } from "serialize-error";
 
-import type { LogLevel } from "../../types";
+import type { LogLevel } from "../../domain/logging";
 export class Logger {
   private indent = 0;
   private readonly output: ConsolaInstance;

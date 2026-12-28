@@ -1,5 +1,6 @@
+import type { SessionFailure, SessionInfo } from "../../../../contracts/events";
+import type { ModelRetryWarning } from "../../../../domain/execution/retryWarning";
 import { summarizeError } from "../../../../failures/details";
-import type { BrowserWarning, SessionFailure, SessionInfo } from "../../../events/contracts";
 import { localize } from "../../i18n";
 export function restoreSessionConsole(sessions: SessionInfo[]) {
   for (const session of sessions) {
@@ -17,7 +18,7 @@ export function reportSessionFailure(failure: SessionFailure) {
     sessionId: failure.sessionId,
   });
 }
-export function reportBrowserWarning(warning: BrowserWarning) {
+export function reportBrowserWarning(warning: ModelRetryWarning) {
   console.warn(warning.message, {
     ...warning.details,
     error: summarizeError(warning.details.error),

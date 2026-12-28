@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { sessionOptionsSchema } from "../../../../src/app/contracts/results";
+import { sessionOptionsSchema } from "../../../../src/contracts/results";
 import { readDefinitionRecord } from "../../../../src/infrastructure/database/records/session/metadata";
 import { fixtureTools } from "../../../support/builtins";
 import { writeFixtureYaml } from "../../../support/configuration";

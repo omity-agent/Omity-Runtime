@@ -1,10 +1,10 @@
 import type { Page } from "playwright";
 import { parse } from "yaml";
 
-import type { SessionPreparation } from "../../../src/app/composition/preparation";
-import type { AccessStatus } from "../../../src/app/contracts/authentication";
-import { bootstrapResponseSchema, type SessionOptions } from "../../../src/app/contracts/results";
-import type { SessionInfo } from "../../../src/app/events/contracts";
+import type { AccessStatus } from "../../../src/contracts/authentication";
+import type { SessionPreparation } from "../../../src/contracts/composition/preparation";
+import type { SessionInfo } from "../../../src/contracts/events";
+import { bootstrapResponseSchema, type SessionOptions } from "../../../src/contracts/results";
 import { localize } from "../../../src/i18n/server";
 import { observedAt, transcript } from "./alertScenario";
 export const sampleSessionId = "exposure-alert";

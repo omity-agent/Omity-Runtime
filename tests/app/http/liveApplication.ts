@@ -2,18 +2,20 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { AccessService } from "../../../src/app/access/service";
-import type { SessionSubmission } from "../../../src/app/attachments/contract";
-import { submissionForm } from "../../../src/app/attachments/submission";
-import { sessionResponseSchema } from "../../../src/app/contracts/results";
 import { AppController } from "../../../src/app/controller";
 import { createHttpServer } from "../../../src/app/http/transport";
 import { createAppMcp } from "../../../src/app/runtime/resources/toolPool";
 import { closeAppResources } from "../../../src/app/runtime/shutdown";
-import { userSettingsDirectory } from "../../../src/infrastructure/configuration/settings/files";
+import {
+  type SessionSubmission,
+  submissionForm,
+} from "../../../src/contracts/composition/submission";
+import { sessionResponseSchema } from "../../../src/contracts/results";
+import type { Settings } from "../../../src/domain/settings/definition";
+import type { McpToolSnapshot } from "../../../src/domain/tools/definitions";
+import { userSettingsDirectory } from "../../../src/infrastructure/configuration/settings/environment";
 import { loadSettings } from "../../../src/infrastructure/configuration/settings/load";
-import type { McpToolSnapshot } from "../../../src/infrastructure/mcp/tools/definitions";
 import { AskUserRuntime } from "../../../src/infrastructure/toolbox/runtime";
-import type { Settings } from "../../../src/types";
 import { eventStream } from "../../runtime/support/modelEndpoint";
 import { createTestDirectory } from "../../support/artifacts";
 import { writeTestConfiguration } from "../../support/configuration";

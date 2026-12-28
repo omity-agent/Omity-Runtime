@@ -1,13 +1,13 @@
 import { once } from "es-toolkit";
 import pMap from "p-map";
 
-import { ToolExecutions } from "../../agent/toolExecutions";
+import { ToolExecutions } from "../../agent/cancellations";
+import type { ControlCommand, HostActivity } from "../../domain/session/control";
 import { captureError, type ErrorDetails } from "../../failures/details";
 import { localize } from "../../i18n/server";
 import type { SettingsContext } from "../../infrastructure/configuration/settings/context";
 import type { AgentDatabase } from "../../infrastructure/database/agentDatabase";
 import { HostNotifications } from "../../runtime/execution/notifications";
-import type { ControlCommand, HostActivity } from "../../types";
 import type { AppMcp } from "../runtime/resources/toolPool";
 import { runSessionHost, stopAtRecoveryBoundary } from "./execution";
 import { type AppHostEvents, createHostObserver, type RunningHost } from "./observation";

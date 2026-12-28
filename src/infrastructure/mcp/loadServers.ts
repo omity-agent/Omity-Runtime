@@ -2,13 +2,13 @@ import { resolve } from "node:path";
 
 import pMap from "p-map";
 
-import type { RuntimeTool } from "../../runtime/tools/contract";
+import type { RuntimeTool } from "../../domain/tools/contract";
+import type { McpFailure } from "../../failures/mcpDiagnostics";
 import type { SettingsContext } from "../configuration/settings/context";
 import type { McpClientPool } from "./client/pool";
 import type { McpConfiguration } from "./configuration";
-import { parseMcpConnection } from "./configuration/connections";
+import { type McpConnection, parseMcpConnection } from "./configuration/connections";
 import { reportMcpFailure } from "./failures/reportConstruction";
-import type { McpConnection, McpFailure } from "./failures/wireFormat";
 import { bindServerTools } from "./tools/bindings";
 import { overrideMcpToolDescriptions } from "./tools/descriptions";
 import { configureFreeformMcpTools } from "./tools/freeform";

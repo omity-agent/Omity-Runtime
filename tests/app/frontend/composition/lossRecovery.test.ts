@@ -3,8 +3,8 @@ import { expect, test } from "bun:test";
 import { expect as browserExpect } from "playwright/test";
 import { z } from "zod";
 
-import { sessionSubmissionSchema } from "../../../../src/app/attachments/submission";
 import { i18nReady, localize } from "../../../../src/app/frontend/i18n";
+import { sessionSubmissionSchema } from "../../../../src/contracts/composition/submission";
 import { browserFixture } from "../scrolling/browserSession";
 import { fixtureSessions, nextStateId, openPreparation, projectPaths } from "./preparationBrowser";
 const browser = browserFixture();

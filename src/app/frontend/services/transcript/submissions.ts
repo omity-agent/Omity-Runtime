@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
-import type { PendingAttachment } from "../../../attachments/contract";
+import type { PendingAttachment } from "../../../../contracts/composition/submission";
 import { sendMessage } from "../client";
 import { optimisticTimelineMessage, type OptimisticUser } from "./optimistic";
 import { transcriptKey } from "./query";

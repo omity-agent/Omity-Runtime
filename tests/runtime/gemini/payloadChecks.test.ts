@@ -3,8 +3,8 @@ import { rejects } from "node:assert/strict";
 
 import { google } from "@ai-sdk/google";
 
-import { aiModelTools } from "../../../src/agent/model/tools";
-import { contentToText } from "../../../src/runtime/content";
+import { contentToText } from "../../../src/domain/conversation/content";
+import { aiModelTools } from "../../../src/infrastructure/model/tools";
 import { anyValue } from "../../support/asymmetric";
 import { expectCaptured } from "../support/modelEndpoint";
 import { echoDefinition, geminiApis, geminiWire } from "./endpointFixture";

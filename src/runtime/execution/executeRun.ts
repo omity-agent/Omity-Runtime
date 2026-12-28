@@ -1,16 +1,12 @@
-import { type ConversationMessage } from "../../agent/messages/conversation";
+import { type ConversationMessage } from "../../domain/conversation/messages";
+import { type RunCursor, type Transition } from "../../domain/execution/cursor";
+import { isRetryableModelError } from "../../failures/modelRetry";
 import { advanceHooks } from "../../hooks/transitions";
-import {
-  readProgress,
-  saveProgress,
-} from "../../infrastructure/database/records/execution/runs/progress";
-import { runTransaction } from "../../infrastructure/database/sqlite/connection";
 import { acceptInputs } from "../appends";
 import type { HostContext } from "../context";
 import { waitBeforeModelRetry } from "../retry";
 import { type ActiveRun, cancelRun, finishRun } from "../run";
-import { isRetryableModelError } from "../transientErrors";
-import { initialCursor, type RunCursor, type Transition } from "./actions";
+import { initialCursor } from "./actions";
 import { performOperation } from "./operations";
 import { pauseForStop, waitIfPaused } from "./pause";
 import { waitAfterCompletedStep } from "./step";
@@ -18,7 +14,7 @@ import { waitAfterCompletedStep } from "./step";
 export async function executeRun(ctx: HostContext, run: ActiveRun) {
   const { db, sessionId } = ctx,
     inputId = run.items[0].id,
-    saved = readProgress(db.db, run.id),
+    saved = db.readProgress(run.id),
     messages = db.history(sessionId);
   if (saved && saved.eventCursor < db.eventCursor()) {
     db.discardStreamSegment(inputId, saved.eventCursor);
@@ -73,13 +69,9 @@ export async function executeRun(ctx: HostContext, run: ActiveRun) {
     const current = cursor;
     let result: Transition;
     if (current.kind === "hooks") {
-      result = runTransaction(db.db, () => {
-        const planned = advanceHooks(current, messages, ctx.agent.hooks, run.id);
-        if (!planned.messages) {
-          saveProgress(db.db, sessionId, { next: planned.next, runId: run.id, version });
-        }
-        return planned;
-      });
+      result = db.planHooks(sessionId, run.id, version, (quota) =>
+        advanceHooks(current, messages, ctx.agent.hooks, run.id, quota),
+      );
     } else {
       try {
         const completed = await performOperation(ctx, inputId, current, messages);
@@ -101,7 +93,7 @@ export async function executeRun(ctx: HostContext, run: ActiveRun) {
         continue;
       }
       if (!result.messages) {
-        saveProgress(db.db, sessionId, { next: result.next, runId: run.id, version });
+        db.saveProgress(sessionId, { next: result.next, runId: run.id, version });
       }
     }
     if (result.messages) {

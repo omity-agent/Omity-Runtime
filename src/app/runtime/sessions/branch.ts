@@ -3,27 +3,24 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, lt, sql } from "drizzle-orm";
 
-import { localCalls } from "../../../agent/messages/conversation";
+import type { ForkPoint } from "../../../contracts/commands";
+import { completedBatchLength } from "../../../contracts/transcript/batchBoundary";
+import { contentToText } from "../../../domain/conversation/content";
+import { inputMessageId, localCalls } from "../../../domain/conversation/messages";
 import { DomainError } from "../../../failures/domain";
-import { copyHookUsage } from "../../../hooks/storage/usage";
 import { localize } from "../../../i18n/server";
+import { copyHookUsage } from "../../../infrastructure/database/records/execution/hookUsage";
 import { createRunRecord } from "../../../infrastructure/database/records/execution/runs/mutations";
 import { writeComposerDraftRecord } from "../../../infrastructure/database/records/session/composerDrafts";
 import {
   createSessionRecord,
   readDefinitionRecord,
 } from "../../../infrastructure/database/records/session/metadata";
-import {
-  inputMessageId,
-  storeMessage,
-} from "../../../infrastructure/database/records/transcript/messages/history";
+import { storeMessage } from "../../../infrastructure/database/records/transcript/messages/history";
 import { decodeMessage } from "../../../infrastructure/database/records/transcript/messages/serialization";
 import { inputs, messages } from "../../../infrastructure/database/schema";
 import { sessionDatabase } from "../../../infrastructure/database/sqlite/connection";
-import { contentToText } from "../../../runtime/content";
-import type { ForkPoint } from "../../contracts/commands";
-import { completedBatchLength } from "../../timeline/tool/batchBoundary";
-import { extractToolActivity } from "../../timeline/tool/extraction";
+import { extractToolActivity } from "../../transcript/toolActivity";
 const messageJson = sql<string>`${messages.message}`;
 export function forkConversation(
   db: Database,

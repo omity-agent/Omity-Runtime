@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import { type ConversationMessage } from "../../../agent/messages/conversation";
+import { type ConversationMessage } from "../../../domain/conversation/messages";
 import { enqueueInputRecord } from "../records/execution/queue/admission";
 import { requireSessionRecord, touchSessionRecord } from "../records/session/metadata";
 import { prepareMessageSync } from "../records/transcript/messages/sync";

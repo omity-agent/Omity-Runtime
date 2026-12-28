@@ -1,11 +1,11 @@
 import { del, get, set } from "idb-keyval";
 
-import type { PendingAttachment } from "../../../attachments/contract";
 import {
   createPreparationParser,
   emptyPreparation,
   type SessionPreparation,
-} from "../../../composition/preparation";
+} from "../../../../contracts/composition/preparation";
+import type { PendingAttachment } from "../../../../contracts/composition/submission";
 import { browserI18n } from "../../i18n";
 import { loadPreparationDraft } from "../client";
 import { z } from "../validation";

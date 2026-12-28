@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
+import { PredictionService } from "../../../src/app/prediction/service";
 import {
   assistantMessage,
   toolMessage,
   userMessage,
-} from "../../../src/agent/messages/conversation";
-import { PredictionService } from "../../../src/app/prediction/service";
+} from "../../../src/domain/conversation/messages";
 import { sessionPaths } from "../../../src/infrastructure/configuration/sessionPaths";
 import { AgentDatabase } from "../../../src/infrastructure/database/agentDatabase";
 import { removeDatabaseDirectory } from "../../../src/infrastructure/database/sqlite/connection";

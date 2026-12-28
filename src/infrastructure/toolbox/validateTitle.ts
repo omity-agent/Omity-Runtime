@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { countTokens } from "../../runtime/tokenizer";
-import { defineTool } from "../../runtime/tools/contract";
+import { countTokens } from "../../domain/conversation/tokenizer";
+import { defineTool } from "../../domain/tools/contract";
 import type { BuiltInPreferences } from "./metadata";
 export function createTitleTool(settings: NonNullable<BuiltInPreferences["update_title"]>) {
   const { title } = settings.parameters,

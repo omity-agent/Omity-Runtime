@@ -1,5 +1,5 @@
-import type { Settings } from "../../types";
-import type { MessageSubmission } from "./contract";
+import type { MessageSubmission } from "../../contracts/composition/submission";
+import type { Settings } from "../../domain/settings/definition";
 import { withSavedAttachments } from "./uploads";
 export function enqueueMessageWithAttachments(
   settings: Settings["attachments"],

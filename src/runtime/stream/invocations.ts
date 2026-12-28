@@ -1,13 +1,12 @@
-import { type ToolCall } from "../../agent/messages/conversation";
-import type { ModelStreamEvent } from "../../agent/model/request";
+import { type ToolCall } from "../../domain/conversation/messages";
+import type { ModelStreamEvent } from "../../domain/execution/modelStream";
+import type { PlainStreamEventDraft } from "../../domain/execution/streamEvent";
+import { displayToolInput, freeformCallInput, toolValueText } from "../../domain/tools/arguments";
+import { providerOutputSnapshot } from "../../domain/tools/snapshots";
 import { captureError } from "../../failures/details";
 import { localize } from "../../i18n/server";
-import { findToolStreamIdentity } from "../../infrastructure/database/records/transcript/toolStreamIdentity";
-import type { PlainStreamEventDraft } from "../../infrastructure/database/schema/streamEvent";
 import type { HostContext } from "../context";
 import type { StreamLogState } from "../stream";
-import { displayToolInput, freeformCallInput, toolValueText } from "../tools/arguments";
-import { providerOutputSnapshot } from "../tools/snapshots";
 import { toolPart } from "./parts";
 import type { TextStreamWriter } from "./textWriter";
 type InvocationContext = Pick<HostContext, "db" | "sessionId">;
@@ -31,7 +30,7 @@ export function toolStartEvents(
   name: string,
   input: () => { argumentsText: string; freeform: boolean },
 ) {
-  const existing = findToolStreamIdentity(ctx.db.db, ctx.sessionId, callId),
+  const existing = ctx.db.findToolStreamIdentity(ctx.sessionId, callId),
     identity = existing ?? { messageId: callId, partId: callId },
     events: PlainStreamEventDraft[] = [];
   if (!existing) {
@@ -148,7 +147,7 @@ export async function recordInvocation(
   }
   const identity = parts.tools.has(callId)
     ? { messageId, partId: toolPart(parts, callId).partId }
-    : findToolStreamIdentity(ctx.db.db, ctx.sessionId, callId);
+    : ctx.db.findToolStreamIdentity(ctx.sessionId, callId);
   if (!identity) {
     throw new Error(localize("runtime:stream.toolResultCallMissing", { callId }));
   }

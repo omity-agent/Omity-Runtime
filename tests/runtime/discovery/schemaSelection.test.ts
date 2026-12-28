@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { aiModelTools } from "../../../src/agent/model/tools";
+import { aiModelTools } from "../../../src/infrastructure/model/tools";
 import { partialObject } from "../../support/asymmetric";
 import { geminiApis, geminiWire } from "../gemini/endpointFixture";
 import { expectCaptured } from "../support/modelEndpoint";

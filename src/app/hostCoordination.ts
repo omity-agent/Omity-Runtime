@@ -1,7 +1,8 @@
+import type { ModelRetryWarning } from "../domain/execution/retryWarning";
+import type { AppSettings } from "../domain/settings/definition";
 import type { SettingsContext } from "../infrastructure/configuration/settings/context";
 import type { AgentDatabase } from "../infrastructure/database/agentDatabase";
 import type { AskUserRuntime } from "../infrastructure/toolbox/runtime";
-import type { AppSettings, BrowserWarning } from "../types";
 import type { AppEvents } from "./events";
 import { type AppHostEvents, AppHosts } from "./hosts";
 import type { ObservedSessions } from "./observedSessions";
@@ -24,7 +25,7 @@ function controllerHostEvents(
     failure: (sessionId, error) => {
       events.notifyFailure({ error, sessionId });
     },
-    warning: (sessionId, warning: BrowserWarning) => {
+    warning: (sessionId, warning: ModelRetryWarning) => {
       events.notifyWarning({ ...warning, details: { ...warning.details, sessionId } });
     },
   };

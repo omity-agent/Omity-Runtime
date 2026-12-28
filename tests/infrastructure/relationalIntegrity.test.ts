@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { readProgress } from "../../src/infrastructure/database/records/execution/runs/progress";
-import { contentToText } from "../../src/runtime/content";
+import { contentToText } from "../../src/domain/conversation/content";
 import { cleanupDatabaseDirs, makeDb, required, runOf, workspace } from "../support/database";
 afterEach(cleanupDatabaseDirs);
 test("database rejects cross-session input ownership and simultaneous active runs", () => {
@@ -44,7 +43,7 @@ test("deleting a session cascades run progress without touching another session"
       db.db.query<{ count: number }, []>(`SELECT count(*) AS count FROM ${table}`).get()?.count,
     ).toBe(1);
   }
-  expect(readProgress(db.db, remainingRun)?.action).toEqual({ kind: "model" });
+  expect(db.readProgress(remainingRun)?.action).toEqual({ kind: "model" });
   expect(db.db.query("PRAGMA foreign_key_check").all()).toEqual([]);
 });
 test("completed runs release recovery state while preserving pending input and history", () => {
@@ -55,7 +54,7 @@ test("completed runs release recovery state while preserving pending input and h
   db.consumeInputs("session", [item], { next: { kind: "model" }, runId: item.runId, version: 0 });
   const pending = db.appendUser("session", "next");
   db.setRunStatus(item.runId, "done");
-  expect(readProgress(db.db, item.runId)).toBeUndefined();
+  expect(db.readProgress(item.runId)).toBeUndefined();
   expect(db.history("session").map(({ content }) => contentToText(content))).toEqual(["first"]);
   expect(db.nextInput("session")).toMatchObject({
     content: "next",

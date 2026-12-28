@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import type { SessionInfo } from "../../../sessionState";
+import type { SessionInfo } from "../../../../contracts/events";
 import { answerTool, cancelTool } from "../../services/client";
 export type AskUserQuestion = NonNullable<SessionInfo["askUser"]>;
 export type AskUserAnswer =

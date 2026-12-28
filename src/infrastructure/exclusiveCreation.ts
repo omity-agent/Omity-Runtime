@@ -1,8 +1,8 @@
 import { mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { createShortId } from "../domain/session/shortId";
 import { hasErrorCode } from "../failures/thrownValues";
-import { createShortId } from "./randomId";
 async function createExclusive<T>(create: (id: string) => Promise<T>) {
   for (;;) {
     const id = createShortId();

@@ -1,5 +1,5 @@
-import { createShortId } from "../../../../infrastructure/randomId";
-import type { TimelineMessage } from "../../../timeline";
+import { createShortId } from "../../../../domain/session/shortId";
+import type { TimelineMessage } from "../../timeline";
 export interface OptimisticUser {
   content: string;
   createdAt: number;

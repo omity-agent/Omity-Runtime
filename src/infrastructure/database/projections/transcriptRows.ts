@@ -2,9 +2,9 @@ import type { Database } from "bun:sqlite";
 
 import { and, eq, gte, sql } from "drizzle-orm";
 
+import { streamEventSchema } from "../../../domain/execution/streamEvent";
 import { localize } from "../../../i18n/server";
 import { events, messages } from "../schema";
-import { streamEventSchema } from "../schema/streamEvent";
 import { sessionDatabase } from "../sqlite/connection";
 const statements = new WeakMap<Database, ReturnType<typeof prepareTranscriptRows>>();
 export function transcriptMessageRows(db: Database, sessionId: string, firstPosition = 0) {

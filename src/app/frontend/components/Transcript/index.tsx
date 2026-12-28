@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 import { Virtualizer, type VirtualizerHandle } from "virtua";
 
-import type { TimelineMessage } from "../../../timeline";
 import { transcriptWindow } from "../../presentation/preferences";
+import type { TimelineMessage } from "../../timeline";
 import { stableScrollbar } from "../Chat/layout";
 import { findLatestDetails } from "../Chat/messages/detailFocus";
 import { type ForkActions, ForkContext } from "../Chat/messages/ForkButton";

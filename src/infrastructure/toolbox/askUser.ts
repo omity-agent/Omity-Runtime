@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { defineTool, type RuntimeTool, type ToolContext } from "../../runtime/tools/contract";
+import type { AskUserRequest } from "../../domain/session/questionnaire";
+import { defineTool, type RuntimeTool, type ToolContext } from "../../domain/tools/contract";
 import type { BuiltInPreferences } from "./metadata";
-import type { AskUserRequest } from "./questionnaire";
-export type { AskUserRequest } from "./questionnaire";
+export type { AskUserRequest } from "../../domain/session/questionnaire";
 type AskUserHandler = (request: AskUserRequest, config: ToolContext) => Promise<unknown>;
 export function createAskUserTools(settings: BuiltInPreferences, handler: AskUserHandler) {
   const tools: RuntimeTool[] = [],

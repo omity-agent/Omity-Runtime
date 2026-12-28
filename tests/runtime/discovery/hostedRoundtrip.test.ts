@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
-import { localCalls, toolMessage, userMessage } from "../../../src/agent/messages/conversation";
-import { toModelMessages } from "../../../src/agent/messages/encode";
-import { streamAiModel } from "../../../src/agent/model/request";
-import { aiModelTools } from "../../../src/agent/model/tools";
 import { modelTokenUsage } from "../../../src/app/transcript";
+import { localCalls, toolMessage, userMessage } from "../../../src/domain/conversation/messages";
+import { toModelMessages } from "../../../src/infrastructure/model/messages/encode";
+import { streamAiModel } from "../../../src/infrastructure/model/request";
+import { aiModelTools } from "../../../src/infrastructure/model/tools";
 import { anyValue, containingItems, partialObject } from "../../support/asymmetric";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../../support/database";
 import {

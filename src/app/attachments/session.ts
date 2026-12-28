@@ -1,9 +1,9 @@
+import { initialAttachmentTexts } from "../../contracts/composition/attachments";
+import type { InitialMessagePair, PendingAttachment } from "../../contracts/composition/submission";
+import type { SessionDefinition } from "../../domain/session/snapshot";
+import type { Settings } from "../../domain/settings/definition";
 import type { AgentDatabase } from "../../infrastructure/database/agentDatabase";
-import type { SessionDefinition } from "../../infrastructure/database/session/sessionDefinition";
-import type { Settings } from "../../types";
-import type { InitialMessagePair } from "../initialState";
 import { createSessionStorage } from "../runtime/sessions/persistence";
-import { initialAttachmentTexts, type PendingAttachment } from "./contract";
 import { withSavedAttachments } from "./uploads";
 export function createSessionWithAttachments(options: {
   settings: Settings;

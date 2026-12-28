@@ -1,25 +1,25 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
+import { forkConversation } from "../../src/app/runtime/sessions/branch";
 import {
   type AssistantMessage,
   assistantMessage,
   toolMessage,
-} from "../../src/agent/messages/conversation";
-import { streamAiModel } from "../../src/agent/model/request";
-import { forkConversation } from "../../src/app/runtime/sessions/branch";
+} from "../../src/domain/conversation/messages";
+import {
+  emptySessionDefinition,
+  refreshSessionDefinition,
+  restoreSessionOverrides,
+} from "../../src/domain/session/snapshot";
 import { transcriptMessageRows } from "../../src/infrastructure/database/projections/transcriptRows";
 import {
   readComposerDraftRecord,
   writeComposerDraftRecord,
 } from "../../src/infrastructure/database/records/session/composerDrafts";
 import { readDefinitionRecord } from "../../src/infrastructure/database/records/session/metadata";
-import {
-  emptySessionDefinition,
-  refreshSessionDefinition,
-  restoreSessionOverrides,
-} from "../../src/infrastructure/database/session/sessionDefinition";
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
+import { streamAiModel } from "../../src/infrastructure/model/request";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../support/database";
 import { agentFixture, emptyTool } from "./support/agentFixture";
 import { modelEndpoint } from "./support/modelEndpoint";

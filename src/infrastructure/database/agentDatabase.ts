@@ -1,20 +1,28 @@
-import { type ConversationMessage } from "../../agent/messages/conversation";
+import { type ConversationMessage } from "../../domain/conversation/messages";
+import type { MessageDelta, ProgressUpdate } from "../../domain/execution/cursor";
+import type { RunStore } from "../../domain/execution/runStore";
+import type {
+  PlainStreamEventDraft,
+  StreamEvent,
+  StreamEventDraft,
+} from "../../domain/execution/streamEvent";
+import type { Control, QueuedInput, RunStatus } from "../../domain/session/control";
+import { emptySessionDefinition, type SessionDefinition } from "../../domain/session/snapshot";
 import type { ErrorDetails } from "../../failures/details";
-import type { Control, QueuedInput, RunStatus } from "../../types";
 import { syncIndexedHistory } from "./indexing/historySync";
 import { appendFileLinkStream, appendPlainStreams } from "./indexing/streamAppend";
 import { FileLinkIndexer } from "./indexing/surfaceIndexer";
 import { deleteSessionStorage, resetSessionStorage } from "./maintenance";
 import { InputSubmissionStore } from "./records/execution/acceptance";
-import { RecoverableDatabase } from "./records/execution/interruption";
 import { consumeInputBatch } from "./records/execution/queue/admission";
 import { runStatusRecord, setRunStatusRecord } from "./records/execution/runs/mutations";
-import type { ProgressUpdate } from "./records/execution/runs/progress";
+import { ExecutionStore } from "./records/execution/store";
 import {
   readToolCancellation,
   requestToolCancellation,
 } from "./records/execution/toolCancellations";
 import {
+  consumeStepControlRecord,
   createSessionRecord,
   hasSessionRecord,
   readControlRecord,
@@ -27,25 +35,16 @@ import {
   writeControlRecord,
 } from "./records/session/metadata";
 import { loadMessages } from "./records/transcript/messages/history";
-import type { MessageDelta } from "./records/transcript/messages/sync";
 import { deleteStreamSegment, streamEventCursor } from "./records/transcript/streamEvents";
-import type { PlainStreamEventDraft, StreamEvent, StreamEventDraft } from "./schema/streamEvent";
-import { emptySessionDefinition, type SessionDefinition } from "./session/sessionDefinition";
-import {
-  closeDatabase,
-  openSessionDatabase,
-  reclaimDatabasePages,
-  runTransaction,
-} from "./sqlite/connection";
+import { closeDatabase, openSessionDatabase, runTransaction } from "./sqlite/connection";
 interface DatabaseObserver {
   history?: (sessionId: string, position: number, userMessagesChanged: boolean) => void;
   stream?: (sessionId: string, event: StreamEvent) => void;
 }
-export class AgentDatabase extends RecoverableDatabase {
+export class AgentDatabase extends ExecutionStore implements RunStore {
   private observer: DatabaseObserver = {};
   private readonly fileLinks = new FileLinkIndexer(this.db);
   private readonly queueSubmissions = new InputSubmissionStore(this.db);
-  private storageReclaimPending = false;
   constructor(path: string) {
     super(openSessionDatabase(path));
   }
@@ -70,17 +69,6 @@ export class AgentDatabase extends RecoverableDatabase {
   deleteSession(sessionId: string) {
     deleteSessionStorage(this.db, sessionId);
     this.fileLinks.discardSession(sessionId);
-  }
-  requestStorageReclaim() {
-    this.storageReclaimPending = true;
-  }
-  reclaimStorageIfPending() {
-    if (!this.storageReclaimPending) {
-      return true;
-    }
-    const reclaimed = reclaimDatabasePages(this.db);
-    this.storageReclaimPending = !reclaimed;
-    return reclaimed;
   }
   createSession(
     sessionId: string,
@@ -128,6 +116,17 @@ export class AgentDatabase extends RecoverableDatabase {
       return result.discardedInputIds;
     });
     this.fileLinks.discardInputs(discarded);
+  }
+  finalizeRun(sessionId: string, runId: number, status: "done" | "canceled") {
+    runTransaction(this.db, () => {
+      this.setRunStatus(runId, status);
+      if (status === "canceled") {
+        this.setControl(sessionId, "running");
+      } else {
+        consumeStepControlRecord(this.db, sessionId);
+      }
+    });
+    this.storageReclaimPending = true;
   }
   runStatus(runId: number) {
     return runStatusRecord(this.db, runId);

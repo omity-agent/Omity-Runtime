@@ -1,10 +1,9 @@
-import type { ModelStreamEvent } from "../../agent/model/request";
 import type { pendingToolBatch } from "../../agent/toolBatch";
-import { discardProvisionalInputs } from "../../infrastructure/database/records/transcript/toolStreamIdentity";
+import { appendReasoningDelta, flushReasoning } from "../../domain/conversation/reasoning";
+import type { ModelStreamEvent } from "../../domain/execution/modelStream";
+import { freeformCallInput, toolValueText } from "../../domain/tools/arguments";
 import type { HostContext } from "../context";
-import { appendReasoningDelta, flushReasoning } from "../reasoning";
 import type { StreamLogState } from "../stream";
-import { freeformCallInput, toolValueText } from "../tools/arguments";
 import { recordInvocation, toolStartEvents } from "./invocations";
 import { sequentialPart } from "./parts";
 import type { TextStreamWriter } from "./textWriter";
@@ -20,8 +19,7 @@ export async function recordModelStreamPart(
   state.activity.receive(ctx, part);
   if (part.type === "finish") {
     const { messageId, tools } = state.parts;
-    discardProvisionalInputs(
-      ctx.db.db,
+    ctx.db.discardProvisionalInputs(
       ctx.sessionId,
       messageId,
       [...tools.values()].filter((tool) => tool.phase !== "confirmed").map((tool) => tool.partId),

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { mcpLoadDetailsSchema } from "../../../../src/infrastructure/mcp/failures/wireFormat";
+import { mcpLoadDetailsSchema } from "../../../../src/failures/mcpDiagnostics";
 import {
   anyValue,
   containingItems,

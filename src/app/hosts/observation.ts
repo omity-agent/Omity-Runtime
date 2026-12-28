@@ -1,8 +1,9 @@
-import type { ToolExecutions } from "../../agent/toolExecutions";
+import type { ToolExecutions } from "../../agent/cancellations";
+import type { ModelRetryWarning } from "../../domain/execution/retryWarning";
+import type { HostActivity } from "../../domain/session/control";
 import type { ErrorDetails } from "../../failures/details";
 import type { HostObserver } from "../../runtime/context";
 import type { HostNotifications } from "../../runtime/execution/notifications";
-import type { BrowserWarning, HostActivity } from "../../types";
 export interface RunningHost {
   activity: HostActivity;
   done: Promise<void>;
@@ -16,7 +17,7 @@ export interface AppHostEvents {
   activity: (sessionId: string, activity: HostActivity) => void;
   changed: (sessionId: string) => void;
   failure: (sessionId: string, error: ErrorDetails) => void;
-  warning: (sessionId: string, warning: BrowserWarning) => void;
+  warning: (sessionId: string, warning: ModelRetryWarning) => void;
 }
 export function createHostObserver(
   events: AppHostEvents,

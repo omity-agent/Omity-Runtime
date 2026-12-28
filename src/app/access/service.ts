@@ -3,9 +3,9 @@ import type { Database } from "bun:sqlite";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { RateLimiterMemory, RateLimiterRes } from "rate-limiter-flexible";
 
+import type { AccessStatus } from "../../contracts/authentication";
+import type { Settings } from "../../domain/settings/definition";
 import { localize } from "../../i18n/server";
-import type { Settings } from "../../types";
-import type { AccessStatus } from "../contracts/authentication";
 import { HttpError } from "../http/errors";
 import { WebAuthnCeremony } from "./ceremony";
 import { type ClientIdentity, ClientNetwork } from "./network";

@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
 
-import { claimShortId } from "../../../../infrastructure/randomId";
 import {
   attachmentIds,
   attachmentPlaceholder,
   type AttachmentSettings,
-  type PendingAttachment,
   validateAttachmentBatch,
-} from "../../../attachments/contract";
+} from "../../../../contracts/composition/attachments";
+import { type PendingAttachment } from "../../../../contracts/composition/submission";
+import { claimShortId } from "../../../../domain/session/shortId";
 import { browserI18n } from "../../i18n";
 import { reportError } from "../errors";
 const t = browserI18n.getFixedT(null, "attachments");

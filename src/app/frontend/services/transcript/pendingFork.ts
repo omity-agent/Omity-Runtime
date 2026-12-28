@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import type { PlaybackControl } from "../../../../types";
-import type { PendingAttachment } from "../../../attachments/contract";
+import type { PendingAttachment } from "../../../../contracts/composition/submission";
+import type { PlaybackControl } from "../../../../domain/session/control";
 import { localize } from "../../i18n";
 import { type ForkPage, forkPage, sessionPage, type usePageRouting } from "../../route";
 import {

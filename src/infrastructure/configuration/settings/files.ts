@@ -1,13 +1,10 @@
 import { existsSync, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import { deepmergeCustom } from "deepmerge-ts";
-import { config as loadDotenv } from "dotenv";
 import { isPlainObject as isRecord } from "es-toolkit";
 
 import { localize } from "../../../i18n/server";
-import { resolveConfiguredPath } from "../configuredPath";
 import {
   type PlaceholderOptions,
   readSettingsYamlFile,
@@ -33,27 +30,6 @@ type OverrideTransform = (value: unknown, override: unknown, directory: string) 
 interface LayeredSettingsTransforms {
   beforePlaceholders?: (value: unknown) => unknown;
   override?: OverrideTransform;
-}
-export function userDataDirectory() {
-  const configured = process.env["OMITY_HOME"];
-  return configured ? resolveConfiguredPath(process.cwd(), configured) : join(homedir(), ".omity");
-}
-function userEnvironmentPath() {
-  return join(userDataDirectory(), ".env");
-}
-export function loadUserEnvironment(path = userEnvironmentPath()) {
-  if (!existsSync(path)) {
-    return;
-  }
-  const result = loadDotenv({ override: false, path, quiet: true });
-  if (result.error) {
-    throw new Error(localize("configuration:settings.userEnvironmentLoadFailed", { path }), {
-      cause: result.error,
-    });
-  }
-}
-export function userSettingsDirectory() {
-  return join(userDataDirectory(), "settings");
 }
 export function readLayeredSettingsYaml(
   context: SettingsContext,

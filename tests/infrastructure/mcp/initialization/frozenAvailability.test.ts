@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { Logger } from "../../../../src/infrastructure/logging/logger";
 import { loadMcp, loadSessionMcp } from "../../../../src/infrastructure/mcp/tools/catalog";
-import { snapshotMcpTools } from "../../../../src/infrastructure/mcp/tools/definitions";
+import { snapshotMcpTools } from "../../../../src/infrastructure/mcp/tools/sessionTools";
 import { createTestDirectory } from "../../../support/artifacts";
 import { fixtureTools } from "../../../support/builtins";
 import { testProfiles, writeFixtureYaml } from "../../../support/configuration";

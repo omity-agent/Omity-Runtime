@@ -1,4 +1,5 @@
-import { loadConfiguredHookRules } from "../../infrastructure/configuration/hookRules";
+import type { SessionOptions } from "../../contracts/results";
+import { loadConfiguredHookRules } from "../../infrastructure/configuration/hooks/rules";
 import { readSkillCatalog } from "../../infrastructure/configuration/prompts/skillCatalog";
 import {
   prioritizeSettingsProfile,
@@ -9,7 +10,6 @@ import {
   loadModelSettings,
 } from "../../infrastructure/configuration/settings/load";
 import { readProfileToolboxOptions } from "../../infrastructure/mcp/configuration";
-import type { SessionOptions } from "../contracts/results";
 export function availableSessionOptions(
   context: SettingsContext,
   profile?: string,

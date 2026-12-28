@@ -4,7 +4,8 @@ import { isEqual } from "es-toolkit";
 import type { Context } from "hono";
 import mitt from "mitt";
 
-import type { BrowserWarning, SessionFailure, SessionInfo } from "./contracts";
+import type { SessionFailure, SessionInfo } from "../../contracts/events";
+import type { ModelRetryWarning } from "../../domain/execution/retryWarning";
 import { eventStream, type OutboundEvent } from "./stream";
 export class StateChannel {
   private readonly bus = mitt<{ broadcast: OutboundEvent }>();
@@ -28,7 +29,7 @@ export class StateChannel {
   notifyUserMessages() {
     this.bus.emit("broadcast", this.version("user-messages", {}));
   }
-  notifyWarning(warning: BrowserWarning) {
+  notifyWarning(warning: ModelRetryWarning) {
     this.bus.emit("broadcast", this.version("warning", warning));
   }
   notifyFailure(failure: SessionFailure) {

@@ -1,7 +1,7 @@
 import { isEqual } from "es-toolkit";
 import { type MouseEvent, startTransition, useCallback, useEffect, useRef, useState } from "react";
 
-import type { ForkPoint } from "../contracts/commands";
+import type { ForkPoint } from "../../contracts/commands";
 export function navigateLink(
   event: Pick<
     MouseEvent<HTMLAnchorElement>,

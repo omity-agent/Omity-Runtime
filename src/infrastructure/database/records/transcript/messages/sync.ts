@@ -1,14 +1,11 @@
 import type { Database } from "bun:sqlite";
 
-import { type ConversationMessage } from "../../../../../agent/messages/conversation";
+import { type ConversationMessage } from "../../../../../domain/conversation/messages";
+import type { MessageDelta } from "../../../../../domain/execution/cursor";
 import { transcriptMessageRows } from "../../../projections/transcriptRows";
 import { messageInputId, storePreparedMessage } from "./history";
 import { decodeMessage, messageInsert, messageTokenCount, serializeMessage } from "./serialization";
 import { messageMutations, pruneUnreferencedMessages } from "./writing";
-export interface MessageDelta {
-  position: number;
-  previous: ConversationMessage[];
-}
 export function prepareMessageDelta(
   db: Database,
   sessionId: string,

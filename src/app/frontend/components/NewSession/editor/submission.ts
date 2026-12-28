@@ -1,5 +1,8 @@
-import { initialAttachmentTexts, type PendingAttachment } from "../../../../attachments/contract";
-import type { InitialSessionState } from "../../../../initialState";
+import { initialAttachmentTexts } from "../../../../../contracts/composition/attachments";
+import type {
+  InitialSessionState,
+  PendingAttachment,
+} from "../../../../../contracts/composition/submission";
 import type { usePendingAttachments } from "../../../services/drafts/pendingAttachments";
 import { useFormSubmission } from "../../../services/drafts/useFormSubmission";
 export function useSessionCreation({

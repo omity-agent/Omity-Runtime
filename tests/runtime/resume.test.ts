@@ -2,9 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 
 import { MockLanguageModelV4 } from "ai/test";
 
-import { buildTimeline } from "../../src/app/timeline";
+import { buildTimeline } from "../../src/app/frontend/timeline";
 import { loadTranscript } from "../../src/app/transcript";
-import type { StreamEvent } from "../../src/types";
+import type { StreamEvent } from "../../src/domain/execution/streamEvent";
 import { cleanupDatabaseDirs, required } from "../support/database";
 import { agentFixture, emptyTool, textResponse, toolResponse } from "./support/agentFixture";
 afterEach(cleanupDatabaseDirs);

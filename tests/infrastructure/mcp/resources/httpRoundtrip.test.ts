@@ -4,12 +4,12 @@ import { dirname, join } from "node:path";
 
 import { z } from "zod";
 
-import { toolMessage } from "../../../../src/agent/messages/conversation";
+import { toolMessage } from "../../../../src/domain/conversation/messages";
 import { createSettingsContext } from "../../../../src/infrastructure/configuration/settings/context";
 import { Logger } from "../../../../src/infrastructure/logging/logger";
 import { McpClientPool } from "../../../../src/infrastructure/mcp/client/pool";
 import { loadServerTools } from "../../../../src/infrastructure/mcp/loadServers";
-import { redirectLargeToolOutput } from "../../../../src/runtime/tools/redirect";
+import { redirectLargeToolOutput } from "../../../../src/infrastructure/toolbox/largeOutput";
 import { fixtureDiagnosticLimits } from "../../../support/builtins";
 test.each(["modern", "legacy"] as const)(
   "%s HTTP catalog owns one connection and preserves multimodal results and tool errors",

@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 
 import type { Page } from "playwright";
 
-import type { ReasoningTranslation, TimelineMessage } from "../../../../src/app/timeline";
-import { reasoningTranslationSchema } from "../../../../src/app/timeline/contracts/records";
+import type { ReasoningTranslation, TimelineMessage } from "../../../../src/app/frontend/timeline";
+import { reasoningTranslationSchema } from "../../../../src/contracts/transcript/records";
 import { browserFixture, settleLayout } from "../scrolling/browserSession";
 const session = browserFixture({ entrypoint: resolve(import.meta.dir, "reasoningPage.html") }),
   source = "First thought.",

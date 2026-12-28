@@ -2,9 +2,10 @@ import type { Database } from "bun:sqlite";
 
 import { and, eq, sql } from "drizzle-orm";
 
+import { type ProgressUpdate } from "../../../../../domain/execution/cursor";
+import type { QueuedInput } from "../../../../../domain/session/control";
 import { DomainError } from "../../../../../failures/domain";
 import { localize } from "../../../../../i18n/server";
-import type { QueuedInput } from "../../../../../types";
 import { messages } from "../../../schema/conversation";
 import { activeRuns, inputs, runs } from "../../../schema/execution";
 import { runTransaction, sessionDatabase } from "../../../sqlite/connection";
@@ -12,7 +13,7 @@ import { touchSessionRecord } from "../../session/metadata";
 import { insertUserMessage } from "../../transcript/messages/history";
 import { insertUserBoundaryEvent } from "../../transcript/streamEvents";
 import { createRunRecord } from "../runs/mutations";
-import { type ProgressUpdate, saveProgress } from "../runs/progress";
+import { saveProgress } from "../runs/progress";
 const statements = new WeakMap<Database, ReturnType<typeof prepareAdmission>>();
 export function enqueueInputRecord(
   db: Database,

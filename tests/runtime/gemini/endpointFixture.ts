@@ -1,4 +1,4 @@
-import type { ModelToolDefinition } from "../../../src/infrastructure/mcp/tools/definitions";
+import type { ModelToolDefinition } from "../../../src/domain/tools/definitions";
 import { modelEndpoint } from "../support/modelEndpoint";
 export const geminiApis = ["interactions", "generate-content"] as const;
 export type GeminiApi = (typeof geminiApis)[number];

@@ -9,8 +9,8 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import type { ConversationEntry } from "../../../agent/messages/conversation";
-import type { StreamEventKind, StreamEventValues } from "../../../types";
+import type { ConversationEntry } from "../../../domain/conversation/messages";
+import type { StreamEventKind, StreamEventValues } from "../../../domain/execution/streamEvent";
 import { inputs } from "./execution";
 import { sessions } from "./session";
 const streamEventKinds = [

@@ -4,9 +4,9 @@ import { join, relative } from "node:path";
 import matter from "gray-matter";
 import { z } from "zod";
 
+import type { AgentSettings } from "../../../domain/settings/definition";
 import { localize } from "../../../i18n/server";
 import { abbreviateHomePath } from "../configuredPath";
-import type { AgentSettings } from "../settings/definition";
 const skillMetaSchema = z.object({
   description: z.string().min(1),
   name: z.string().min(1),

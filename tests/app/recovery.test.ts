@@ -4,11 +4,11 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { AppController } from "../../src/app/controller";
+import { emptySessionDefinition } from "../../src/domain/session/snapshot";
 import { sessionPaths } from "../../src/infrastructure/configuration/sessionPaths";
 import { settingsProfileNames } from "../../src/infrastructure/configuration/settings/context";
-import { userDataDirectory } from "../../src/infrastructure/configuration/settings/files";
+import { userDataDirectory } from "../../src/infrastructure/configuration/settings/environment";
 import { AgentDatabase } from "../../src/infrastructure/database/agentDatabase";
-import { emptySessionDefinition } from "../../src/infrastructure/database/session/sessionDefinition";
 import { createTestDirectory } from "../support/artifacts";
 import { containingText } from "../support/asymmetric";
 import { writeTestConfiguration } from "../support/configuration";

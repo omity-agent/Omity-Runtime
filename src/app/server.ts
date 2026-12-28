@@ -1,7 +1,7 @@
 import { localize } from "../i18n/server";
 import { applicationAssetPath } from "../infrastructure/applicationAssets";
 import { createSettingsContext } from "../infrastructure/configuration/settings/context";
-import { userDataDirectory } from "../infrastructure/configuration/settings/files";
+import { userDataDirectory } from "../infrastructure/configuration/settings/environment";
 import { loadAppSettings } from "../infrastructure/configuration/settings/load";
 import { AccessService } from "./access/service";
 import { AppController } from "./controller";

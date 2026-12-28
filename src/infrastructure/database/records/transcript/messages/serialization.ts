@@ -1,9 +1,9 @@
 import {
   type ConversationMessage,
   conversationSchema,
-} from "../../../../../agent/messages/conversation";
+} from "../../../../../domain/conversation/messages";
+import { countTokens } from "../../../../../domain/conversation/tokenizer";
 import { localize } from "../../../../../i18n/server";
-import { countTokens } from "../../../../../runtime/tokenizer";
 export function decodeMessage(value: string, id: string): ConversationMessage {
   return { ...conversationSchema.parse(JSON.parse(value) as unknown), id };
 }

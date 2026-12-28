@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 
+import type { SessionPreparation } from "../../../../../contracts/composition/preparation";
+import { type CapabilityOption, sessionOptionsSchema } from "../../../../../contracts/results";
 import {
   changePromptSelection,
   type PromptSelection,
-} from "../../../../../infrastructure/configuration/prompts/selection";
-import type { SessionPreparation } from "../../../../composition/preparation";
-import { type CapabilityOption, sessionOptionsSchema } from "../../../../contracts/results";
+} from "../../../../../domain/settings/promptSelection";
 import { api, request } from "../../../services/httpTransport";
 import type { useNewSessionDraft } from "../../../services/preparation/editorState";
-export type { CapabilityOption } from "../../../../contracts/results";
+export type { CapabilityOption } from "../../../../../contracts/results";
 async function readSessionOptions(profile?: string, signal?: AbortSignal) {
   return request(
     api["session-options"].$get({ query: { profile } }, { init: { signal } }),

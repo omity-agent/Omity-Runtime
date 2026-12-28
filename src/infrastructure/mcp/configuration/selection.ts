@@ -1,9 +1,9 @@
 import { isPlainObject as isRecord } from "es-toolkit";
 import { z } from "zod";
 
+import { emptyAs } from "../../../domain/settings/fieldSchemas";
 import { DomainError } from "../../../failures/domain";
 import { localize } from "../../../i18n/server";
-import { emptyAs } from "../../configuration/settings/fieldSchemas";
 import { builtInPreferencesSchema } from "../../toolbox/metadata";
 import { mcpServerSchema } from "./connections";
 const option = z.object({ enable: z.boolean(), id: z.string().min(1) }),

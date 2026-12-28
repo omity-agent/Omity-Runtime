@@ -2,9 +2,9 @@ import type { Database } from "bun:sqlite";
 
 import { and, eq, inArray, ne } from "drizzle-orm";
 
+import type { RunStatus } from "../../../../../domain/session/control";
 import type { ErrorDetails } from "../../../../../failures/details";
 import { localize } from "../../../../../i18n/server";
-import type { RunStatus } from "../../../../../types";
 import { events, fileLinkSets, runProgress } from "../../../schema";
 import { activeRuns, inputs, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";

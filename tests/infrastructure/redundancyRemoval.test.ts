@@ -1,13 +1,15 @@
 import { afterEach, expect, test } from "bun:test";
+import { join } from "node:path";
 
-import { assistantMessage } from "../../src/agent/messages/conversation";
 import { loadTranscript } from "../../src/app/transcript";
+import { assistantMessage } from "../../src/domain/conversation/messages";
 import { captureError } from "../../src/failures/details";
 import { storeMessage } from "../../src/infrastructure/database/records/transcript/messages/history";
 import {
   loadReasoningTranslations,
   storeReasoningTranslation,
 } from "../../src/infrastructure/database/records/transcript/reasoningTranslations";
+import { createTestDirectory } from "../support/artifacts";
 import {
   cleanupDatabaseDirs,
   makeDatabases,
@@ -20,12 +22,16 @@ test("stream links survive reconstruction and yield to sparse canonical message 
   const connections = makeDatabases(2);
   using db = required(connections[0]),
     resumed = required(connections[1]);
-  db.createSession("session", workspace);
+  const project = createTestDirectory("link-index"),
+    firstPath = "lib/core/types.ts",
+    secondPath = "lib/core/entries.ts";
+  await Promise.all(
+    [firstPath, secondPath].map((name) => Bun.write(join(project, name), "export {};")),
+  );
+  db.createSession("session", project);
   const inputId = db.appendUser("session", "run"),
-    firstPath = "src/fileLinks/types.ts",
-    middle = "nks/types.ts\r",
-    prefix = "plain\nsrc/fileLi",
-    secondPath = "src/fileLinks/messageSources.ts",
+    middle = firstPath.slice(6) + "\r",
+    prefix = "plain\n" + firstPath.slice(0, 6),
     suffix = `\nplain\n${secondPath}\n`,
     text = prefix + middle + suffix;
   db.consumeInput("session", required(db.nextInput("session")));
@@ -65,7 +71,7 @@ test("stream links survive reconstruction and yield to sparse canonical message 
   expect(loadTranscript(resumed.db, "session").fileLinks.map((link) => link.ownerId)).toEqual([
     "seed",
   ]);
-  db.resetSession("session", workspace);
+  db.resetSession("session", project);
   await db.syncHistory("session", [assistantMessage(secondPath, "reset")]);
   expect(loadTranscript(db.db, "session").fileLinks[0]?.ownerId).toBe("reset");
 });

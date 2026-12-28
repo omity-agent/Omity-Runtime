@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { localize } from "../../i18n/server";
-import { userDataDirectory } from "./settings/files";
+import { userDataDirectory } from "./settings/environment";
 export function databasePath(storageDirectory = userDataDirectory()) {
   return resolve(storageDirectory, "omity.sqlite");
 }

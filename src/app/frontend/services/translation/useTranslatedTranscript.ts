@@ -2,7 +2,7 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ReasoningTranslation, TimelineMessage } from "../../../timeline";
+import type { ReasoningTranslation, TimelineMessage } from "../../timeline";
 import { saveReasoningTranslation } from "../client";
 import { reportError } from "../errors";
 import { transcriptKey } from "../transcript/query";

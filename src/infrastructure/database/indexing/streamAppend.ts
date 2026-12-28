@@ -1,14 +1,14 @@
 import type { Database } from "bun:sqlite";
 
-import { readWorkspaceRecord } from "../records/session/metadata";
-import { writeFileLinkSets } from "../records/transcript/matchedFiles";
-import { insertStreamEvent } from "../records/transcript/streamEvents";
 import type {
   PlainStreamEventDraft,
   StreamEvent,
   StreamEventDraft,
   TextStreamEventDraft,
-} from "../schema/streamEvent";
+} from "../../../domain/execution/streamEvent";
+import { readWorkspaceRecord } from "../records/session/metadata";
+import { writeFileLinkSets } from "../records/transcript/matchedFiles";
+import { insertStreamEvent } from "../records/transcript/streamEvents";
 import { runTransaction } from "../sqlite/connection";
 import type { FileLinkIndexer } from "./surfaceIndexer";
 interface StreamTarget {

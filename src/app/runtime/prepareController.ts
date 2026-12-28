@@ -1,19 +1,19 @@
 import { mkdirSync } from "node:fs";
 
+import type { SessionInfo } from "../../contracts/events";
+import type { BootstrapResponse } from "../../contracts/results";
+import type { AppSettings } from "../../domain/settings/definition";
 import { databasePath } from "../../infrastructure/configuration/sessionPaths";
 import {
   availableSettingsProfiles,
   createSettingsContext,
   type SettingsContext,
 } from "../../infrastructure/configuration/settings/context";
-import { userDataDirectory } from "../../infrastructure/configuration/settings/files";
+import { userDataDirectory } from "../../infrastructure/configuration/settings/environment";
 import { loadAppSettings } from "../../infrastructure/configuration/settings/load";
 import { AgentDatabase } from "../../infrastructure/database/agentDatabase";
 import { runTransaction } from "../../infrastructure/database/sqlite/connection";
-import type { AppSettings } from "../../types";
-import type { BootstrapResponse } from "../contracts/results";
 import { AppRegistry } from "../registry";
-import type { SessionInfo } from "../sessionState";
 export interface ControllerOptions {
   settings?: AppSettings;
   settingsContext?: SettingsContext;

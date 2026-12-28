@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { createServer } from "node:net";
 
 import { captureError, summarizeError } from "../../../../src/failures/details";
+import { isRetryableModelError } from "../../../../src/failures/modelRetry";
 import type { ResolveOutboundProxy } from "../../../../src/infrastructure/network/dispatchProxied";
 import { installNetworking } from "../../../../src/infrastructure/network/installNetworking";
-import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
 import { listenLocal, startRecordingProxy } from "../localProxyFixture";
 import { responsesRequest, streamError } from "../responsesRequest";

@@ -1,10 +1,10 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 
 import { reportBrowserWarning } from "../../src/app/frontend/services/events/console";
+import type { ModelRetryWarning } from "../../src/domain/execution/retryWarning";
 import { type ErrorDetails, summarizeError } from "../../src/failures/details";
+import { isRetryableModelError } from "../../src/failures/modelRetry";
 import { transcriptInputRows } from "../../src/infrastructure/database/records/execution/queue/workItems";
-import { isRetryableModelError } from "../../src/runtime/transientErrors";
-import type { BrowserWarning } from "../../src/types";
 import { responsesRequest, socketEndpoint } from "../infrastructure/network/responsesRequest";
 import { cleanupDatabaseDirs, required } from "../support/database";
 import { agentFixture } from "./support/agentFixture";
@@ -50,7 +50,7 @@ async function runFailure(
   onRetry?: () => void,
 ) {
   const { context, model, db } = fixture,
-    warnings: BrowserWarning[] = [],
+    warnings: ModelRetryWarning[] = [],
     failures: ErrorDetails[] = [];
   using loggedError = spyOn(context.logger, "error").mockReturnValue();
   context.settings.model.maxConcurrentRequests = 1;

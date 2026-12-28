@@ -1,9 +1,9 @@
 import { omit } from "es-toolkit";
 
+import type { RuntimeTool } from "../../../domain/tools/contract";
+import { type McpToolSnapshot } from "../../../domain/tools/definitions";
 import { DomainError } from "../../../failures/domain";
 import { localize } from "../../../i18n/server";
-import type { RuntimeTool } from "../../../runtime/tools/contract";
-import type { SessionPlaceholders } from "../../configuration/placeholders";
 import { createSettingsContext, type SettingsContext } from "../../configuration/settings/context";
 import type { Logger } from "../../logging/logger";
 import { type BuiltInToolOptions, loadBuiltInTools } from "../../toolbox/loadBuiltIns";
@@ -16,16 +16,10 @@ import {
 import type { ToolboxOverrides } from "../configuration/selection";
 import { createMcpLoadError, McpLoadError, reportMcpFailure } from "../failures/reportConstruction";
 import { loadServerTools } from "../loadServers";
-import { applyMcpToolSnapshot, emptyMcp, type McpToolSnapshot } from "./definitions";
 import { renameMcpTools } from "./descriptions";
 import { sessionModelTools } from "./freeform";
-export interface LoadedMcp {
-  configuration: McpConfiguration;
-  close: () => Promise<void>;
-  freeformToolParameters: ReadonlyMap<string, string>;
-  modelTools: (session: Required<SessionPlaceholders>) => ReturnType<typeof sessionModelTools>;
-  tools: RuntimeTool[];
-}
+import { applyMcpToolSnapshot } from "./frozenTools";
+import { emptyMcp, type LoadedMcp } from "./sessionTools";
 export interface LoadMcpOptions extends BuiltInToolOptions, ToolboxOverrides {
   cwd?: string;
 }

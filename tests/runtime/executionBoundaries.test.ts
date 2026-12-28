@@ -4,7 +4,7 @@ import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { MockLanguageModelV4 } from "ai/test";
 import { raceSignal } from "race-signal";
 
-import { buildTimeline } from "../../src/app/timeline";
+import { buildTimeline } from "../../src/app/frontend/timeline";
 import { loadTranscript } from "../../src/app/transcript";
 import { localize } from "../../src/i18n/server";
 import { requestControlRecord } from "../../src/infrastructure/database/records/execution/control";

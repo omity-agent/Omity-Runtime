@@ -3,8 +3,8 @@ import { rejects } from "node:assert/strict";
 
 import { isPlainObject } from "es-toolkit";
 
-import { restrictedModelFetch } from "../../../src/agent/model/restrictedFetch";
 import { captureError } from "../../../src/failures/details";
+import { restrictedModelFetch } from "../../../src/infrastructure/model/restrictedFetch";
 import { installNetworking } from "../../../src/infrastructure/network/installNetworking";
 import { CloudflareCookieStore } from "../../../src/infrastructure/openai/cloudflareStore";
 import { createCodexConnection } from "../../../src/infrastructure/openai/oauthConnection";

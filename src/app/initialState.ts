@@ -1,7 +1,5 @@
-import { assistantMessage, userMessage } from "../agent/messages/conversation";
-import type { SessionSubmission } from "./attachments/submission";
-export type InitialSessionState = Omit<SessionSubmission, "attachments" | "profile" | "workspace">;
-export type InitialMessagePair = InitialSessionState["history"][number];
+import type { InitialMessagePair } from "../contracts/composition/submission";
+import { assistantMessage, userMessage } from "../domain/conversation/messages";
 export function initialHistory(history: InitialMessagePair[]) {
   return history.flatMap(({ user, assistant }) => [userMessage(user), assistantMessage(assistant)]);
 }

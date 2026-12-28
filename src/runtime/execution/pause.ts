@@ -1,6 +1,6 @@
 import { captureError } from "../../failures/details";
+import { findMcpStdioUnavailable } from "../../failures/mcpAvailability";
 import { localize } from "../../i18n/server";
-import { findMcpStdioUnavailable } from "../../infrastructure/mcp/client/availability";
 import { type HostContext, waitForWake } from "../context";
 import { type ActiveRun, CanceledRunError, cancelRun, pauseFailedRun, setRunStatus } from "../run";
 export function pauseForStop(ctx: HostContext, run: ActiveRun) {

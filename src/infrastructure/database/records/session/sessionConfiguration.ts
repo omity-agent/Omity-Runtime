@@ -2,9 +2,9 @@ import type { Database } from "bun:sqlite";
 
 import { and, eq, exists, not } from "drizzle-orm";
 
+import type { SessionDefinition } from "../../../../domain/session/snapshot";
 import { sessionProfileBusy } from "../../../../failures/rejections";
 import { runs, sessions } from "../../schema";
-import type { SessionDefinition } from "../../session/sessionDefinition";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { requireSessionRecord, touchSessionRecord } from "./metadata";
 export function writeSessionConfigurationRecord(

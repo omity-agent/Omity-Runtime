@@ -1,5 +1,9 @@
+import {
+  type ConversationMessage,
+  localCalls,
+  type ToolCall,
+} from "../domain/conversation/messages";
 import { localize } from "../i18n/server";
-import { type ConversationMessage, localCalls, type ToolCall } from "./messages/conversation";
 export function pendingToolBatch(messages: ConversationMessage[]): ToolCall[] {
   const request = messages.at(-1),
     calls = request?.role === "assistant" ? localCalls(request) : [];

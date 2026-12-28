@@ -1,3 +1,5 @@
+import { type InitialMessagePair } from "../../../contracts/composition/submission";
+import { emptySessionDefinition, type SessionDefinition } from "../../../domain/session/snapshot";
 import {
   resolveSessionPaths,
   sessionPaths,
@@ -6,14 +8,10 @@ import type { AgentDatabase } from "../../../infrastructure/database/agentDataba
 import { UserMessageArchive } from "../../../infrastructure/database/session/archive";
 import { initializeConversation } from "../../../infrastructure/database/session/initialConversation";
 import {
-  emptySessionDefinition,
-  type SessionDefinition,
-} from "../../../infrastructure/database/session/sessionDefinition";
-import {
   removeDatabaseDirectory,
   runTransaction,
 } from "../../../infrastructure/database/sqlite/connection";
-import { initialHistory, type InitialMessagePair } from "../../initialState";
+import { initialHistory } from "../../initialState";
 import { forkConversation } from "./branch";
 export function createSessionStorage(
   database: AgentDatabase,

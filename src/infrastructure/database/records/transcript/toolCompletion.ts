@@ -3,9 +3,9 @@ import type { Database } from "bun:sqlite";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { isPlainObject as isRecord } from "es-toolkit";
 
-import { type ConversationMessage } from "../../../../agent/messages/conversation";
+import { type ConversationMessage } from "../../../../domain/conversation/messages";
+import { toolOutputSnapshot } from "../../../../domain/tools/snapshots";
 import { localize } from "../../../../i18n/server";
-import { toolOutputSnapshot } from "../../../../runtime/tools/snapshots";
 import { events } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
 import { nextStreamEvent } from "./streamEvents";

@@ -10,9 +10,9 @@ using auth = await createOAuthFile({
   accessToken: createTestJwt({ exp: 1 }),
   refreshToken: "test-refresh-token",
 });
-const { buildAiModel } = await import("../../../src/agent/model/provider"),
+const { buildAiModel } = await import("../../../src/infrastructure/model/provider"),
   { createCodexConnection } = await import("../../../src/infrastructure/openai/oauthConnection"),
-  { restrictedModelFetch } = await import("../../../src/agent/model/restrictedFetch"),
+  { restrictedModelFetch } = await import("../../../src/infrastructure/model/restrictedFetch"),
   { McpClientPool } = await import("../../../src/infrastructure/mcp/client/pool"),
   { Logger } = await import("../../../src/infrastructure/logging/logger"),
   settings = testSettings();

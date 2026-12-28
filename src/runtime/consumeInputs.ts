@@ -1,6 +1,6 @@
+import type { QueuedInput } from "../domain/session/control";
 import { captureError } from "../failures/details";
 import { localize } from "../i18n/server";
-import type { QueuedInput } from "../types";
 import type { HostContext } from "./context";
 import { executeRun } from "./execution/executeRun";
 import { pauseForMcpUnavailable, pauseForStop, waitIfPaused } from "./execution/pause";

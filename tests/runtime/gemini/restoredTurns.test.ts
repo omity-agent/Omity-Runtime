@@ -1,12 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { localCalls, toolMessage, userMessage } from "../../../src/agent/messages/conversation";
-import { toModelMessages } from "../../../src/agent/messages/encode";
-import { type ModelStreamEvent, streamAiModel } from "../../../src/agent/model/request";
-import { aiModelTools } from "../../../src/agent/model/tools";
-import { buildTimeline } from "../../../src/app/timeline";
+import { buildTimeline } from "../../../src/app/frontend/timeline";
 import { loadTranscript } from "../../../src/app/transcript";
-import { contentToText } from "../../../src/runtime/content";
+import { contentToText } from "../../../src/domain/conversation/content";
+import { localCalls, toolMessage, userMessage } from "../../../src/domain/conversation/messages";
+import { type ModelStreamEvent } from "../../../src/domain/execution/modelStream";
+import { toModelMessages } from "../../../src/infrastructure/model/messages/encode";
+import { streamAiModel } from "../../../src/infrastructure/model/request";
+import { aiModelTools } from "../../../src/infrastructure/model/tools";
 import { containingItems } from "../../support/asymmetric";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../../support/database";
 import { echoDefinition, geminiApis, geminiWire } from "./endpointFixture";

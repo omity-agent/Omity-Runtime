@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 
-import type { ForkPoint } from "../../../contracts/commands";
-import { projectPersistedHistory } from "../../../timeline/build/persisted";
-import { batchLengthAt } from "../../../timeline/tool/batchBoundary";
+import type { ForkPoint } from "../../../../contracts/commands";
+import { batchLengthAt } from "../../../../contracts/transcript/batchBoundary";
+import { projectPersistedHistory } from "../../timeline/build/persisted";
 import { composerDraftKey, type ComposerDraftTarget } from "../composerDrafts";
 import { optimisticTimelineMessage } from "./optimistic";
 import { usePendingFork } from "./pendingFork";

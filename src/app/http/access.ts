@@ -1,14 +1,14 @@
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 
-import { localize } from "../../i18n/server";
-import type { ClientIdentity } from "../access/network";
-import { accessChallengeCookie, type AccessService, accessSessionCookie } from "../access/service";
 import {
   authenticationBody,
   registrationBody,
   registrationOptionsBody,
-} from "../contracts/authentication";
+} from "../../contracts/authentication";
+import { localize } from "../../i18n/server";
+import type { ClientIdentity } from "../access/network";
+import { accessChallengeCookie, type AccessService, accessSessionCookie } from "../access/service";
 import { HttpError } from "./errors";
 import type { requestValidation } from "./request";
 export interface AccessEnvironment {

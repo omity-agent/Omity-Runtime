@@ -2,9 +2,9 @@ import type { Database } from "bun:sqlite";
 
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 
-import { type ConversationMessage } from "../../../../agent/messages/conversation";
+import { type ConversationMessage } from "../../../../domain/conversation/messages";
+import { cancellationText, providerOutputSnapshot } from "../../../../domain/tools/snapshots";
 import { toolNotRunning } from "../../../../failures/rejections";
-import { cancellationText, providerOutputSnapshot } from "../../../../runtime/tools/snapshots";
 import { events, inputs, runs, toolCancellations } from "../../schema";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { touchSessionRecord } from "../session/metadata";

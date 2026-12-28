@@ -1,6 +1,6 @@
+import type { ModelRetryWarning } from "../domain/execution/retryWarning";
 import { captureError } from "../failures/details";
 import { localize } from "../i18n/server";
-import type { BrowserWarning } from "../types";
 import { type HostContext, waitForWake } from "./context";
 import type { ActiveRun } from "./run";
 export async function waitBeforeModelRetry(
@@ -11,7 +11,7 @@ export async function waitBeforeModelRetry(
 ) {
   ctx.observer?.activity?.(ctx.sessionId, "waiting");
   const delayMs = ctx.settings.model.retryDelayMs,
-    warning: BrowserWarning = {
+    warning: ModelRetryWarning = {
       code: "model_api_unavailable",
       details: {
         attempt,

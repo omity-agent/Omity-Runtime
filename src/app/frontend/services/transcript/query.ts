@@ -8,9 +8,9 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import type { SyncPoint } from "../../../events/contracts";
-import type { DisplayEvent } from "../../../timeline";
+import type { SyncPoint } from "../../../../contracts/events";
 import { uiBehavior } from "../../presentation/preferences";
+import type { DisplayEvent } from "../../timeline";
 import { contentEvents, loadTranscript } from "../client";
 import { reportError } from "../errors";
 import { readContentSyncEvent, readTranscriptEvent } from "../events/data";

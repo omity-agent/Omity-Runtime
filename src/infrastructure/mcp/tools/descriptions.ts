@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 
+import type { RuntimeTool } from "../../../domain/tools/contract";
 import { localize } from "../../../i18n/server";
-import type { RuntimeTool } from "../../../runtime/tools/contract";
 import { isWithin, resolveConfiguredPath } from "../../configuration/configuredPath";
 import { readSettingsText } from "../../configuration/placeholders";
 type McpToolNameOverrides = Record<string, string>;

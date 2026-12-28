@@ -1,4 +1,4 @@
-import type { TimelineMessage } from "../../../../timeline";
+import type { TimelineMessage } from "../../../timeline";
 import type { segmentTranscript } from "../segments";
 export interface MessageSpan {
   first: number;

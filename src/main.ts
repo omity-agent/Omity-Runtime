@@ -4,7 +4,7 @@ import "reflect-metadata";
 import { openBrowser } from "./app/launch";
 import { workspaceDialogProcessEnv } from "./app/workspaceDialog/bridge";
 import { localize } from "./i18n/server";
-import { loadUserEnvironment } from "./infrastructure/configuration/settings/files";
+import { loadUserEnvironment } from "./infrastructure/configuration/settings/environment";
 import { installNetworking } from "./infrastructure/network/installNetworking";
 if (process.env[workspaceDialogProcessEnv] === "1") {
   const { showNativeFolderDialog } = await import("./app/workspaceDialog/nativeFolder");

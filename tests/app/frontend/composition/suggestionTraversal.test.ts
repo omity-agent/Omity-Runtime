@@ -6,7 +6,7 @@ import { z } from "zod";
 import {
   messageSubmissionSchema,
   sessionSubmissionSchema,
-} from "../../../../src/app/attachments/submission";
+} from "../../../../src/contracts/composition/submission";
 import { browserFixture } from "../scrolling/browserSession";
 import { emitState, fixtureSessions, nextStateId, openPreparation } from "./preparationBrowser";
 const browser = browserFixture(),

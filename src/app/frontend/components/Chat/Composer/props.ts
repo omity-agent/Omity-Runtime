@@ -1,8 +1,9 @@
-import type { PlaybackControl, SessionStatus } from "../../../../../types";
-import type { AttachmentSettings, PendingAttachment } from "../../../../attachments/contract";
-import type { TokenUsage } from "../../../../timeline";
+import type { AttachmentSettings } from "../../../../../contracts/composition/attachments";
+import type { PendingAttachment } from "../../../../../contracts/composition/submission";
+import type { PlaybackControl, SessionStatus } from "../../../../../domain/session/control";
 import type { ComposerDraftTarget } from "../../../services/composerDrafts";
 import type { OptimisticUser } from "../../../services/transcript/optimistic";
+import type { TokenUsage } from "../../../timeline";
 import type { AskUserAnswer, AskUserQuestion } from "../toolActions";
 export interface ComposerProps {
   disabled: boolean;

@@ -4,11 +4,14 @@ import { once } from "es-toolkit";
 import { raceSignal } from "race-signal";
 
 import { captureError, summarizeError } from "../../../failures/details";
+import {
+  McpStdioProcessExitedError,
+  McpStdioUnavailableError,
+} from "../../../failures/mcpAvailability";
 import { localize } from "../../../i18n/server";
 import type { Logger } from "../../logging/logger";
 import type { McpConfiguration } from "../configuration";
 import type { StdioConnection } from "../configuration/connections";
-import { McpStdioProcessExitedError, McpStdioUnavailableError } from "./availability";
 import type { McpOperations } from "./protocol";
 import { type ConnectedStdioClient, connectStdioClient } from "./stdio";
 type StdioClientPolicy = Pick<McpConfiguration, "diagnostics" | "stdio">;

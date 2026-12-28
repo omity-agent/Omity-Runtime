@@ -1,6 +1,5 @@
-import { createAgent } from "../../agent";
-import type { ToolExecutions } from "../../agent/toolExecutions";
-import { HookRuntime } from "../../hooks/runtime";
+import type { ToolExecutions } from "../../agent/cancellations";
+import { restoreSessionOverrides } from "../../domain/session/snapshot";
 import { localize } from "../../i18n/server";
 import { normalizeWorkspacePath } from "../../infrastructure/configuration/configuredPath";
 import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
@@ -9,12 +8,13 @@ import {
   type SettingsContext,
 } from "../../infrastructure/configuration/settings/context";
 import { loadSettings } from "../../infrastructure/configuration/settings/load";
+import type { AgentDatabase } from "../../infrastructure/database/agentDatabase";
 import { readDefinitionRecord } from "../../infrastructure/database/records/session/metadata";
-import { restoreSessionOverrides } from "../../infrastructure/database/session/sessionDefinition";
 import { Logger } from "../../infrastructure/logging/logger";
 import type { HostContext } from "../../runtime/context";
 import { hostLoop } from "../../runtime/loop";
 import type { AppMcp } from "../runtime/resources/toolPool";
+import { createAgent } from "./createAgent";
 import type { RunningHost } from "./observation";
 export async function runSessionHost({
   db,
@@ -25,10 +25,8 @@ export async function runSessionHost({
   toolExecutions,
   workspace,
   ...runtime
-}: Pick<
-  HostContext,
-  "controller" | "db" | "notifications" | "observer" | "sessionId" | "stopping"
-> & {
+}: Pick<HostContext, "controller" | "notifications" | "observer" | "sessionId" | "stopping"> & {
+  db: AgentDatabase;
   mcp: AppMcp;
   ready: () => void;
   settingsContext: SettingsContext;
@@ -45,18 +43,12 @@ export async function runSessionHost({
     { dir: session } = resolveSessionPaths(sessionId),
     logger = new Logger(settings.logging.level),
     tools = loadedTools.modelTools({ cwd, session }),
-    hooks = new HookRuntime(
-      settings.hooks,
-      tools,
-      db.db,
-      logger,
-      sessionId,
-      cwd,
-      loadedTools.freeformToolParameters,
-      session,
-    ),
     agent = createAgent({
-      hooks,
+      cwd,
+      freeformToolParameters: loadedTools.freeformToolParameters,
+      logger,
+      session,
+      sessionId,
       settings,
       toolDefinitions: definition.prefix.tools.tools,
       toolExecutions,
@@ -67,7 +59,7 @@ export async function runSessionHost({
   await hostLoop({ ...runtime, agent, db, logger, sessionId, settings });
 }
 export function loadSessionRuntime(
-  db: HostContext["db"],
+  db: AgentDatabase,
   sessionId: string,
   workspace: string,
   baseContext: SettingsContext,

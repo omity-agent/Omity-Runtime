@@ -1,16 +1,23 @@
 import { useTranslation } from "react-i18next";
 
-import { isRunningStatus, type PlaybackControl, type SessionStatus } from "../../../../types";
-import type { AttachmentSettings, PendingAttachment } from "../../../attachments/contract";
-import type { ForkPoint } from "../../../contracts/commands";
-import type { InitialSessionState } from "../../../initialState";
-import type { TimelineMessage } from "../../../timeline";
+import type { ForkPoint } from "../../../../contracts/commands";
+import type { AttachmentSettings } from "../../../../contracts/composition/attachments";
+import type {
+  InitialSessionState,
+  PendingAttachment,
+} from "../../../../contracts/composition/submission";
+import {
+  isRunningStatus,
+  type PlaybackControl,
+  type SessionStatus,
+} from "../../../../domain/session/control";
 import type { FrontendSettings } from "../../services/client";
 import { composerDraftKey, type ComposerDraftTarget } from "../../services/composerDrafts";
 import type { useNewSessionDraft } from "../../services/preparation/editorState";
 import { usePredictions } from "../../services/queries";
 import type { OptimisticUser } from "../../services/transcript/optimistic";
 import { useTranslatedTranscript } from "../../services/translation/useTranslatedTranscript";
+import type { TimelineMessage } from "../../timeline";
 import { FileLinkProvider } from "../FileLink/context";
 import { NewSessionPage } from "../NewSession";
 import { Transcript } from "../Transcript";

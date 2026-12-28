@@ -4,16 +4,14 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
 
-import { createAgent } from "../../../src/agent";
-import { ToolExecutions } from "../../../src/agent/toolExecutions";
-import { HookRuntime } from "../../../src/hooks/runtime";
+import { ToolExecutions } from "../../../src/agent/cancellations";
+import { createAgent } from "../../../src/app/hosts/createAgent";
+import type { HookRule } from "../../../src/domain/settings/hookPolicy";
+import { defineTool, type RuntimeTool, type ToolContext } from "../../../src/domain/tools/contract";
 import { Logger } from "../../../src/infrastructure/logging/logger";
 import { processInput } from "../../../src/runtime/consumeInputs";
 import type { HostContext } from "../../../src/runtime/context";
 import { HostNotifications } from "../../../src/runtime/execution/notifications";
-import { defineTool, type ToolContext } from "../../../src/runtime/tools/contract";
-import type { RuntimeTool } from "../../../src/runtime/tools/contract";
-import type { HookRule } from "../../../src/types";
 import { testSettings } from "../../support/configuration";
 import { makeDb, required, workspace } from "../../support/database";
 export function agentFixture({
@@ -40,18 +38,12 @@ export function agentFixture({
     executions = new ToolExecutions({
       cancellationRequested: (callId) => db.toolCancellation(sessionId, callId),
     }),
-    hooks = new HookRuntime(
-      settings.hooks,
-      tools,
-      db.db,
-      logger,
-      sessionId,
-      workspace,
-      freeformToolParameters,
-    ),
     agent = createAgent({
-      hooks,
+      cwd: workspace,
+      freeformToolParameters,
+      logger,
       model,
+      sessionId,
       settings,
       toolExecutions: executions,
       tools,

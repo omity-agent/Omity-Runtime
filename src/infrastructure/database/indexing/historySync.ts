@@ -1,8 +1,8 @@
 import type { Database } from "bun:sqlite";
 
-import { type ConversationMessage } from "../../../agent/messages/conversation";
-import { messageFileLinkSources } from "../../../fileLinks/messageSources";
-import { type ProgressUpdate, saveProgress } from "../records/execution/runs/progress";
+import { type ConversationMessage } from "../../../domain/conversation/messages";
+import { type MessageDelta, type ProgressUpdate } from "../../../domain/execution/cursor";
+import { saveProgress } from "../records/execution/runs/progress";
 import { clearCompletedCancellations } from "../records/execution/toolCancellations";
 import { touchSessionRecord } from "../records/session/metadata";
 import {
@@ -10,13 +10,10 @@ import {
   clearStreamLinks,
   writeFileLinkSets,
 } from "../records/transcript/matchedFiles";
-import {
-  type MessageDelta,
-  prepareMessageDelta,
-  prepareMessageSync,
-} from "../records/transcript/messages/sync";
+import { prepareMessageDelta, prepareMessageSync } from "../records/transcript/messages/sync";
 import { finishToolStreams } from "../records/transcript/toolCompletion";
 import { runTransaction } from "../sqlite/connection";
+import { messageFileLinkSources } from "./messageSources";
 import type { FileLinkIndexer } from "./surfaceIndexer";
 export async function syncIndexedHistory(options: {
   db: Database;

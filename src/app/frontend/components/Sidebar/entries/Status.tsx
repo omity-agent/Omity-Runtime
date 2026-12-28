@@ -12,8 +12,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { css, cva, cx } from "styled-system/css";
 
+import type { SessionStatus } from "../../../../../domain/session/control";
 import type { ErrorDetails } from "../../../../../failures/details";
-import type { SessionStatus } from "../../../../../types";
 const indicator = cva({
     base: {
       alignItems: "center",

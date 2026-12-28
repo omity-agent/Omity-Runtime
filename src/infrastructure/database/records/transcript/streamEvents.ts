@@ -2,9 +2,9 @@ import type { Database } from "bun:sqlite";
 
 import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
 
+import type { StreamEvent, StreamEventDraft } from "../../../../domain/execution/streamEvent";
 import { localize } from "../../../../i18n/server";
 import { events, fileLinkSets, streamClock } from "../../schema";
-import type { StreamEvent, StreamEventDraft } from "../../schema/streamEvent";
 import { sessionDatabase } from "../../sqlite/connection";
 export function streamEventCursor(db: Database) {
   const cursor =

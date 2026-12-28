@@ -1,4 +1,4 @@
-import type { Settings } from "../../types";
+import type { Settings } from "../../domain/settings/definition";
 import type { AccessService } from "../access/service";
 import type { AppController } from "../controller";
 import { createApi } from "./handler";

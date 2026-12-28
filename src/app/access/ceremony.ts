@@ -7,8 +7,8 @@ import {
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 
+import type { Settings } from "../../domain/settings/definition";
 import { localize } from "../../i18n/server";
-import type { Settings } from "../../types";
 import { HttpError } from "../http/errors";
 import type { AccessStore } from "./store";
 export class WebAuthnCeremony {

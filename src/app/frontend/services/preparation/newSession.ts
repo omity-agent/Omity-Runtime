@@ -1,8 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import type { AttachmentSettings, PendingAttachment } from "../../../attachments/contract";
-import type { InitialSessionState } from "../../../initialState";
+import type { AttachmentSettings } from "../../../../contracts/composition/attachments";
+import type {
+  InitialSessionState,
+  PendingAttachment,
+} from "../../../../contracts/composition/submission";
 import { type Page, sessionPage } from "../../route";
 import { createSession } from "../client";
 import { sessionDirectory } from "../events/sessionDirectory";

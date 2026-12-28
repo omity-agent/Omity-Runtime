@@ -1,13 +1,10 @@
 import { hc } from "hono/client";
 
-import {
-  type McpLoadDetails,
-  mcpLoadDetailsSchema,
-} from "../../../infrastructure/mcp/failures/wireFormat";
-import type { createApi } from "../../http/handler";
+import { type McpLoadDetails, mcpLoadDetailsSchema } from "../../../failures/mcpDiagnostics";
+import type { ApiRoutes } from "../../http/handler";
 import { localize } from "../i18n";
 import { z } from "./validation";
-export const { api } = hc<ReturnType<typeof createApi>>(".", { fetch: fetchApi });
+export const { api } = hc<ApiRoutes>(".", { fetch: fetchApi });
 const errorResponse = z.object({
   error: z.object({
     code: z.string(),

@@ -1,9 +1,9 @@
 import type { Page } from "playwright";
 
-import { composerDraftBody } from "../../../../src/app/contracts/commands";
-import type { SessionInfo } from "../../../../src/app/events/contracts";
 import { compactViewport } from "../../../../src/app/frontend/presentation/preferences";
-import type { TranscriptSnapshot } from "../../../../src/app/timeline/contracts/records";
+import { composerDraftBody } from "../../../../src/contracts/commands";
+import type { SessionInfo } from "../../../../src/contracts/events";
+import type { TranscriptSnapshot } from "../../../../src/contracts/transcript/records";
 import { testSettings } from "../../../support/configuration";
 import type { BrowserSession } from "../scrolling/browserSession";
 const epoch = crypto.randomUUID();

@@ -3,8 +3,8 @@ import type { Database } from "bun:sqlite";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { localCalls } from "../../../../agent/messages/conversation";
-import { contentToText, messageContentToText } from "../../../../runtime/content";
+import { contentToText, messageContentToText } from "../../../../domain/conversation/content";
+import { localCalls } from "../../../../domain/conversation/messages";
 import { inputPredictions } from "../../schema";
 import { sessionDatabase } from "../../sqlite/connection";
 import { decodeMessage } from "../transcript/messages/serialization";

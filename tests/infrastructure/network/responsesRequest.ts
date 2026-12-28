@@ -1,6 +1,6 @@
 import { ok } from "node:assert/strict";
 
-import { restrictedModelFetch } from "../../../src/agent/model/restrictedFetch";
+import { restrictedModelFetch } from "../../../src/infrastructure/model/restrictedFetch";
 import { installNetworking } from "../../../src/infrastructure/network/installNetworking";
 
 interface RequestOptions {

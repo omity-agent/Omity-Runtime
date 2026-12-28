@@ -1,10 +1,7 @@
 import type { Page } from "playwright";
 
 import { localize } from "../../../src/app/frontend/i18n";
-import type {
-  DisplayMessage,
-  TranscriptSnapshot,
-} from "../../../src/app/timeline/contracts/records";
+import type { DisplayMessage, TranscriptSnapshot } from "../../../src/contracts/transcript/records";
 export const observedAt = Date.UTC(2024, 10, 25, 9) / 1000;
 export const forkMessageId = 4;
 export const firstReplyTitle = "饱和判据";

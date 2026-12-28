@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 import { hstack } from "styled-system/patterns";
 
-import type { TokenUsage } from "../../../timeline";
 import { formatTokens } from "../../presentation/tokenUnits";
+import type { TokenUsage } from "../../timeline";
 const panel = hstack({
     color: "fg.muted",
     columnGap: "3",

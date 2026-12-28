@@ -1,7 +1,7 @@
 import { z } from "zod";
 
+import { emptyAs } from "../../../domain/settings/fieldSchemas";
 import { localize } from "../../../i18n/server";
-import { emptyAs } from "../../configuration/settings/fieldSchemas";
 export const mcpServerSchema = z.looseObject({
   defer_loading: z.boolean().optional(),
   enabled: z.boolean().optional(),
@@ -99,3 +99,5 @@ function normalizeConnection(connection: Record<string, unknown>) {
     ? { ...connection, automaticSSEFallback: false, reconnect: { enabled: false, maxAttempts: 0 } }
     : connection;
 }
+
+export type McpConnection = ReturnType<typeof parseMcpConnection>;

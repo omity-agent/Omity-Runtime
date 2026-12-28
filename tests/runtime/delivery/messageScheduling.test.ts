@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 
 import { MockLanguageModelV4 } from "ai/test";
 
-import { contentToText } from "../../../src/runtime/content";
+import { contentToText } from "../../../src/domain/conversation/content";
 import { cleanupDatabaseDirs } from "../../support/database";
 import { agentFixture, beforeHook, emptyTool, textResponse } from "../support/agentFixture";
 afterEach(cleanupDatabaseDirs);

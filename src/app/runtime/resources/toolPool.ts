@@ -1,3 +1,5 @@
+import type { LogLevel } from "../../../domain/logging";
+import type { McpToolSnapshot } from "../../../domain/tools/definitions";
 import { localize } from "../../../i18n/server";
 import {
   selectSettingsProfiles,
@@ -7,14 +9,12 @@ import { Logger } from "../../../infrastructure/logging/logger";
 import type { ToolboxOverrides } from "../../../infrastructure/mcp/configuration/selection";
 import { AsyncResourceCache } from "../../../infrastructure/mcp/lifecycle";
 import {
-  type LoadedMcp,
   loadMcp,
   type LoadMcpOptions,
   loadSessionMcp,
 } from "../../../infrastructure/mcp/tools/catalog";
-import type { McpToolSnapshot } from "../../../infrastructure/mcp/tools/definitions";
+import { type LoadedMcp } from "../../../infrastructure/mcp/tools/sessionTools";
 import type { AskUserRuntime } from "../../../infrastructure/toolbox/runtime";
-import type { LogLevel } from "../../../types";
 export function createAppMcp(
   root: string,
   level: LogLevel,

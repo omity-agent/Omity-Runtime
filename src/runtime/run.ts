@@ -1,10 +1,8 @@
-import { type ConversationMessage } from "../agent/messages/conversation";
+import { messageContentToText } from "../domain/conversation/content";
+import { type ConversationMessage } from "../domain/conversation/messages";
+import type { QueuedInput } from "../domain/session/control";
 import type { ErrorDetails } from "../failures/details";
 import { localize } from "../i18n/server";
-import { consumeStepControlRecord } from "../infrastructure/database/records/session/metadata";
-import { runTransaction } from "../infrastructure/database/sqlite/connection";
-import type { QueuedInput } from "../types";
-import { messageContentToText } from "./content";
 import type { HostContext } from "./context";
 export class CanceledRunError extends Error {
   override readonly name = "CanceledRunError";
@@ -44,15 +42,7 @@ export function cancelRun(ctx: HostContext, run: ActiveRun) {
   ctx.logger.warn(localize("runtime:run.queueCancelled"), { inputId: run.items[0].id });
 }
 function finalizeRun(ctx: HostContext, run: ActiveRun, status: "done" | "canceled") {
-  runTransaction(ctx.db.db, () => {
-    ctx.db.setRunStatus(run.id, status);
-    if (status === "canceled") {
-      ctx.db.setControl(ctx.sessionId, "running");
-    } else {
-      consumeStepControlRecord(ctx.db.db, ctx.sessionId);
-    }
-  });
-  ctx.db.requestStorageReclaim();
+  ctx.db.finalizeRun(ctx.sessionId, run.id, status);
 }
 export function setRunStatus(
   ctx: HostContext,

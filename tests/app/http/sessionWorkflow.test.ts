@@ -1,12 +1,12 @@
 import { expect, spyOn, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 
-import { submissionForm } from "../../../src/app/attachments/submission";
-import { messageResponseSchema } from "../../../src/app/contracts/results";
+import { submissionForm } from "../../../src/contracts/composition/submission";
+import { messageResponseSchema } from "../../../src/contracts/results";
 import {
   transcriptHistoryHeader,
   transcriptResponseSchema,
-} from "../../../src/app/timeline/contracts/records";
+} from "../../../src/contracts/transcript/records";
 import { sessionPaths } from "../../../src/infrastructure/configuration/sessionPaths";
 import { containingItems, partialObject } from "../../support/asymmetric";
 import { required } from "../../support/database";

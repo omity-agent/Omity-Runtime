@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import { isRunningStatus, type PlaybackControl } from "../../../types";
-import type { SessionInfo } from "../../sessionState";
+import type { SessionInfo } from "../../../contracts/events";
+import { isRunningStatus, type PlaybackControl } from "../../../domain/session/control";
 import { setControl, setSessionProfile } from "./client";
 import { reportError } from "./errors";
 import { sessionDirectory } from "./events/sessionDirectory";

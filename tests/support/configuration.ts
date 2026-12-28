@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 import { stringify } from "yaml";
 
+import type { Settings } from "../../src/domain/settings/definition";
 import { createSettingsContext } from "../../src/infrastructure/configuration/settings/context";
 import { loadSettings } from "../../src/infrastructure/configuration/settings/load";
-import type { Settings } from "../../src/types";
 import { createTestDirectory } from "./artifacts";
 interface TestConfigurationOptions {
   access?: Partial<Settings["access"]>;

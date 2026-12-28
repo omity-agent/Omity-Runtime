@@ -2,10 +2,10 @@ import type { Database } from "bun:sqlite";
 
 import { eq } from "drizzle-orm";
 
+import type { SessionDefinition } from "../../domain/session/snapshot";
 import { localize } from "../../i18n/server";
 import { createSessionRecord } from "./records/session/metadata";
 import { sessions } from "./schema";
-import type { SessionDefinition } from "./session/sessionDefinition";
 import { runTransaction, sessionDatabase } from "./sqlite/connection";
 export function resetSessionStorage(
   db: Database,

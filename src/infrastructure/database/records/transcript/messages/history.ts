@@ -1,6 +1,10 @@
 import type { Database } from "bun:sqlite";
 
-import { type ConversationMessage, userMessage } from "../../../../../agent/messages/conversation";
+import {
+  type ConversationMessage,
+  inputMessageId,
+  userMessage,
+} from "../../../../../domain/conversation/messages";
 import { localize } from "../../../../../i18n/server";
 import { transcriptMessageRows } from "../../../projections/transcriptRows";
 import { requireSessionRecord } from "../../session/metadata";
@@ -21,9 +25,6 @@ export function insertUserMessage(
       inputId,
     );
   return { id, position };
-}
-export function inputMessageId(sessionId: string, inputId: number) {
-  return `input:${sessionId}:${inputId.toString()}`;
 }
 export function messageInputId(sessionId: string, message: ConversationMessage) {
   if (message.role !== "user" || !message.id?.startsWith("input:")) {

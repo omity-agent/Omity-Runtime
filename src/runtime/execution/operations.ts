@@ -1,12 +1,13 @@
-import { type ConversationMessage } from "../../agent/messages/conversation";
 import { invokeToolBatch, pendingToolBatch } from "../../agent/toolBatch";
+import { type ConversationMessage } from "../../domain/conversation/messages";
+import { type RunCursor, type Transition } from "../../domain/execution/cursor";
 import { hookResult } from "../../hooks/transitions";
 import type { HostContext } from "../context";
 import { createStreamLogState, discardActiveStream } from "../stream";
 import { recordHookToolStarted } from "../stream/invocations";
 import { recordModelStreamPart, recordToolStarted } from "../stream/model";
 import { TextStreamWriter } from "../stream/textWriter";
-import { modelResult, type RunCursor, toolResults, type Transition } from "./actions";
+import { modelResult, toolResults } from "./actions";
 
 type Operation = Extract<RunCursor, { kind: "model" | "hook" | "tools" }>;
 

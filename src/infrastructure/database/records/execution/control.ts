@@ -2,9 +2,9 @@ import type { Database } from "bun:sqlite";
 
 import { and, eq, exists, inArray, not } from "drizzle-orm";
 
+import type { ControlCommand } from "../../../../domain/session/control";
 import { controlNotReady } from "../../../../failures/rejections";
 import { localize } from "../../../../i18n/server";
-import type { ControlCommand } from "../../../../types";
 import { runs, sessions } from "../../schema";
 import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import {

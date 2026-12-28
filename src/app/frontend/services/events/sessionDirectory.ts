@@ -3,7 +3,7 @@ import { isEqual } from "es-toolkit";
 import mitt from "mitt";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { isRunningStatus } from "../../../../types";
+import { isRunningStatus } from "../../../../domain/session/control";
 import { bootstrap, type SessionInfo } from "../client";
 import { transcriptKey } from "../transcript/query";
 import type { readDeletedEvent, readSessionEvent, readSessionsEvent } from "./data";

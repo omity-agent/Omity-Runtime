@@ -3,7 +3,7 @@ import { type MouseEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
-import type { PlaybackControl, SessionStatus } from "../../../../../../types";
+import type { PlaybackControl, SessionStatus } from "../../../../../../domain/session/control";
 import { reportPromiseErrors } from "../../../../services/errors";
 import { IconButton } from "../../../ui";
 import { runtimeControls } from "../arrangement";

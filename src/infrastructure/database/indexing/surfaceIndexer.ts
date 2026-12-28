@@ -1,11 +1,11 @@
 import type { Database } from "bun:sqlite";
 
-import { type ConversationMessage } from "../../../agent/messages/conversation";
-import { messageFileLinkSources } from "../../../fileLinks/messageSources";
-import { probeFileLinks } from "../../../fileLinks/probe";
+import { type ConversationMessage } from "../../../domain/conversation/messages";
 import type { FileLinkSurface, FilePathMatch } from "../../../fileLinks/types";
 import { readStreamLinks, type StoredFileLinkSet } from "../records/transcript/matchedFiles";
 import { queryAll } from "../sqlite/connection";
+import { messageFileLinkSources } from "./messageSources";
+import { probeFileLinks } from "./probe";
 interface StreamState {
   inputId: number;
   matches: FilePathMatch[];

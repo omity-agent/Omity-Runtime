@@ -10,10 +10,10 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import type { RunCursor } from "../../../domain/execution/cursor";
+import type { RunStatus } from "../../../domain/session/control";
 import type { ErrorDetails } from "../../../failures/details";
 import { parseError, stringifyError } from "../../../failures/persistence";
-import type { RunCursor } from "../../../runtime/execution/actions";
-import type { RunStatus } from "../../../types";
 import { sessions } from "./session";
 const errorDetails = customType<{ data: ErrorDetails; driverData: string }>({
   dataType: () => "text",

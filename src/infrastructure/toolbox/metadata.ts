@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { emptyAs } from "../configuration/settings/fieldSchemas";
+import { emptyAs } from "../../domain/settings/fieldSchemas";
 const description = emptyAs(z.string(), ""),
   count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   parameter = z.strictObject({ description, minLength: count }),

@@ -3,8 +3,8 @@ import { expect, test } from "bun:test";
 import { isPlainObject } from "es-toolkit";
 
 import { captureError, summarizeError } from "../../../../src/failures/details";
+import { isRetryableModelError } from "../../../../src/failures/modelRetry";
 import { installNetworking } from "../../../../src/infrastructure/network/installNetworking";
-import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
 import { startRecordingProxy } from "../localProxyFixture";
 import { diagnosticRequest, streamError } from "../responsesRequest";

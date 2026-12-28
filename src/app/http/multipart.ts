@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
+import {
+  messageSubmissionSchema,
+  type PendingAttachment,
+  sessionSubmissionSchema,
+} from "../../contracts/composition/submission";
 import { localize } from "../../i18n/server";
-import type { PendingAttachment } from "../attachments/contract";
-import { messageSubmissionSchema, sessionSubmissionSchema } from "../attachments/submission";
 import { validate } from "./request";
 const attachmentsSchema = z.array(
   z.tuple([

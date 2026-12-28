@@ -1,9 +1,6 @@
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 
-import { localize } from "../../i18n/server";
-import type { Settings } from "../../types";
-import type { AccessService } from "../access/service";
 import {
   answerToolBody,
   cancelToolBody,
@@ -11,17 +8,21 @@ import {
   controlBody,
   fileLinkActionBody,
   forkMaterializationBody,
-  preparationDraftBody,
   profileBody,
   reasoningTranslationBody,
-} from "../contracts/commands";
+} from "../../contracts/commands";
+import { transcriptHistoryHeader } from "../../contracts/transcript/records";
+import type { Settings } from "../../domain/settings/definition";
+import { localize } from "../../i18n/server";
+import type { AccessService } from "../access/service";
+import { preparationDraftBody } from "../composition/draftInput";
 import type { AppController } from "../controller";
-import { transcriptHistoryHeader } from "../timeline/contracts/records";
 import { pickWorkspaceDirectory } from "../workspaceDialog/bridge";
 import { type AccessEnvironment, mountAccess } from "./access";
 import { errorResponse, HttpError } from "./errors";
 import { messageForm, sessionForm } from "./multipart";
 import { decodeSessionId, limitRequestBody, requestValidation, validate } from "./request";
+export type ApiRoutes = ReturnType<typeof createApi>;
 export function createApi(
   controller: AppController,
   settings: Pick<Settings, "attachments" | "server">,

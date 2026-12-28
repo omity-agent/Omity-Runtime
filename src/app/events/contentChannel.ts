@@ -1,12 +1,12 @@
 import type { Context } from "hono";
 import mitt from "mitt";
 
-import type { DisplayEvent } from "../timeline";
-import type { SyncPoint } from "./contracts";
+import type { SyncPoint } from "../../contracts/events";
+import type { StreamEvent } from "../../domain/execution/streamEvent";
 import { eventStream, type OutboundEvent } from "./stream";
 export class ContentChannel {
   private readonly bus = mitt<Record<`session:${string}`, OutboundEvent>>();
-  notify(sessionId: string, event: DisplayEvent) {
+  notify(sessionId: string, event: StreamEvent) {
     this.bus.emit(`session:${sessionId}`, {
       data: event,
       event: "delta",

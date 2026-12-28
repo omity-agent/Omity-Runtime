@@ -5,13 +5,13 @@ import { generateText, Output, type ToolSet } from "ai";
 import { encode } from "eventsource-encoder";
 import { z } from "zod";
 
-import { userMessage } from "../../../src/agent/messages/conversation";
+import { userMessage } from "../../../src/domain/conversation/messages";
+import type { ModelAdapter } from "../../../src/domain/settings/adapters";
 import {
   buildConfiguredAiModel,
   structuredRequestOptions,
-} from "../../../src/agent/model/provider";
-import { streamAiModel } from "../../../src/agent/model/request";
-import type { ModelAdapter } from "../../../src/types";
+} from "../../../src/infrastructure/model/provider";
+import { streamAiModel } from "../../../src/infrastructure/model/request";
 import { testSettings } from "../../support/configuration";
 import { scopedEnvironment } from "../../support/scopedEnvironment";
 interface CapturedRequest {

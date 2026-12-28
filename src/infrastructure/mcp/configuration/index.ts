@@ -1,11 +1,11 @@
 import { isPlainObject as isRecord } from "es-toolkit";
 
+import type { McpToolSnapshot } from "../../../domain/tools/definitions";
 import { localize } from "../../../i18n/server";
 import { resolveConfiguredPath } from "../../configuration/configuredPath";
 import type { SettingsContext } from "../../configuration/settings/context";
 import { requireLayeredSettingsYaml } from "../../configuration/settings/files";
 import type { BuiltInPreferences } from "../../toolbox/metadata";
-import type { McpToolSnapshot } from "../tools/definitions";
 import { enableConfiguredMcpServers, omitDisabledToolboxConfiguration } from "./activation";
 import { toolboxSchema } from "./declaration";
 import {

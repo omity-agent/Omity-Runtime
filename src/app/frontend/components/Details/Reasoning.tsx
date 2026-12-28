@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
 import type { FilePathMatch } from "../../../../fileLinks/types";
-import type { ReasoningTranslation, TimelinePart } from "../../../timeline";
 import { normalizeLineBreaks } from "../../lineBreaks";
+import type { ReasoningTranslation, TimelinePart } from "../../timeline";
 import { MarkdownInline, MarkdownView } from "../Markdown";
 import { Frame } from "./Frame";
 const content = css({

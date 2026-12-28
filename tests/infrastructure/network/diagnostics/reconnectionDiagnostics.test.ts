@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 
 import { captureError, summarizeError } from "../../../../src/failures/details";
+import { isRetryableModelError } from "../../../../src/failures/modelRetry";
 import { installNetworking } from "../../../../src/infrastructure/network/installNetworking";
 import {
   createSocketTransport,
   registerSocketTransport,
 } from "../../../../src/infrastructure/network/socketTransport";
-import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
 import { diagnosticRequest, streamError } from "../responsesRequest";
 import { type RetryOriginMode, startRetryOrigin } from "./retryOrigin";

@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
 import { captureError, summarizeError } from "../../../src/failures/details";
+import { isRetryableModelError } from "../../../src/failures/modelRetry";
 import { installNetworking } from "../../../src/infrastructure/network/installNetworking";
-import { isRetryableModelError } from "../../../src/runtime/transientErrors";
 import {
   responsesRequest,
   socketEndpoint,

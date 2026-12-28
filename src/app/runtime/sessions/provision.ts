@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
 
+import type { SessionSubmission } from "../../../contracts/composition/submission";
+import { createSessionDefinition } from "../../../domain/session/snapshot";
 import { normalizeWorkspacePath } from "../../../infrastructure/configuration/configuredPath";
 import { resolveSessionPaths } from "../../../infrastructure/configuration/sessionPaths";
 import {
@@ -7,13 +9,12 @@ import {
   type SettingsContext,
   settingsProfileNames,
 } from "../../../infrastructure/configuration/settings/context";
-import { userDataDirectory } from "../../../infrastructure/configuration/settings/files";
+import { userDataDirectory } from "../../../infrastructure/configuration/settings/environment";
 import { loadSettings } from "../../../infrastructure/configuration/settings/load";
 import type { AgentDatabase } from "../../../infrastructure/database/agentDatabase";
-import { createSessionDefinition } from "../../../infrastructure/database/session/sessionDefinition";
 import { removeDatabaseDirectory } from "../../../infrastructure/database/sqlite/connection";
 import { reserveDirectory } from "../../../infrastructure/exclusiveCreation";
-import type { SessionSubmission } from "../../attachments/contract";
+import { snapshotMcpTools } from "../../../infrastructure/mcp/tools/sessionTools";
 import { createSessionWithAttachments } from "../../attachments/session";
 import { clearPreparationDraft } from "../../composition/draftStorage";
 import type { AppMcp } from "../resources/toolPool";
@@ -59,9 +60,12 @@ export function provisionAppSession({
     rollback.defer(() => mcp.discardSession(sessionId));
     const definition = createSessionDefinition(
       settings,
-      tools,
-      { cwd: workspace, session: resolveSessionPaths(sessionId).dir },
-      { hooks: hookOverrides, promptSelection, servers: mcpOverrides },
+      snapshotMcpTools(
+        tools,
+        { cwd: workspace, session: resolveSessionPaths(sessionId).dir },
+        mcpOverrides,
+      ),
+      { hooks: hookOverrides, promptSelection },
     );
     await createSessionWithAttachments({
       attachments: submission.attachments,

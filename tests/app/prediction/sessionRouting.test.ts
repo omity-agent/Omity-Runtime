@@ -7,9 +7,9 @@ import { stringify } from "yaml";
 
 import { AppController } from "../../../src/app/controller";
 import { createApi } from "../../../src/app/http/handler";
+import { emptySessionDefinition } from "../../../src/domain/session/snapshot";
 import { settingsProfileNames } from "../../../src/infrastructure/configuration/settings/context";
 import { writeSessionConfigurationRecord } from "../../../src/infrastructure/database/records/session/sessionConfiguration";
-import { emptySessionDefinition } from "../../../src/infrastructure/database/session/sessionDefinition";
 import { writeTestConfiguration } from "../../support/configuration";
 import { scopedEnvironment } from "../../support/scopedEnvironment";
 import { createPredictionFixture } from "./modelFixture";

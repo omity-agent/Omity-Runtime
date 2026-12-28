@@ -1,18 +1,18 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { DomainError } from "../../failures/domain";
-import { serverI18n } from "../../i18n/server";
-import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
-import { writeUniqueFile } from "../../infrastructure/exclusiveCreation";
 import {
   attachmentIds,
   type AttachmentSettings,
   fileSuffix,
-  type PendingAttachment,
   replaceAttachmentPlaceholders,
   validateAttachmentBatch,
-} from "./contract";
+} from "../../contracts/composition/attachments";
+import { type PendingAttachment } from "../../contracts/composition/submission";
+import { DomainError } from "../../failures/domain";
+import { serverI18n } from "../../i18n/server";
+import { resolveSessionPaths } from "../../infrastructure/configuration/sessionPaths";
+import { writeUniqueFile } from "../../infrastructure/exclusiveCreation";
 const t = serverI18n.getFixedT(null, "attachments");
 export async function withSavedAttachments<Result>(
   settings: AttachmentSettings,

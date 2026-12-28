@@ -1,12 +1,12 @@
 import { partition } from "es-toolkit";
 
-import { localize } from "../../../i18n/server";
 import {
   inputSchemaContract,
   type RuntimeTool,
   type ToolResult,
-} from "../../../runtime/tools/contract";
-import { toolOutputParts } from "../../../runtime/tools/multimodal";
+} from "../../../domain/tools/contract";
+import { toolOutputParts } from "../../../domain/tools/multimodal";
+import { localize } from "../../../i18n/server";
 import type { McpOperations } from "../client/protocol";
 
 type Result = Awaited<ReturnType<McpOperations["callTool"]>>;

@@ -1,15 +1,15 @@
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { keyBy, sortBy } from "es-toolkit";
 
+import type { TranscriptSnapshot } from "../../../../contracts/transcript/records";
 import type { FileLinkSet } from "../../../../fileLinks/types";
 import {
   buildTimeline,
   type DisplayEvent,
   type DisplayQueue,
   type TimelineMessage,
-} from "../../../timeline";
-import { linkKey } from "../../../timeline/build/fileLinks";
-import type { TranscriptSnapshot } from "../../../timeline/contracts/records";
+} from "../../timeline";
+import { linkKey } from "../../timeline/build/fileLinks";
 export interface TranscriptData extends TranscriptSnapshot {
   snapshotCursor: number;
   view: TimelineMessage[];

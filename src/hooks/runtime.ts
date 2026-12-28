@@ -1,27 +1,24 @@
-import type { Database } from "bun:sqlite";
-
 import { isJSONObject } from "es-toolkit";
 
+import type { HookToolOutput } from "../domain/execution/hookOutputs";
+import type { HookQuota } from "../domain/execution/runStore";
+import type { RunLogger } from "../domain/logging";
+import type { HookRule, HookWhen } from "../domain/settings/hookPolicy";
+import type { RuntimeTool } from "../domain/tools/contract";
 import { localize } from "../i18n/server";
-import type { Logger } from "../infrastructure/logging/logger";
-import type { RuntimeTool } from "../runtime/tools/contract";
-import type { HookRule, HookWhen } from "../types";
-import { createHookCallId, hookCallDetails } from "./storage/calls";
-import type { HookToolOutput } from "./storage/outputs";
-import { consumeHookUsage } from "./storage/usage";
-import { resolveHookInput } from "./variables";
+import { createHookCallId, hookCallDetails } from "./callIdentity";
+type ResolveInput = (rule: HookRule, toolOutputs: readonly HookToolOutput[]) => unknown;
+
 export class HookRuntime {
   private readonly rulesByTarget = new Map<string, Record<HookWhen, HookRule[]>>();
   private readonly toolNames: Set<string>;
   constructor(
     rules: HookRule[],
     tools: RuntimeTool[],
-    private readonly db: Database,
-    private readonly logger: Logger,
-    readonly sessionId: string,
-    private readonly workspace: string,
-    readonly freeformToolParameters: ReadonlyMap<string, string> = new Map(),
-    private readonly sessionDirectory?: string,
+    private readonly resolveInput: ResolveInput,
+    private readonly logger: Pick<RunLogger, "debug">,
+    private readonly sessionId: string,
+    private readonly freeformToolParameters: ReadonlyMap<string, string>,
   ) {
     this.toolNames = new Set(tools.map((tool) => tool.name));
     if (this.toolNames.size !== tools.length) {
@@ -50,8 +47,14 @@ export class HookRuntime {
   ruleAt(target: string, when: HookWhen, index: number) {
     return this.rulesByTarget.get(target)?.[when][index];
   }
-  reserve(rule: HookRule, sourceId: string, runId: number, outputs: HookToolOutput[]) {
-    if (!consumeHookUsage(this.db, this.sessionId, rule.id, rule.runLimit)) {
+  reserve(
+    quota: HookQuota,
+    rule: HookRule,
+    sourceId: string,
+    runId: number,
+    outputs: HookToolOutput[],
+  ) {
+    if (!quota.consume(rule.id, rule.runLimit)) {
       return null;
     }
     const details = hookCallDetails(rule, sourceId),
@@ -68,11 +71,7 @@ export class HookRuntime {
     return call;
   }
   private resolveCall(rule: HookRule, id: string, toolOutputs: readonly HookToolOutput[]) {
-    const input = resolveHookInput(rule, {
-        cwd: this.workspace,
-        session: this.sessionDirectory,
-        toolOutputs,
-      }),
+    const input = this.resolveInput(rule, toolOutputs),
       freeform = this.freeformToolParameters.has(rule.tool),
       call = { toolCallId: id, toolName: rule.tool, type: "tool-call" as const };
     if (freeform && typeof input === "string") {

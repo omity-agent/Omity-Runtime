@@ -9,10 +9,10 @@ import {
   forkSessionStorage,
 } from "../../src/app/runtime/sessions/persistence";
 import { materializeAppFork } from "../../src/app/runtime/sessions/provision";
+import { contentToText } from "../../src/domain/conversation/content";
+import { emptySessionDefinition } from "../../src/domain/session/snapshot";
 import { databasePath, sessionPaths } from "../../src/infrastructure/configuration/sessionPaths";
 import { AgentDatabase } from "../../src/infrastructure/database/agentDatabase";
-import { emptySessionDefinition } from "../../src/infrastructure/database/session/sessionDefinition";
-import { contentToText } from "../../src/runtime/content";
 import { createTestDirectory } from "../support/artifacts";
 import { testSettings } from "../support/configuration";
 import { required, workspace } from "../support/database";

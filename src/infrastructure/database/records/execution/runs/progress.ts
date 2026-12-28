@@ -2,17 +2,12 @@ import type { Database } from "bun:sqlite";
 
 import { and, eq, exists } from "drizzle-orm";
 
+import { type ProgressUpdate, runCursorSchema } from "../../../../../domain/execution/cursor";
 import { localize } from "../../../../../i18n/server";
-import { type RunCursor, runCursorSchema } from "../../../../../runtime/execution/actions";
 import { activeRuns, runProgress, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
 import { streamEventCursor } from "../../transcript/streamEvents";
 
-export interface ProgressUpdate {
-  runId: number;
-  version: number;
-  next: RunCursor;
-}
 export function readProgress(db: Database, runId: number) {
   const row = sessionDatabase(db)
     .select()

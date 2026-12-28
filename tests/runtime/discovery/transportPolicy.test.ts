@@ -3,7 +3,7 @@ import { rejects } from "node:assert/strict";
 
 import { z } from "zod";
 
-import { restrictedModelFetch } from "../../../src/agent/model/restrictedFetch";
+import { restrictedModelFetch } from "../../../src/infrastructure/model/restrictedFetch";
 import { installNetworking } from "../../../src/infrastructure/network/installNetworking";
 import { createCodexConnection } from "../../../src/infrastructure/openai/oauthConnection";
 import { createOAuthFile } from "../../infrastructure/openai/authSessionFixture";
