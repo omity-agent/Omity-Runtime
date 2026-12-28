@@ -4,6 +4,7 @@ import { mcpLoadDetailsSchema } from "../../../../src/infrastructure/mcp/failure
 import { snapshotMcpTools } from "../../../../src/infrastructure/mcp/tools/definitions";
 import { isProcessRunning } from "../../../../src/infrastructure/processLiveness";
 import { containingText, partialObject } from "../../../support/asymmetric";
+import { ping } from "./isolatedCatalog";
 import { coordinateStartup } from "./startupCoordinator";
 test("session MCP pipelines overlap while preserving tool order and reusing the session pool", async () => {
   const fixture = coordinateStartup({
@@ -38,14 +39,7 @@ test("session MCP pipelines overlap while preserving tool order and reusing the 
     ]);
     expect(loaded.tools[0]!.deferLoading).toBe(true);
     expect(loaded.tools[1]!.deferLoading).not.toBe(true);
-    expect(
-      (
-        await loaded.tools[0]!.execute(
-          {},
-          { callId: "ping", sessionId: "test", signal: new AbortController().signal },
-        )
-      ).content,
-    ).toContain(fixture.processes.get("first")!.toString());
+    expect(await ping(loaded.tools[0]!)).toContain(fixture.processes.get("first")!.toString());
     expect(
       await fixture.mcp.loadSession(
         "parallel-session",
@@ -88,26 +82,13 @@ test.each([false, true])(
       if (!(failure instanceof Error)) {
         throw new TypeError("MCP 初始化未返回 Error", { cause: failure });
       }
-      const details = mcpLoadDetailsSchema.parse(Reflect.get(failure, "details"));
-      expect(details.failures).toHaveLength(multipleErrors ? 2 : 1);
-      expect(details.failures).toContainEqual<unknown>(
-        partialObject({
-          error: partialObject({
-            message: containingText("broken catalog rejected"),
-          }),
-          server: "broken",
-          stage: "list_tools",
-        }),
-      );
-      if (multipleErrors) {
+      const details = mcpLoadDetailsSchema.parse(Reflect.get(failure, "details")),
+        servers = multipleErrors ? ["broken", "other"] : ["broken"];
+      expect(details.failures).toHaveLength(servers.length);
+      for (const server of servers) {
+        const error = partialObject({ message: containingText(`${server} catalog rejected`) });
         expect(details.failures).toContainEqual<unknown>(
-          partialObject({
-            error: partialObject({
-              message: containingText("other catalog rejected"),
-            }),
-            server: "other",
-            stage: "list_tools",
-          }),
+          partialObject({ error, server, stage: "list_tools" }),
         );
       }
       expect(fixture.processes.size).toBe(3);

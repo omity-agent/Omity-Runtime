@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { rejects } from "node:assert/strict";
 
 import { aiModelTools } from "../../../src/agent/model/tools";
 import { partialObject } from "../../support/asymmetric";
 import { geminiApis, geminiWire } from "../gemini/endpointFixture";
+import { expectCaptured } from "../support/modelEndpoint";
 import { objectParameters, parameterCases, schemaBoundaries } from "./parameterCases";
 import { wireModel } from "./wireFixtures";
 function toolDefinition({
@@ -21,9 +21,7 @@ test("Messages disables strict for unsupported regular-expression features", asy
         schema: objectParameters({ text: { pattern, type: "string" } }),
       }),
   );
-  await rejects(wire.requestModel(aiModelTools(definitions, "messages")), {
-    message: /request captured/u,
-  });
+  await expectCaptured(wire.requestModel(aiModelTools(definitions, "messages")));
   expect(wire.requests[0]?.body["tools"]).toMatchObject(
     Array.from({ length: 4 }, () => ({ strict: false })),
   );
@@ -34,9 +32,7 @@ test.each(["completions", "responses", "messages"] as const)(
     await using wire = wireModel(api);
     const definitions = parameterCases.map(toolDefinition),
       before = JSON.stringify(definitions);
-    await rejects(wire.requestModel(aiModelTools(definitions, api)), {
-      message: /request captured/u,
-    });
+    await expectCaptured(wire.requestModel(aiModelTools(definitions, api)));
     expect(wire.requests).toHaveLength(1);
     expect(wire.requests[0]?.body["tools"]).toEqual(
       parameterCases.map(({ eligible, name, schema }) => {
@@ -66,7 +62,7 @@ test.each([...geminiApis])(
           .map(toolDefinition),
         tools = aiModelTools(definitions, api);
       expect(Object.values(tools).every((tool) => tool.strict === !mixed)).toBe(true);
-      await rejects(wire.requestModel(tools, "Use a tool"), { message: /request captured/u });
+      await expectCaptured(wire.requestModel(tools, "Use a tool"));
       const body = wire.requests.at(-1)?.body;
       expect(body).toMatchObject(
         api === "interactions"
@@ -82,8 +78,6 @@ test.each(schemaBoundaries)("Responses checks the strict $name boundary", async 
   const definitions = schemas.map((schema, index) =>
     toolDefinition({ name: `boundary_${index}`, schema }),
   );
-  await rejects(wire.requestModel(aiModelTools(definitions, "responses")), {
-    message: /request captured/u,
-  });
+  await expectCaptured(wire.requestModel(aiModelTools(definitions, "responses")));
   expect(wire.requests[0]?.body["tools"]).toMatchObject([{ strict: true }, { strict: false }]);
 });

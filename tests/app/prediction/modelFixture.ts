@@ -84,6 +84,36 @@ export async function createPredictionFixture(outputCount = 2) {
     paths,
     replies,
     requests,
+    get: () => service.get(sessionId),
+    async blockRequest() {
+      const started = Promise.withResolvers<void>(),
+        blocked = Promise.withResolvers<Response>();
+      respond = () => {
+        started.resolve();
+        return blocked.promise;
+      };
+      const pending = service.get(sessionId),
+        release = () => blocked.resolve(Response.json(completion(replies)));
+      await started.promise;
+      return {
+        pending,
+        release,
+        async [Symbol.asyncDispose]() {
+          release();
+          await pending;
+        },
+      };
+    },
+    appendTurn: () =>
+      database.syncHistory(sessionId, [
+        ...database.history(sessionId),
+        userMessage("新问题"),
+        assistantMessage("新回复"),
+      ]),
+    persisted: () => database.db.query("SELECT 1 FROM input_predictions LIMIT 1").get(),
+    replyWith(candidates: readonly string[] = replies) {
+      respond = () => Promise.resolve(Response.json(completion(candidates)));
+    },
     respondWith(response: () => Promise<Response>) {
       respond = response;
     },
@@ -94,23 +124,12 @@ export async function createPredictionFixture(outputCount = 2) {
   };
 }
 export function completion(replies: readonly string[]) {
+  const candidates = replies
+      .map((reply, index) => [`candidate_${(index + 1).toString()}`, reply])
+      .toReversed(),
+    message = { content: JSON.stringify(Object.fromEntries(candidates)), role: "assistant" };
   return {
-    choices: [
-      {
-        finish_reason: "stop",
-        index: 0,
-        message: {
-          content: JSON.stringify(
-            Object.fromEntries(
-              replies
-                .map((reply, index) => [`candidate_${(index + 1).toString()}`, reply])
-                .toReversed(),
-            ),
-          ),
-          role: "assistant",
-        },
-      },
-    ],
+    choices: [{ finish_reason: "stop", index: 0, message }],
     created: 1,
     id: "prediction-completion",
     model: "test",

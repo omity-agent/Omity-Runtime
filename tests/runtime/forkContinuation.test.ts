@@ -1,7 +1,5 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 import { rejects } from "node:assert/strict";
-
-import { z } from "zod";
 
 import {
   type AssistantMessage,
@@ -22,10 +20,8 @@ import {
   restoreSessionOverrides,
 } from "../../src/infrastructure/database/session/sessionDefinition";
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
-import { processInput } from "../../src/runtime/consumeInputs";
-import { defineTool } from "../../src/runtime/tools/contract";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../support/database";
-import { agentFixture } from "./support/agentFixture";
+import { agentFixture, emptyTool } from "./support/agentFixture";
 import { modelEndpoint } from "./support/modelEndpoint";
 afterEach(cleanupDatabaseDirs);
 test.each(["", "unsent draft"])(
@@ -37,8 +33,7 @@ test.each(["", "unsent draft"])(
     using fixture = agentFixture({ db: target });
     const before = target.history("target").filter((message) => message.role === "user");
     expect(target.nextInput("target")?.status).toBe("paused");
-    target.setControl("target", "running");
-    await processInput(fixture.context, required(target.nextInput("target")));
+    await fixture.resume();
     expect(fixture.model.doStreamCalls).toHaveLength(1);
     expect(target.nextInput("target")).toBeNull();
     expect(target.history("target").filter((message) => message.role === "user")).toEqual(before);
@@ -50,32 +45,18 @@ test.each(["", "unsent draft"])(
 );
 test("fork resumes pending tools before requesting the model", async () => {
   using target = makeDb();
-  let called = 0;
-  const echo = defineTool(
-    () => {
-      called += 1;
-      return "echoed";
-    },
-    {
-      description: "echo",
-      name: "echo",
-      schema: z.object({}),
-    },
-  );
-  target.resetSession("source", workspace, [], emptySessionDefinition());
-  target.appendUser("source", "first user");
-  target.consumeInput("source", required(target.nextInput("source")));
-  await target.syncHistory("source", [
-    ...target.history("source"),
+  const execute = mock(() => "echoed"),
+    echo = emptyTool("echo", execute);
+  await prepareFork(
+    target,
     assistantMessage([{ input: {}, toolCallId: "echo-call", toolName: "echo", type: "tool-call" }]),
+    emptySessionDefinition(),
     toolMessage("echo-call", "echo", "original"),
-  ]);
-  branch(target, "source", "target", required(transcriptMessageRows(target.db, "source")[1]).id);
+  );
   expect(target.history("target").map((message) => message.role)).toEqual(["user", "assistant"]);
   using fixture = agentFixture({ db: target, tools: [echo] });
-  target.setControl("target", "running");
-  await processInput(fixture.context, required(target.nextInput("target")));
-  expect(called).toBe(1);
+  await fixture.resume();
+  expect(execute).toHaveBeenCalledTimes(1);
   expect(target.nextInput("target")).toBeNull();
   expect(fixture.model.doStreamCalls).toHaveLength(1);
   expect(target.history("target").filter((message) => message.role === "tool")).toHaveLength(1);
@@ -118,12 +99,18 @@ async function prepareFork(
   db: ReturnType<typeof makeDb>,
   response: AssistantMessage,
   definition = emptySessionDefinition(),
+  result?: ReturnType<typeof toolMessage>,
 ) {
   db.resetSession("source", workspace, [], definition);
   db.appendUser("source", "first user");
   db.consumeInput("source", required(db.nextInput("source")));
-  await db.syncHistory("source", [...db.history("source"), response]);
-  branch(db, "source", "target");
+  await db.syncHistory("source", [...db.history("source"), response, ...(result ? [result] : [])]);
+  branch(
+    db,
+    "source",
+    "target",
+    result ? required(transcriptMessageRows(db.db, "source")[1]).id : undefined,
+  );
 }
 function branch(
   db: ReturnType<typeof makeDb>,

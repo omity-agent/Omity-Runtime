@@ -1,16 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 
 import { MockLanguageModelV4 } from "ai/test";
-import { z } from "zod";
 
 import { buildTimeline } from "../../src/app/timeline";
 import { loadTranscript } from "../../src/app/transcript";
-import { processInput } from "../../src/runtime/consumeInputs";
-import type { HostContext } from "../../src/runtime/context";
-import { defineTool } from "../../src/runtime/tools/contract";
 import type { StreamEvent } from "../../src/types";
-import { cleanupDatabaseDirs, required, workspace } from "../support/database";
-import { agentFixture, textResponse, toolResponse } from "./support/agentFixture";
+import { cleanupDatabaseDirs, required } from "../support/database";
+import { agentFixture, emptyTool, textResponse, toolResponse } from "./support/agentFixture";
 afterEach(cleanupDatabaseDirs);
 test.each(["streamed", "complete"] as const)(
   "stepping resumes a batch with %s tool inputs",
@@ -19,15 +15,11 @@ test.each(["streamed", "complete"] as const)(
       delivered: StreamEvent[] = [],
       invoked = Promise.withResolvers<string>(),
       release = Promise.withResolvers<string>(),
-      echo = defineTool(
-        (_, config) => {
-          const id = config.callId;
-          calls.push(id);
-          invoked.resolve(id);
-          return release.promise;
-        },
-        { description: "echo", name: "echo", schema: z.object({}) },
-      ),
+      echo = emptyTool("echo", ({ callId }) => {
+        calls.push(callId);
+        invoked.resolve(callId);
+        return release.promise;
+      }),
       model = new MockLanguageModelV4({
         doStream: [
           toolResponse([
@@ -42,18 +34,18 @@ test.each(["streamed", "complete"] as const)(
         ],
       });
     using fixture = agentFixture({ model, sessionId: "session", tools: [echo] });
-    const { context, db } = fixture;
-    db.resetSession("session", workspace);
-    db.appendUser("session", "run tool");
+    const { db } = fixture,
+      step = () => fixture.runUntil(() => db.nextInput("session")?.status === "paused");
+    fixture.start("run tool");
     db.setControl("session", "step");
     db.observe({ stream: (_id, event) => delivered.push(event) });
-    await processInput(stepContext(context), required(db.nextInput("session")));
+    await step();
     expect(db.nextInput("session")?.status).toBe("paused");
     expect(db.control("session")).toBe("pause");
     expect(model.doStreamCalls).toHaveLength(1);
     expect(calls).toEqual([]);
     db.setControl("session", "step");
-    const toolStep = processInput(stepContext(context), required(db.nextInput("session")));
+    const toolStep = step();
     let cursor: number;
     try {
       expect(await invoked.promise).toBe("echo-call-1");
@@ -83,17 +75,3 @@ test.each(["streamed", "complete"] as const)(
     expect(db.eventCursor()).toBe(required(finished.at(-1)).id);
   },
 );
-function stepContext(ctx: HostContext) {
-  const stopping = new AbortController(),
-    { db, sessionId } = ctx;
-  ctx.stopping = stopping.signal;
-  ctx.observer = {
-    changed: () => {
-      if (db.nextInput(sessionId)?.status === "paused") {
-        stopping.abort();
-      }
-    },
-    token: () => {},
-  };
-  return ctx;
-}

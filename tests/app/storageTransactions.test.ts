@@ -87,19 +87,7 @@ test.each(operations)("%s preserves an existing destination on a session conflic
 test("attachment initialization only discards its own files on a session conflict", async () => {
   using db = new AgentDatabase(databasePath());
   createSessionStorage(db, "target", workspace, [], [], "existing message");
-  await rejects(
-    createSessionWithAttachments({
-      attachments: [{ file: new File(["attachment"], "notes.txt"), id: "a1b2c3d4" }],
-      database: db,
-      definition: emptySessionDefinition(),
-      history: [],
-      message: "read {{file:a1b2c3d4:notes.txt}}",
-      profiles: [],
-      sessionId: "target",
-      settings: testSettings(),
-      workspace,
-    }),
-  );
+  await rejects(submitAttachment(db, false));
   const paths = sessionPaths("target");
   expect(db.hasSession("target")).toBe(true);
   expect(db.nextInput("target")?.content).toBe("existing message");
@@ -108,18 +96,7 @@ test("attachment initialization only discards its own files on a session conflic
 });
 test("an attachment shared by initial history and the pending message is written once", async () => {
   using db = new AgentDatabase(databasePath());
-  const message = "read {{file:a1b2c3d4:notes.txt}}";
-  await createSessionWithAttachments({
-    attachments: [{ file: new File(["attachment"], "notes.txt"), id: "a1b2c3d4" }],
-    database: db,
-    definition: emptySessionDefinition(),
-    history: [{ assistant: "received", user: message }],
-    message,
-    profiles: [],
-    sessionId: "target",
-    settings: testSettings(),
-    workspace,
-  });
+  await submitAttachment(db, true);
   const paths = sessionPaths("target"),
     first = contentToText(required(db.history("target")[0]).content);
   expect(db.nextInput("target")?.content).toBe(first);
@@ -160,4 +137,19 @@ function prepareInitialization(source: AgentDatabase, mode: (typeof operations)[
       });
     }
   };
+}
+
+function submitAttachment(database: AgentDatabase, includeHistory: boolean) {
+  const message = "read {{file:a1b2c3d4:notes.txt}}";
+  return createSessionWithAttachments({
+    attachments: [{ file: new File(["attachment"], "notes.txt"), id: "a1b2c3d4" }],
+    database,
+    definition: emptySessionDefinition(),
+    history: includeHistory ? [{ assistant: "received", user: message }] : [],
+    message,
+    profiles: [],
+    sessionId: "target",
+    settings: testSettings(),
+    workspace,
+  });
 }

@@ -10,7 +10,7 @@ import {
 import { sessionPaths } from "../../../src/infrastructure/configuration/sessionPaths";
 import { containingItems, partialObject } from "../../support/asymmetric";
 import { required } from "../../support/database";
-import { liveApplication } from "./liveApplication";
+import { json, liveApplication } from "./liveApplication";
 const requestBodyLimit = 4096;
 test("HTTP session creation runs a model then preserves draft revisions and attachments until deletion", async () => {
   using cleanup = new DisposableStack();
@@ -31,59 +31,37 @@ test("HTTP session creation runs a model then preserves draft revisions and atta
   expect(snapshot).toMatchObject({
     messages: containingItems([partialObject({ content: "workflow answer", role: "assistant" })]),
   });
-  const control = await fetch(`${endpoint}/control`, json({ control: "force_pause" })),
-    newerDraft = await fetch(
-      `${endpoint}/composer-draft`,
-      json({ content: "newer draft", revision: 4 }),
-    ),
-    staleDraft = await fetch(
-      `${endpoint}/composer-draft`,
-      json({ content: "stale beacon", revision: 3 }),
-    ),
-    currentDraft = await fetch(`${endpoint}/composer-draft`);
+  const control = await fetch(`${endpoint}/control`, json({ control: "force_pause" }));
   expect(control.status).toBe(200);
   expect(await control.json()).toEqual({ control: "force_pause" });
-  expect(newerDraft.status).toBe(200);
-  expect(staleDraft.status).toBe(200);
-  expect(await currentDraft.json()).toMatchObject({
-    content: "newer draft",
-    revision: 4,
-  });
-  const sent = await fetch(`${endpoint}/messages`, {
-    body: submissionForm(
-      { content: "read {{file:a1b2c3d4:notes.txt}}", draftRevision: 3, submissionId: "s1b2c3d4" },
-      [{ file: new File(["attachment content"], "notes.txt"), id: "a1b2c3d4" }],
-    ),
-    method: "POST",
-  });
+  const draftUrl = `${endpoint}/composer-draft`,
+    latest = { content: "newer draft", revision: 4 };
+  for (const draft of [latest, { content: "stale beacon", revision: 3 }]) {
+    expect((await fetch(draftUrl, json(draft))).status).toBe(200);
+  }
+  expect(await (await fetch(draftUrl)).json()).toMatchObject(latest);
+  const attachment = { file: new File(["attachment content"], "notes.txt"), id: "a1b2c3d4" },
+    sent = await app.sendMessage(session.id, "read {{file:a1b2c3d4:notes.txt}}", 3, "s1b2c3d4", [
+      attachment,
+    ]);
   expect(sent.status).toBe(200);
   const accepted = messageResponseSchema.parse(await sent.json()),
     path = accepted.content.slice("read ".length);
   expect(readFileSync(path, "utf8")).toBe("attachment content");
-  const draftAfterMessage = await fetch(`${endpoint}/composer-draft`),
-    transcriptAfterMessage = await readTranscript(base);
-  expect(await draftAfterMessage.json()).toMatchObject({
-    content: "newer draft",
-  });
-  expect(transcriptAfterMessage).toMatchObject({
+  const queued = { content: accepted.content, id: accepted.inputId, status: "paused" };
+  expect(await (await fetch(draftUrl)).json()).toMatchObject(latest);
+  expect(await readTranscript(base)).toMatchObject({
     control: "pause",
     messageHistory: { offset: null, token: base },
     messages: [],
-    queue: containingItems([
-      partialObject({
-        content: accepted.content,
-        id: accepted.inputId,
-        status: "paused",
-      }),
-    ]),
+    queue: containingItems([partialObject(queued)]),
   });
-  const invalid = await fetch(`${endpoint}/messages`, {
-    body: submissionForm(
-      { content: "read {{file:e5f6g7h8:missing.txt}}", draftRevision: 4, submissionId: "t1b2c3d4" },
-      [],
-    ),
-    method: "POST",
-  });
+  const invalid = await app.sendMessage(
+    session.id,
+    "read {{file:e5f6g7h8:missing.txt}}",
+    4,
+    "t1b2c3d4",
+  );
   expect(invalid.status).toBe(400);
   expect(app.requests).toHaveLength(1);
   using updates = spyOn(app.controller.events, "notifySession");
@@ -142,18 +120,18 @@ test("HTTP validation rejects malformed or ambiguous submissions before session 
     expect(response.status).toBe(400);
   }
   const submission = { history: [], message: "do not start", workspace: app.root },
-    invalidForms = [
-      new FormData(),
-      submissionForm(submission, []),
-      submissionForm(submission, []),
-      submissionForm(submission, []),
-      submissionForm(submission, []),
-    ];
-  invalidForms[1]!.set("submission", "{");
-  invalidForms[2]!.append("submission", JSON.stringify(submission));
-  invalidForms[3]!.append("file:invalid", new File(["data"], "notes.txt"));
-  invalidForms[4]!.append("file:a1b2c3d4", new File(["first"], "notes.txt"));
-  invalidForms[4]!.append("file:a1b2c3d4", new File(["second"], "notes.txt"));
+    form = () => submissionForm(submission, []),
+    malformed = form(),
+    duplicate = form(),
+    invalidFile = form(),
+    duplicateFile = form();
+  malformed.set("submission", "{");
+  duplicate.append("submission", JSON.stringify(submission));
+  invalidFile.append("file:invalid", new File(["data"], "notes.txt"));
+  for (const text of ["first", "second"]) {
+    duplicateFile.append("file:a1b2c3d4", new File([text], "notes.txt"));
+  }
+  const invalidForms = [new FormData(), malformed, duplicate, invalidFile, duplicateFile];
   for (const body of invalidForms) {
     const response = await fetch(`${app.url}/api/sessions`, { body, method: "POST" });
     expect(response.status).toBe(400);
@@ -168,15 +146,7 @@ test.each(["buffered", "streamed"])(
     await using app = liveApplication({ requestBodyLimitBytes: requestBodyLimit });
     for (const size of [requestBodyLimit + 1, requestBodyLimit * 4, requestBodyLimit * 16]) {
       const payload = new Uint8Array(size),
-        body =
-          mode === "buffered"
-            ? payload
-            : new ReadableStream<Uint8Array>({
-                start(controller) {
-                  controller.enqueue(payload);
-                  controller.close();
-                },
-              }),
+        body = mode === "buffered" ? payload : new Blob([payload]).stream(),
         rejected = await fetch(`${app.url}/api/sessions/absent/composer-draft`, {
           body,
           headers: { "content-type": "application/json" },
@@ -190,10 +160,3 @@ test.each(["buffered", "streamed"])(
     }
   },
 );
-function json(body: unknown): RequestInit {
-  return {
-    body: JSON.stringify(body),
-    headers: { "content-type": "application/json" },
-    method: "POST",
-  };
-}

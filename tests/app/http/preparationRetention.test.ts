@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { AppController } from "../../../src/app/controller";
 import { createApi } from "../../../src/app/http/handler";
 import { createSettingsContext } from "../../../src/infrastructure/configuration/settings/context";
-import { liveApplication } from "./liveApplication";
+import { json, liveApplication } from "./liveApplication";
 const preparation = {
   hookOverrides: { "example-hook": false },
   mcpOverrides: { "example-server": true },
@@ -48,11 +48,7 @@ test("new session drafts restore without a model profile and reject stale saves"
     "not JSON",
     JSON.stringify({ ...edited, pairs: Array(2).fill(edited.pairs[0]) }),
   ]) {
-    const response = await fetch(endpoint, {
-      body: JSON.stringify({ content, revision: 6 }),
-      headers: { "content-type": "application/json" },
-      method: "PUT",
-    });
+    const response = await fetch(endpoint, json({ content, revision: 6 }, "PUT"));
     expect(response.status).toBe(400);
   }
   await checkDraft(endpoint, edited, 5);
@@ -83,11 +79,7 @@ test("session creation clears only its submitted preparation and keeps drafts on
   await checkDraft(endpoint, newer, 2);
 }, 15_000);
 async function saveDraft(endpoint: string, content: unknown, revision: number): Promise<unknown> {
-  const response = await fetch(endpoint, {
-    body: JSON.stringify({ content: JSON.stringify(content), revision }),
-    headers: { "content-type": "application/json" },
-    method: "POST",
-  });
+  const response = await fetch(endpoint, json({ content: JSON.stringify(content), revision }));
   expect(response.status).toBe(200);
   return response.json();
 }

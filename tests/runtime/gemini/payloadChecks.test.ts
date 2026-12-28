@@ -2,13 +2,11 @@ import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 
 import { google } from "@ai-sdk/google";
-import { generateText, Output } from "ai";
-import { z } from "zod";
 
-import { structuredRequestOptions } from "../../../src/agent/model/provider";
 import { aiModelTools } from "../../../src/agent/model/tools";
 import { contentToText } from "../../../src/runtime/content";
 import { anyValue } from "../../support/asymmetric";
+import { expectCaptured } from "../support/modelEndpoint";
 import { echoDefinition, geminiApis, geminiWire } from "./endpointFixture";
 import { replyStream, structuredReply } from "./exchangeSamples";
 test.each([...geminiApis])(
@@ -16,13 +14,7 @@ test.each([...geminiApis])(
   async (api) => {
     await using wire = geminiWire(api, [replyStream(api), structuredReply(api)]);
     const response = await wire.requestModel({}, "Reply without tools"),
-      prediction = await generateText({
-        ...structuredRequestOptions(wire.settings.model),
-        maxRetries: 0,
-        model: wire.model,
-        output: Output.object({ schema: z.object({ reply: z.string() }) }),
-        prompt: "Predict a reply",
-      });
+      prediction = await wire.predict();
     expect(contentToText(response.content)).toBe("Finished");
     expect(prediction.output).toEqual({ reply: "predicted" });
     expect(wire.requests).toHaveLength(2);
@@ -58,9 +50,7 @@ test.each([...geminiApis])(
   "%s surfaces HTTP errors without executing application tools",
   async (api) => {
     await using wire = geminiWire(api);
-    await rejects(wire.requestModel(aiModelTools([echoDefinition], api), "Echo hello"), {
-      message: /request captured/u,
-    });
+    await expectCaptured(wire.requestModel(aiModelTools([echoDefinition], api), "Echo hello"));
     expect(wire.requests).toHaveLength(1);
   },
 );
@@ -91,7 +81,7 @@ test.each(["none", "xhigh", "max"] as const)(
 test("Generate Content maps reasoning to a budget for Gemini 2.5", async () => {
   await using wire = geminiWire("generate-content");
   wire.settings.model.model = "gemini-2.5-flash";
-  await rejects(wire.requestModel({}, "Think"), { message: /request captured/u });
+  await expectCaptured(wire.requestModel({}, "Think"));
   expect(wire.requests[0]?.body).toMatchObject({
     generationConfig: {
       thinkingConfig: { includeThoughts: true, thinkingBudget: anyValue(Number) },

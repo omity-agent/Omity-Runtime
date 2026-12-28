@@ -8,10 +8,9 @@ import { localCalls } from "../../src/agent/messages/conversation";
 import { buildTimeline } from "../../src/app/timeline";
 import { loadTranscript } from "../../src/app/transcript";
 import { isHookCallId } from "../../src/hooks/storage/calls";
-import { processInput } from "../../src/runtime/consumeInputs";
 import { defineTool } from "../../src/runtime/tools/contract";
-import { cleanupDatabaseDirs, required, workspace } from "../support/database";
-import { agentFixture, textResponse, toolResponse } from "./support/agentFixture";
+import { cleanupDatabaseDirs, required } from "../support/database";
+import { agentFixture, emptyTool, textResponse, toolResponse } from "./support/agentFixture";
 afterEach(cleanupDatabaseDirs);
 test("Freeform hooks bracket a structured tool call without recursive hooks", async () => {
   const calls: string[] = [],
@@ -29,13 +28,10 @@ test("Freeform hooks bracket a structured tool call without recursive hooks", as
       },
       { description: "hook", name: "hook", schema: z.object({ message: z.string() }) },
     ),
-    originalTool = defineTool(
-      () => {
-        calls.push("original");
-        return "done";
-      },
-      { description: "original", name: "original", schema: z.object({}) },
-    ),
+    originalTool = emptyTool("original", () => {
+      calls.push("original");
+      return "done";
+    }),
     rule = {
       mode: "silent",
       runLimit: -1,
@@ -57,8 +53,7 @@ test("Freeform hooks bracket a structured tool call without recursive hooks", as
     sessionId: "session",
     tools: [hookTool, originalTool],
   });
-  fixture.db.resetSession("session", workspace);
-  fixture.db.appendUser("session", "run");
+  fixture.start("run");
   fixture.db.observe({
     stream: (_id, event) => {
       if (event.kind === "tool_started" && isHookCallId(event.value)) {
@@ -73,7 +68,7 @@ test("Freeform hooks bracket a structured tool call without recursive hooks", as
       }
     },
   };
-  const processing = processInput(fixture.context, required(fixture.db.nextInput("session")));
+  const processing = fixture.run();
   try {
     const timeout = AbortSignal.timeout(5000);
     await raceSignal(Promise.all([toolActivity.promise, invoked.promise]), timeout);

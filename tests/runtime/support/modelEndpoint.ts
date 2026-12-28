@@ -1,11 +1,15 @@
+import { rejects } from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import type { ToolSet } from "ai";
+import { generateText, Output, type ToolSet } from "ai";
 import { encode } from "eventsource-encoder";
 import { z } from "zod";
 
 import { userMessage } from "../../../src/agent/messages/conversation";
-import { buildConfiguredAiModel } from "../../../src/agent/model/provider";
+import {
+  buildConfiguredAiModel,
+  structuredRequestOptions,
+} from "../../../src/agent/model/provider";
 import { streamAiModel } from "../../../src/agent/model/request";
 import type { ModelAdapter } from "../../../src/types";
 import { testSettings } from "../../support/configuration";
@@ -67,6 +71,14 @@ export function modelEndpoint(adapter: ModelAdapter, modelName: string, response
       model,
       requests,
       settings,
+      predict: () =>
+        generateText({
+          ...structuredRequestOptions(settings.model),
+          maxRetries: 0,
+          model,
+          output: Output.object({ schema: z.object({ reply: z.string() }) }),
+          prompt: "Predict a reply",
+        }),
       requestModel: (tools: ToolSet = {}, prompt = "Check request policy") =>
         streamAiModel({
           messages: [userMessage(prompt)],
@@ -84,4 +96,8 @@ export function modelEndpoint(adapter: ModelAdapter, modelName: string, response
     void server.stop(true);
     throw error;
   }
+}
+
+export function expectCaptured(request: Promise<unknown>) {
+  return rejects(request, { message: /request captured/u });
 }

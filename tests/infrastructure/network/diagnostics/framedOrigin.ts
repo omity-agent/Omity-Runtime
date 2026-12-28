@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { once } from "node:events";
 import { createServer } from "node:http";
 import { Socket } from "node:net";
 import type { Duplex } from "node:stream";
-import { promisify } from "node:util";
+
+import { listenLocal } from "../localProxyFixture";
 export type FramedOriginMode = "end" | "reset" | "close" | "hold";
 export async function startFramedOrigin(mode: FramedOriginMode) {
   const sockets = new Set<Duplex>(),
@@ -16,8 +16,6 @@ export async function startFramedOrigin(mode: FramedOriginMode) {
       socket.destroy();
       return;
     }
-    sockets.add(socket);
-    socket.once("close", () => sockets.delete(socket));
     socket.on("error", (error) => failures.push(error));
     const accept = createHash("sha1")
       .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
@@ -69,25 +67,11 @@ export async function startFramedOrigin(mode: FramedOriginMode) {
       })();
     });
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") {
-    throw new Error("诊断测试服务未监听 TCP 端口");
-  }
+  const { port, close } = await listenLocal(server, sockets, failures);
   return {
-    async close() {
-      const closed = promisify(server.close.bind(server))();
-      for (const socket of sockets) {
-        socket.destroy();
-      }
-      await closed;
-      if (failures.length > 0) {
-        throw new AggregateError(failures, "诊断测试服务失败");
-      }
-    },
-    port: address.port,
-    url: `http://127.0.0.1:${address.port.toString()}/responses?private-query=secret`,
+    close,
+    port,
+    url: `http://127.0.0.1:${port.toString()}/responses?private-query=secret`,
   };
 }
 function frame(value: Record<string, unknown>) {

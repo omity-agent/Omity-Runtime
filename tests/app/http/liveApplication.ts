@@ -7,9 +7,12 @@ import { submissionForm } from "../../../src/app/attachments/submission";
 import { sessionResponseSchema } from "../../../src/app/contracts/results";
 import { AppController } from "../../../src/app/controller";
 import { createHttpServer } from "../../../src/app/http/transport";
+import { createAppMcp } from "../../../src/app/runtime/resources/toolPool";
 import { closeAppResources } from "../../../src/app/runtime/shutdown";
 import { userSettingsDirectory } from "../../../src/infrastructure/configuration/settings/files";
 import { loadSettings } from "../../../src/infrastructure/configuration/settings/load";
+import type { McpToolSnapshot } from "../../../src/infrastructure/mcp/tools/definitions";
+import { AskUserRuntime } from "../../../src/infrastructure/toolbox/runtime";
 import type { Settings } from "../../../src/types";
 import { eventStream } from "../../runtime/support/modelEndpoint";
 import { createTestDirectory } from "../../support/artifacts";
@@ -85,6 +88,29 @@ export function liveApplication({
   return {
     context,
     controller,
+    async restoreTools(id: string, snapshot: McpToolSnapshot, workspace: string) {
+      await using cleanup = new AsyncDisposableStack();
+      const pool = createAppMcp(root, "error", context, new AskUserRuntime(() => {}));
+      cleanup.defer(() => pool.close());
+      const loaded = await pool.loadSession(
+          id,
+          controller.database.profiles(id),
+          snapshot,
+          workspace,
+        ),
+        resources = cleanup.move();
+      return { ...loaded, [Symbol.asyncDispose]: () => resources.disposeAsync() };
+    },
+    sendMessage(
+      id: string,
+      content: string,
+      draftRevision: number,
+      submissionId: string,
+      attachments: Parameters<typeof submissionForm>[1] = [],
+    ) {
+      const body = submissionForm({ content, draftRevision, submissionId }, attachments);
+      return fetch(`${url}/api/sessions/${id}/messages`, { body, method: "POST" });
+    },
     async createSession(overrides?: Parameters<typeof submitSession>[0]) {
       const response = await submitSession(overrides);
       if (response.status !== 200) {
@@ -133,34 +159,20 @@ export function liveApplication({
   };
 }
 function responsesReply(model: string) {
-  const message = {
-      content: [{ annotations: [], text: "workflow answer", type: "output_text" }],
-      id: "workflow-message",
-      role: "assistant",
-      type: "message",
-    },
-    events = [
-      {
-        response: { created_at: 1, id: "workflow-response", model },
-        type: "response.created",
-      },
-      {
-        item: { ...message, content: [] },
-        output_index: 0,
-        type: "response.output_item.added",
-      },
-      {
-        content_index: 0,
-        delta: "workflow answer",
-        item_id: message.id,
-        output_index: 0,
-        type: "response.output_text.delta",
-      },
-      { item: message, output_index: 0, type: "response.output_item.done" },
-      {
-        response: { usage: { input_tokens: 1, output_tokens: 1 } },
-        type: "response.completed",
-      },
-    ];
-  return eventStream(events);
+  const delta = "workflow answer",
+    response = { created_at: 1, id: "workflow-response", model },
+    content = [{ annotations: [], text: delta, type: "output_text" }],
+    item = { content, id: "workflow-message", role: "assistant", type: "message" },
+    position = { content_index: 0, item_id: item.id, output_index: 0 },
+    usage = { input_tokens: 1, output_tokens: 1 };
+  return eventStream([
+    { response, type: "response.created" },
+    { item: { ...item, content: [] }, output_index: 0, type: "response.output_item.added" },
+    { ...position, delta, type: "response.output_text.delta" },
+    { item, output_index: 0, type: "response.output_item.done" },
+    { response: { usage }, type: "response.completed" },
+  ]);
+}
+export function json(value: unknown, method = "POST"): RequestInit {
+  return { body: JSON.stringify(value), headers: { "content-type": "application/json" }, method };
 }

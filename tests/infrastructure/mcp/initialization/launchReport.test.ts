@@ -12,16 +12,16 @@ import { fixtureDiagnosticLimits } from "../../../support/builtins";
 import { failedCatalog, failingStartupPath } from "./isolatedCatalog";
 test("a real stdio startup exit preserves structured process, stderr, and sanitized launch diagnostics", async () => {
   const secret = "diagnostic-private-token",
+    args = [
+      failingStartupPath,
+      "exit",
+      "public-token-label",
+      "visible-positional-value",
+      "--token",
+    ],
     { failure, root } = await failedCatalog({
       broken: {
-        args: [
-          failingStartupPath,
-          "exit",
-          "public-token-label",
-          "visible-positional-value",
-          "--token",
-          secret,
-        ],
+        args: [...args, secret],
         command: process.execPath,
         env: { MCP_TEST_SECRET: secret },
       },
@@ -33,14 +33,7 @@ test("a real stdio startup exit preserves structured process, stderr, and saniti
   expect(report.failures).toHaveLength(1);
   expect(structuredClone(entry)).toMatchObject({
     connection: {
-      args: [
-        failingStartupPath,
-        "exit",
-        "public-token-label",
-        "visible-positional-value",
-        "--token",
-        "[REDACTED]",
-      ],
+      args: [...args, "[REDACTED]"],
       command: process.execPath,
       cwd: root,
       environmentKeys: ["MCP_TEST_SECRET"],

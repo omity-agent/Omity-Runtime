@@ -21,22 +21,10 @@ test.each(["freeformToolInputs", "toolDescriptionOverrides"] as const)(
     });
     const response = await app.submitSession();
     expect(response.status).toBe(500);
-    expect(await response.json()).toMatchObject({
-      error: {
-        code: "MCP_LOAD_FAILED",
-        details: {
-          failures: containingItems([
-            partialObject({
-              error: partialObject({
-                message: containingText("不存在的工具：renamed_tool"),
-              }),
-              server: "active",
-              stage: "customization",
-            }),
-          ]),
-        },
-      },
-    });
+    const error = partialObject({ message: containingText("不存在的工具：renamed_tool") }),
+      failure = partialObject({ error, server: "active", stage: "customization" }),
+      details = { failures: containingItems([failure]) };
+    expect(await response.json()).toMatchObject({ error: { code: "MCP_LOAD_FAILED", details } });
     expect(app.requests).toHaveLength(0);
   },
   15_000,

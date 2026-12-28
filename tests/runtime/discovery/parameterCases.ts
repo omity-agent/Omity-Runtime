@@ -8,59 +8,42 @@ export function objectParameters(
 }
 const text = { type: "string" } as const,
   closed = objectParameters({ text }),
-  recursive = objectParameters({ child: { anyOf: [{ $ref: "#" }, { type: "null" }] } });
+  optional = objectParameters({ text }, []);
 type Provider = "openai" | "anthropic" | "gemini";
 const all: Provider[] = ["openai", "anthropic", "gemini"];
 function parameter(name: string, schema: ParameterSchema, eligible: Provider[] = []) {
   return { eligible, name, schema };
 }
+function field(name: string, schema: ParameterSchema, eligible?: Provider[]) {
+  return parameter(name, objectParameters({ text: schema }), eligible);
+}
+const array = (items: ParameterSchema, minItems?: number) =>
+    objectParameters({ list: { items, type: "array", ...(minItems ? { minItems } : {}) } }),
+  recursive = objectParameters({ child: { anyOf: [{ $ref: "#" }, { type: "null" }] } }),
+  reference = { ...objectParameters({ text: { $ref: "#/$defs/a~1~0" } }), $defs: { "a/~": text } };
 export const parameterCases = [
   parameter("closed", closed, all),
   parameter("empty", objectParameters({}), all),
-  parameter("optional", objectParameters({ text }, []), ["anthropic", "gemini"]),
+  parameter("optional", optional, ["anthropic", "gemini"]),
   parameter("open", { properties: { text }, type: "object" }, ["gemini"]),
-  parameter("nested_optional", objectParameters({ child: objectParameters({ text }, []) }), [
-    "anthropic",
-    "gemini",
-  ]),
-  parameter(
-    "open_array_item",
-    objectParameters({ list: { items: { type: "object" }, type: "array" } }),
-    ["gemini"],
-  ),
+  parameter("nested_optional", objectParameters({ child: optional }), ["anthropic", "gemini"]),
+  parameter("open_array_item", array({ type: "object" }), ["gemini"]),
   parameter("number_bounds", objectParameters({ number: { minimum: 1, type: "number" } }), [
     "openai",
     "gemini",
   ]),
-  parameter("string_length", objectParameters({ text: { minLength: 1, type: "string" } }), [
-    "openai",
-  ]),
-  parameter(
-    "array_count",
-    objectParameters({ list: { items: text, minItems: 2, type: "array" } }),
-    ["openai", "gemini"],
-  ),
-  parameter("nullable", objectParameters({ text: { type: ["string", "null"] } }), all),
-  parameter("exclusive_union", objectParameters({ text: { oneOf: [text, { type: "null" }] } })),
-  parameter("intersection", objectParameters({ text: { allOf: [text] } }), ["anthropic"]),
-  parameter(
-    "reference",
-    { ...objectParameters({ text: { $ref: "#/$defs/a~1~0" } }), $defs: { "a/~": text } },
-    all,
-  ),
+  field("string_length", { ...text, minLength: 1 }, ["openai"]),
+  parameter("array_count", array(text, 2), ["openai", "gemini"]),
+  field("nullable", { type: ["string", "null"] }, all),
+  field("exclusive_union", { oneOf: [text, { type: "null" }] }),
+  field("intersection", { allOf: [text] }, ["anthropic"]),
+  parameter("reference", reference, all),
   parameter("recursive", recursive, ["openai"]),
-  parameter("missing_reference", objectParameters({ text: { $ref: "#/$defs/missing" } })),
-  parameter(
-    "external_reference",
-    objectParameters({ text: { $ref: "https://example.invalid/schema" } }),
-  ),
-  parameter("unconstrained", objectParameters({ text: {} })),
-  parameter("negation", objectParameters({ text: { not: text, type: "string" } })),
-  parameter(
-    "literal_pattern",
-    objectParameters({ text: { pattern: String.raw`\(?=`, type: "string" } }),
-    ["openai", "anthropic"],
-  ),
+  field("missing_reference", { $ref: "#/$defs/missing" }),
+  field("external_reference", { $ref: "https://example.invalid/schema" }),
+  field("unconstrained", {}),
+  field("negation", { ...text, not: text }),
+  field("literal_pattern", { ...text, pattern: String.raw`\(?=` }, ["openai", "anthropic"]),
 ];
 function nestedParameters(depth: number) {
   let schema = closed;

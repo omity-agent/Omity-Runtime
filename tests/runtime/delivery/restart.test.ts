@@ -1,20 +1,14 @@
 import { afterEach, expect, test } from "bun:test";
 
 import { MockLanguageModelV4 } from "ai/test";
-import { z } from "zod";
 
-import { processInput } from "../../../src/runtime/consumeInputs";
-import { contentToText } from "../../../src/runtime/content";
-import { defineTool } from "../../../src/runtime/tools/contract";
-import { cleanupDatabaseDirs, required, workspace } from "../../support/database";
-import { agentFixture, toolResponse } from "../support/agentFixture";
+import { cleanupDatabaseDirs } from "../../support/database";
+import { agentFixture, beforeHook, emptyTool, toolResponse } from "../support/agentFixture";
 afterEach(cleanupDatabaseDirs);
 test("host reconstruction combines committed messages with newly queued input", async () => {
   using first = agentFixture();
-  const { db } = first;
-  db.resetSession("target", workspace);
-  db.appendUser("target", "first");
-  const initial = required(db.nextInput("target"));
+  const { db } = first,
+    initial = first.start("first");
   db.appendUser("target", "consumed before shutdown");
   db.consumeInputs("target", db.pendingInputs("target"), {
     next: { kind: "model" },
@@ -25,53 +19,25 @@ test("host reconstruction combines committed messages with newly queued input", 
   db.pauseRun("target", initial.runId);
   first.executions.close();
   using resumed = agentFixture({ db });
-  db.setControl("target", "running");
-  await processInput(resumed.context, required(db.nextInput("target")));
+  await resumed.resume();
   const texts = ["first", "consumed before shutdown", "queued before restart"];
-  expect(resumed.model.doStreamCalls).toHaveLength(1);
-  expect(
-    resumed.model.doStreamCalls[0]?.prompt.filter(({ role }) => role === "user"),
-  ).toMatchObject(texts.map((text) => ({ content: [{ text, type: "text" }], role: "user" })));
-  expect(
-    db
-      .history("target")
-      .filter((message) => message.role === "user")
-      .map(({ content }) => contentToText(content)),
-  ).toEqual(texts);
-  expect(db.nextInput("target")).toBeNull();
+  resumed.expectUserTurn(texts);
 });
-
 test("a reserved hook resumes once and keeps the original sequential tool plan", async () => {
   const calls: string[] = [],
-    hooks = [
-      {
-        id: "limited",
-        input: {},
-        mode: "silent" as const,
-        runLimit: 1,
-        target: "echo",
-        tool: "prepare",
-        when: "before" as const,
-      },
-    ],
+    hooks = [beforeHook("echo", "prepare", 1)],
     tools = [
-      defineTool(
-        () => {
-          calls.push("prepare");
-          if (calls.length === 1) {
-            first.context.controller.abort();
-          }
-          return "ready";
-        },
-        { name: "prepare", schema: z.object({}) },
-      ),
-      defineTool(
-        (_, config) => {
-          calls.push(config.callId);
-          return "done";
-        },
-        { name: "echo", schema: z.object({}) },
-      ),
+      emptyTool("prepare", () => {
+        calls.push("prepare");
+        if (calls.length === 1) {
+          first.context.controller.abort();
+        }
+        return "ready";
+      }),
+      emptyTool("echo", ({ callId }) => {
+        calls.push(callId);
+        return "done";
+      }),
     ];
   using first = agentFixture({
     hooks,
@@ -81,15 +47,13 @@ test("a reserved hook resumes once and keeps the original sequential tool plan",
     tools,
   });
   const { db } = first;
-  db.resetSession("target", workspace);
-  db.appendUser("target", "run");
+  first.start("run");
   first.context.settings.toolExecution.parallel = false;
-  await processInput(first.context, required(db.nextInput("target")));
+  await first.run();
   expect(db.nextInput("target")?.status).toBe("paused");
   expect(calls).toEqual(["prepare"]);
   using second = agentFixture({ db, hooks, tools });
-  db.setControl("target", "running");
-  await processInput(second.context, required(db.nextInput("target")));
+  await second.resume();
   expect(calls).toEqual(["prepare", "prepare", "one", "two"]);
   expect(db.history("target").map((m) => m.role)).toEqual([
     "user",

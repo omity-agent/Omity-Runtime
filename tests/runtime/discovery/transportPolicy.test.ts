@@ -50,25 +50,10 @@ test("Codex OAuth preserves explicit tool restrictions and hosted discovery", as
     });
     expect(await response.text()).toContain("event: response.completed");
   }
+  const base = { input, model: "test", store: false, stream: true, type: "response.create" };
   expect(requests).toEqual([
-    {
-      input,
-      model: "test",
-      store: false,
-      stream: true,
-      tool_choice: "none",
-      tools: [],
-      type: "response.create",
-    },
-    {
-      input,
-      model: "test",
-      store: false,
-      stream: true,
-      tool_choice: "auto",
-      tools,
-      type: "response.create",
-    },
+    { ...base, tool_choice: "none", tools: [] },
+    { ...base, tool_choice: "auto", tools },
   ]);
 });
 test.each([

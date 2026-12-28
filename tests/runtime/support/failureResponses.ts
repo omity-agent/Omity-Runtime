@@ -67,67 +67,50 @@ export const websocketFailures = [
     retryable: false,
   },
 ];
+function scenario(name: string, response: () => Response, retryable: boolean, errorName?: string) {
+  return { errorName, name, response, retryable };
+}
+const quota = { type: "usage_limit_reached" };
 export const providerFailures = [
-  {
-    errorName: "AI_APICallError",
-    name: "upstream rejection despite HTTP 400 and isRetryable false",
-    response: () => apiFailure(upstreamError, 400),
-    retryable: true,
-  },
-  {
-    errorName: "AI_TypeValidationError",
-    name: "overloaded response.failed wrapped in a validation error",
-    response: () => failedEvent(overloadError),
-    retryable: true,
-  },
-  {
-    name: "service unavailable without a recognized code",
-    response: () => failedEvent({ ...overloadError, code: "unknown" }),
-    retryable: true,
-  },
-  {
-    name: "ordinary invalid request",
-    response: () => apiFailure(invalidError, 400),
-    retryable: false,
-  },
-  {
-    name: "non-transient response.failed",
-    response: () => failedEvent(invalidError),
-    retryable: false,
-  },
-  {
-    name: "usage limit despite HTTP 503 and server_error",
-    response: () => apiFailure({ ...overloadError, type: "usage_limit_reached" }, 503),
-    retryable: false,
-  },
-  {
-    name: "usage limit despite upstream error code",
-    response: () => apiFailure({ ...upstreamError, type: "usage_limit_reached" }, 400),
-    retryable: false,
-  },
+  scenario(
+    "upstream rejection despite HTTP 400",
+    () => apiFailure(upstreamError),
+    true,
+    "AI_APICallError",
+  ),
+  scenario(
+    "overload in a validation error",
+    () => failedEvent(overloadError),
+    true,
+    "AI_TypeValidationError",
+  ),
+  scenario("unknown overload code", () => failedEvent({ ...overloadError, code: "unknown" }), true),
+  scenario("ordinary invalid request", () => apiFailure(invalidError), false),
+  scenario("non-transient response.failed", () => failedEvent(invalidError), false),
+  scenario(
+    "usage limit despite HTTP 503",
+    () => apiFailure({ ...overloadError, ...quota }, 503),
+    false,
+  ),
+  scenario(
+    "usage limit despite upstream code",
+    () => apiFailure({ ...upstreamError, ...quota }),
+    false,
+  ),
 ];
-function apiFailure(error: Record<string, string>, status: number) {
-  return Response.json(
-    { error },
-    {
-      headers: { "content-type": "text/event-stream" },
-      status,
-    },
-  );
+function apiFailure(error: Record<string, string>, status = 400) {
+  return Response.json({ error }, { headers: { "content-type": "text/event-stream" }, status });
 }
 function failedEvent(error: Record<string, string>) {
-  const event = {
-    response: {
-      error,
-      id: "resp_failed",
-      model: "test",
-      object: "response",
-      output: [],
-      status: "failed",
-    },
-    type: "response.failed",
+  const response = {
+    error,
+    id: "resp_failed",
+    model: "test",
+    object: "response",
+    output: [],
+    status: "failed",
   };
-  return eventStream([event]);
+  return eventStream([{ response, type: "response.failed" }]);
 }
 export function recoveringModel(response: (signal?: AbortSignal) => Response | Promise<Response>) {
   const provider = createOpenAI({

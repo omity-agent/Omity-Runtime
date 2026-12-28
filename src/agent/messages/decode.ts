@@ -18,7 +18,9 @@ export function assistantResponse(messages: ModelMessage[], responseId: string) 
     for (const part of message.content) {
       switch (part.type) {
         case "custom": {
-          if (part.kind !== "anthropic.message_start") parts.push(part);
+          if (part.kind !== "anthropic.message_start") {
+            parts.push(part);
+          }
           break;
         }
         case "reasoning":

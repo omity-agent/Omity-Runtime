@@ -1,19 +1,16 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { MockLanguageModelV4 } from "ai/test";
 import { raceSignal } from "race-signal";
-import { z } from "zod";
 
 import { buildTimeline } from "../../src/app/timeline";
 import { loadTranscript } from "../../src/app/transcript";
 import { localize } from "../../src/i18n/server";
 import { requestControlRecord } from "../../src/infrastructure/database/records/execution/control";
-import { processInput } from "../../src/runtime/consumeInputs";
 import { hostLoop } from "../../src/runtime/loop";
-import { defineTool } from "../../src/runtime/tools/contract";
-import { cleanupDatabaseDirs, required, workspace } from "../support/database";
-import { agentFixture, textResponse, toolResponse } from "./support/agentFixture";
+import { cleanupDatabaseDirs, required } from "../support/database";
+import { agentFixture, emptyTool, textResponse, toolResponse } from "./support/agentFixture";
 afterEach(cleanupDatabaseDirs);
 test.each(["model", "tool"] as const)(
   "forced pause interrupts a running %s and resumes the same run",
@@ -29,16 +26,13 @@ test.each(["model", "tool"] as const)(
         requestControlRecord(db.db, "target", control);
         context.notifications.notify(control);
       },
-      echo = defineTool(
-        (_, { signal }) => {
-          if (++toolCalls === 1) {
-            started.resolve(signal instanceof AbortSignal ? signal : undefined);
-            return release.promise;
-          }
+      echo = emptyTool("echo", ({ signal }) => {
+        if (++toolCalls !== 1) {
           return "tool response";
-        },
-        { name: "echo", schema: z.object({}) },
-      ),
+        }
+        started.resolve(signal);
+        return release.promise;
+      }),
       partial = new ReadableStream<LanguageModelV4StreamPart>({
         start(stream) {
           stream.enqueue({ id: "answer", type: "text-start" });
@@ -49,10 +43,8 @@ test.each(["model", "tool"] as const)(
         doStream: [mode === "model" ? { stream: partial } : toolResponse(), textResponse()],
       });
     using fixture = agentFixture({ model, tools: [echo] });
-    const { context, db } = fixture;
-    db.resetSession("target", workspace);
-    db.appendUser("target", "hello");
-    const { runId } = required(db.nextInput("target"));
+    const { context, db } = fixture,
+      { runId } = fixture.start("hello");
     context.observer = {
       activity: (_, status) => {
         if (status === "idle") {
@@ -107,41 +99,20 @@ test.each(["model", "tool"] as const)(
   },
 );
 test("cancellation before tool execution is visible immediately and survives host reconstruction", async () => {
-  const cancellation = localize("runtime:tool.cancelledBeforeStart");
-  let called = 0;
-  const echo = defineTool(
-    () => {
-      called += 1;
-      return "must not execute";
-    },
-    {
-      description: "echo",
-      name: "echo",
-      schema: z.object({}),
-    },
-  );
+  const cancellation = localize("runtime:tool.cancelledBeforeStart"),
+    execute = mock(() => "must not execute"),
+    echo = emptyTool("echo", execute);
   using first = agentFixture({
     model: new MockLanguageModelV4({
       doStream: toolResponse([{ id: "echo-call", inputId: null, name: "echo" }]),
     }),
     tools: [echo],
   });
-  const { db } = first,
-    stopping = new AbortController();
-  db.resetSession("target", workspace);
-  db.appendUser("target", "run");
+  const { db } = first;
+  first.start("run");
   db.setControl("target", "step");
-  first.context.stopping = stopping.signal;
-  first.context.observer = {
-    changed: () => {
-      if (db.control("target") === "pause") {
-        stopping.abort();
-      }
-    },
-    token: () => {},
-  };
-  await processInput(first.context, required(db.nextInput("target")));
-  expect(called).toBe(0);
+  await first.runUntil(() => db.control("target") === "pause");
+  expect(execute).not.toHaveBeenCalled();
   expect(db.nextInput("target")?.status).toBe("paused");
   db.requestToolCancellation("target", "echo-call");
   const timelineParts = buildTimeline(loadTranscript(db.db, "target")).flatMap(
@@ -153,9 +124,8 @@ test("cancellation before tool execution is visible immediately and survives hos
   });
   first.executions.close();
   using resumed = agentFixture({ db, tools: [echo] });
-  db.setControl("target", "running");
-  await processInput(resumed.context, required(db.nextInput("target")));
-  expect(called).toBe(0);
+  await resumed.resume();
+  expect(execute).not.toHaveBeenCalled();
   expect(db.nextInput("target")).toBeNull();
   expect(db.history("target").find((message) => message.role === "tool")?.content).toBe(
     cancellation,
@@ -163,32 +133,19 @@ test("cancellation before tool execution is visible immediately and survives hos
   expect(resumed.model.doStreamCalls).toHaveLength(1);
 });
 test("responses reusing provider block ids keep separate tool streams", async () => {
-  const echo = defineTool(() => "done", {
-    description: "echo",
-    name: "echo",
-    schema: z.object({}),
-  });
+  const echo = emptyTool("echo", () => "done");
   using fixture = agentFixture({
     model: new MockLanguageModelV4({
       doStream: ["first", "second"].map((id) => toolResponse([{ id, name: "echo" }], "thinking")),
     }),
     tools: [echo],
   });
-  const { db } = fixture,
-    stopping = new AbortController();
-  db.resetSession("target", workspace);
-  db.appendUser("target", "run");
-  fixture.context.stopping = stopping.signal;
-  fixture.context.observer = {
-    changed: () => {
-      const snapshot = loadTranscript(db.db, "target");
-      buildTimeline(snapshot);
-      if (snapshot.messages.some((message) => message.toolCallId === "second")) {
-        stopping.abort();
-      }
-    },
-    token: () => {},
-  };
-  await processInput(fixture.context, required(db.nextInput("target")));
+  const { db } = fixture;
+  fixture.start("run");
+  await fixture.runUntil(() => {
+    const snapshot = loadTranscript(db.db, "target");
+    buildTimeline(snapshot);
+    return snapshot.messages.some((message) => message.toolCallId === "second");
+  });
   expect(db.nextInput("target")?.status).toBe("paused");
 });

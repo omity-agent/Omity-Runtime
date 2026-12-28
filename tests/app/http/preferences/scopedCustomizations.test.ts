@@ -2,9 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { createAppMcp } from "../../../../src/app/runtime/resources/toolPool";
 import { readDefinitionRecord } from "../../../../src/infrastructure/database/records/session/metadata";
-import { AskUserRuntime } from "../../../../src/infrastructure/toolbox/runtime";
 import { containingItems, partialObject } from "../../../support/asymmetric";
 import { writeFixtureYaml } from "../../../support/configuration";
 import { liveApplication } from "../liveApplication";
@@ -71,15 +69,7 @@ test.each([true, false])(
       join(profileDirectory, "toolbox.yaml"),
       "mcpServers:\n  active:\n    freeformToolInputs: [unavailable]\n    toolDescriptionOverrides: { unavailable: absent.md }\n",
     );
-    await using cleanup = new AsyncDisposableStack();
-    const mcp = createAppMcp(app.root, "error", app.context, new AskUserRuntime(() => {}));
-    cleanup.defer(() => mcp.close());
-    const restored = await mcp.loadSession(
-      session.id,
-      database.profiles(session.id),
-      prefix.tools,
-      workspace,
-    );
+    await using restored = await app.restoreTools(session.id, prefix.tools, workspace);
     expect(Object.keys(restored.configuration.mcpServers)).toEqual(["active"]);
     expect(restored.freeformToolParameters.get("renamed_tool")).toBe("input");
     expect(restored.tools.map(({ name }) => name)).not.toContain("unused_alias");

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Logger } from "../../../../src/infrastructure/logging/logger";
 import { McpLoadError } from "../../../../src/infrastructure/mcp/failures/reportConstruction";
 import { loadMcp } from "../../../../src/infrastructure/mcp/tools/catalog";
+import type { RuntimeTool } from "../../../../src/runtime/tools/contract";
 import { createTestDirectory } from "../../../support/artifacts";
 import { fixtureDiagnosticLimits } from "../../../support/builtins";
 import { testProfiles, writeFixtureYaml } from "../../../support/configuration";
@@ -33,4 +34,13 @@ export async function failedCatalog(mcpServers: Record<string, unknown>) {
   } finally {
     rmSync(root, { force: true, recursive: true });
   }
+}
+
+export async function ping(tool: RuntimeTool, input?: string) {
+  const result = await tool.execute(input === undefined ? {} : { input }, {
+    callId: "ping",
+    sessionId: "test",
+    signal: new AbortController().signal,
+  });
+  return result.content;
 }

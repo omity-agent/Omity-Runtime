@@ -1,14 +1,12 @@
 import { expect, test } from "bun:test";
-import { once } from "node:events";
 import { createServer } from "node:net";
-import { promisify } from "node:util";
 
 import { captureError, summarizeError } from "../../../../src/failures/details";
 import type { ResolveOutboundProxy } from "../../../../src/infrastructure/network/dispatchProxied";
 import { installNetworking } from "../../../../src/infrastructure/network/installNetworking";
 import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
-import { startRecordingProxy } from "../localProxyFixture";
+import { listenLocal, startRecordingProxy } from "../localProxyFixture";
 import { responsesRequest, streamError } from "../responsesRequest";
 async function requestFailure(resolveProxy: ResolveOutboundProxy) {
   await using networking = new AsyncDisposableStack();
@@ -22,14 +20,9 @@ async function requestFailure(resolveProxy: ResolveOutboundProxy) {
   return { error, native: failure, summary: summarizeError(error) };
 }
 test("a single proxied TLS failure reports each diagnostic in exactly one place", async () => {
-  const target = createServer((socket) => socket.once("data", () => socket.end()));
-  target.listen(0, "127.0.0.1");
-  await once(target, "listening");
-  const address = target.address();
-  if (!address || typeof address === "string") {
-    throw new Error("TLS 错误摘要测试服务未监听");
-  }
-  const proxy = await startRecordingProxy(address.port),
+  const target = createServer((socket) => socket.once("data", () => socket.end())),
+    { port, close } = await listenLocal(target),
+    proxy = await startRecordingProxy(port),
     proxyUrl = proxy.url.replace("://", "://private-user:private-password@");
   try {
     const { error, native, summary } = await requestFailure(() => proxyUrl),
@@ -57,7 +50,7 @@ test("a single proxied TLS failure reports each diagnostic in exactly one place"
     expect(serialized).not.toContain("private-");
   } finally {
     await proxy.close();
-    await promisify(target.close.bind(target))();
+    await close();
   }
 });
 test("embedded native cause chains are displayed once without altering the original errors", async () => {

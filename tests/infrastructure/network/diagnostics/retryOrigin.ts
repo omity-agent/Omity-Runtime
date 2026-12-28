@@ -1,10 +1,10 @@
-import { once } from "node:events";
 import type { IncomingMessage } from "node:http";
 import { createSecureServer, type ServerHttp2Session, type ServerHttp2Stream } from "node:http2";
 import type { Duplex } from "node:stream";
-import { promisify } from "node:util";
 
-import { Agent, request as requestDirect, upgrade as upgradeDirect } from "undici/index.js";
+import { Agent, request as requestDirect } from "undici/index.js";
+
+import { forwardUpgrade, listenLocal } from "../localProxyFixture";
 export type RetryOriginMode = "invalid" | "rejected" | "complete" | "disconnect" | "reset";
 const key = `-----BEGIN PRIVATE KEY-----
 MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgYyDooDIlWMBIKBhc
@@ -57,10 +57,6 @@ export async function startRetryOrigin(mode: RetryOriginMode) {
       settings: { enableConnectProtocol: false },
     }),
     dispatcher = new Agent({ allowH2: true, connect: { ca: cert } });
-  server.on("connection", (socket) => {
-    sockets.add(socket);
-    socket.once("close", () => sockets.delete(socket));
-  });
   server.on("session", (session) => {
     sessions.add(session);
     session.once("close", () => sessions.delete(session));
@@ -86,59 +82,29 @@ export async function startRetryOrigin(mode: RetryOriginMode) {
       );
       return;
     }
-    void (async () => {
-      try {
-        const headers = { ...request.headers };
-        delete headers.connection;
-        delete headers.upgrade;
-        const upstream = await upgradeDirect(new URL(request.url ?? "/", target.url), {
-            dispatcher,
-            headers,
-            protocol: "websocket",
-          }),
-          responseHeaders = Object.entries(upstream.headers)
-            .flatMap(([name, value]) =>
-              (Array.isArray(value) ? value : value === undefined ? [] : [value]).map(
-                (entry) => `${name}: ${entry}`,
-              ),
-            )
-            .join("\r\n");
-        socket.write(`HTTP/1.1 101 Switching Protocols\r\n${responseHeaders}\r\n\r\n`);
-        upstream.socket.write(head);
-        socket.pipe(upstream.socket).pipe(socket);
-        sockets.add(upstream.socket);
-        upstream.socket.once("close", () => sockets.delete(upstream.socket));
-        upstream.socket.on("error", (error) => socket.destroy(error));
-        socket.on("error", () => upstream.socket.destroy());
-        socket.once("close", () => upstream.socket.destroy());
-      } catch (error) {
-        failures.push(error instanceof Error ? error : new Error(String(error)));
-        socket.destroy();
-      }
-    })();
+    const targetUrl = new URL(request.url ?? "/", target.url);
+    void forwardUpgrade({
+      dispatcher,
+      downstream: socket,
+      head,
+      headers: { ...request.headers },
+      sockets,
+      target: targetUrl,
+    }).catch((error: unknown) => {
+      failures.push(error instanceof Error ? error : new Error(String(error)));
+      socket.destroy();
+    });
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") {
-    throw new Error("重连测试服务未监听 TCP 端口");
+  const listener = await listenLocal(server, sockets, failures),
+    url = `https://127.0.0.1:${listener.port.toString()}`;
+  async function close() {
+    await dispatcher.destroy();
+    await target.stop(true);
+    for (const session of sessions) {
+      session.destroy();
+    }
+    await listener.close();
   }
-  const url = `https://127.0.0.1:${address.port.toString()}`,
-    close = async () => {
-      await dispatcher.destroy();
-      await target.stop(true);
-      const closed = promisify(server.close.bind(server))();
-      for (const session of sessions) {
-        session.destroy();
-      }
-      for (const socket of sockets) {
-        socket.destroy();
-      }
-      await closed;
-      if (failures.length > 0) {
-        throw new AggregateError(failures, "重连测试服务 Upgrade 转发失败");
-      }
-    };
   try {
     const response = await requestDirect(`${url}/warm`, { dispatcher });
     await response.body.text();

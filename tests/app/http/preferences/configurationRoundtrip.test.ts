@@ -3,9 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { sessionOptionsSchema } from "../../../../src/app/contracts/results";
-import { createAppMcp } from "../../../../src/app/runtime/resources/toolPool";
 import { readDefinitionRecord } from "../../../../src/infrastructure/database/records/session/metadata";
-import { AskUserRuntime } from "../../../../src/infrastructure/toolbox/runtime";
 import { fixtureTools } from "../../../support/builtins";
 import { writeFixtureYaml } from "../../../support/configuration";
 import { liveApplication } from "../liveApplication";
@@ -43,23 +41,11 @@ test("HTTP session preferences list disabled servers without resolving secrets a
     enable: false,
     name: "prompt_choices",
   });
-  expect(options).toMatchObject({
-    hooks: [],
-    mcpServers: [
-      { enable: false, id: "optional" },
-      { enable: true, id: "unavailable" },
-    ],
-    model: "test",
-  });
+  expect(options).toMatchObject(expectedOptions("test", false));
   const profileOptions = await fetch(`${app.url}/api/session-options?profile=alternate`);
-  expect(sessionOptionsSchema.parse(await profileOptions.json())).toMatchObject({
-    hooks: [],
-    mcpServers: [
-      { enable: true, id: "optional" },
-      { enable: false, id: "unavailable" },
-    ],
-    model: "alternate-model",
-  });
+  expect(sessionOptionsSchema.parse(await profileOptions.json())).toMatchObject(
+    expectedOptions("alternate-model", true),
+  );
   const invalidModel = await app.submitSession({ model: "   " }),
     invalidServer = await app.submitSession({
       mcpOverrides: { missing: true, unavailable: false },
@@ -85,16 +71,8 @@ test("HTTP session preferences list disabled servers without resolving secrets a
   expect(prefix.tools.serverOverrides).toEqual(overrides);
   expect(names).toContain("optional__identity");
   expect(names).not.toContain("unavailable_identity");
-  await using cleanup = new AsyncDisposableStack();
-  const mcp = createAppMcp(app.root, "error", app.context, new AskUserRuntime(() => {}));
-  cleanup.defer(() => mcp.close());
-  const restored = await mcp.loadSession(
-      session.id,
-      database.profiles(session.id),
-      prefix.tools,
-      app.root,
-    ),
-    restoredNames = restored.tools.map(({ name }) => name);
+  await using restored = await app.restoreTools(session.id, prefix.tools, app.root);
+  const restoredNames = restored.tools.map(({ name }) => name);
   expect(Object.keys(restored.configuration.mcpServers)).toEqual(["optional"]);
   expect(restoredNames).toContain("optional__identity");
   expect(restoredNames).toContain("prompt_choices");
@@ -147,3 +125,12 @@ test.each([
   },
   15_000,
 );
+
+const expectedOptions = (model: string, enable: boolean) => ({
+  hooks: [],
+  mcpServers: [
+    { enable, id: "optional" },
+    { enable: !enable, id: "unavailable" },
+  ],
+  model,
+});

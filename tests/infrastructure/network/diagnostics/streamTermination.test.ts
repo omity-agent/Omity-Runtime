@@ -7,7 +7,7 @@ import { installNetworking } from "../../../../src/infrastructure/network/instal
 import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
 import { startRecordingProxy } from "../localProxyFixture";
-import { diagnosticRequest } from "../responsesRequest";
+import { diagnosticRequest, streamError } from "../responsesRequest";
 import { type FramedOriginMode, startFramedOrigin } from "./framedOrigin";
 async function streamFailure(mode: FramedOriginMode, proxied = false) {
   const origin = await startFramedOrigin(mode),
@@ -16,29 +16,9 @@ async function streamFailure(mode: FramedOriginMode, proxied = false) {
   try {
     await using networking = new AsyncDisposableStack();
     networking.defer(installNetworking(() => proxyUrl));
-    const response = await diagnosticRequest(origin.url, "private-prompt");
-    let failure: unknown;
-    try {
-      if (mode === "hold") {
-        const reader = response.body?.getReader();
-        if (!reader) {
-          throw new Error("诊断测试响应没有消息流");
-        }
-        await reader.read();
-        await networking.disposeAsync();
-        let result = await reader.read();
-        while (!result.done) {
-          result = await reader.read();
-        }
-      } else {
-        await response.text();
-      }
-    } catch (error) {
-      failure = error;
-    }
-    if (!(failure instanceof Error)) {
-      throw new TypeError("诊断测试没有收到 WebSocket 错误");
-    }
+    const response = await diagnosticRequest(origin.url, "private-prompt"),
+      failure =
+        mode === "hold" ? await localShutdown(response, networking) : await streamError(response);
     return {
       error: captureError(failure),
       proxyOrigin: proxy ? new URL(proxy.url).origin : undefined,
@@ -48,6 +28,24 @@ async function streamFailure(mode: FramedOriginMode, proxied = false) {
     await proxy?.close();
     await origin.close();
   }
+}
+async function localShutdown(response: Response, networking: AsyncDisposableStack) {
+  const reader = response.body!.getReader();
+  await reader.read();
+  await networking.disposeAsync();
+  try {
+    for (;;) {
+      if ((await reader.read()).done) {
+        break;
+      }
+    }
+  } catch (error) {
+    if (error instanceof Error) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error("Expected stream failure");
 }
 test("an unframed remote EOF preserves stream timing and socket closure evidence", async () => {
   const { error, retryable } = await streamFailure("end");
@@ -118,19 +116,7 @@ test("a proxied stream failure records the route without leaking credentials or 
   expect(error.details).toMatchObject({
     attempts: [{ route: { origin: proxyOrigin, type: "proxy" } }],
   });
-  const serialized = JSON.stringify(summarizeError(error));
-  for (const secret of [
-    "private-api-key",
-    "private-request-cookie",
-    "private-response-cookie",
-    "private-query",
-    "private-user",
-    "private-password",
-    "private-tool-input",
-    "private-prompt",
-  ]) {
-    expect(serialized).not.toContain(secret);
-  }
+  expect(JSON.stringify(summarizeError(error))).not.toContain("private-");
 });
 test("a locally closed network runtime is distinguished from an unsolicited disconnect", async () => {
   const { error } = await streamFailure("hold");

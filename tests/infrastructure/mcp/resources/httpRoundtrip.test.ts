@@ -34,21 +34,18 @@ test.each(["modern", "legacy"] as const)(
         },
         port: 0,
       }),
-      configuration = {
-        remote: {
-          headers: { Authorization: "Bearer test-secret" },
-          url: `http://127.0.0.1:${server.port!.toString()}/mcp`,
-        },
+      remote = {
+        freeformToolInputs: [],
+        headers: { Authorization: "Bearer test-secret" },
+        toolDescriptionOverrides: {},
+        url: `http://127.0.0.1:${server.port!.toString()}/mcp`,
       },
-      pool = new McpClientPool(
-        configuration,
-        {
-          diagnostics: fixtureDiagnosticLimits,
-          stdio: { restart: { delayMs: 0, maxAttempts: 1 } },
-        },
-        new Logger("error", true),
-        process.cwd(),
-      );
+      configuration = { remote },
+      policy = {
+        diagnostics: fixtureDiagnosticLimits,
+        stdio: { restart: { delayMs: 0, maxAttempts: 1 } },
+      },
+      pool = new McpClientPool(configuration, policy, new Logger("error", true), process.cwd());
     try {
       const [first, second] = await Promise.all([
         pool.getClient("remote"),
@@ -61,16 +58,10 @@ test.each(["modern", "legacy"] as const)(
         era === "legacy" ? 1 : 0,
       );
       expect(methods).not.toContain("tools/list");
-      const { tools } = await loadServerTools(
-        pool,
-        Object.fromEntries(
-          Object.entries(configuration).map(([name, serverConfiguration]) => [
-            name,
-            { ...serverConfiguration, freeformToolInputs: [], toolDescriptionOverrides: {} },
-          ]),
-        ),
-        { context: createSettingsContext(), customize: true },
-      );
+      const { tools } = await loadServerTools(pool, configuration, {
+        context: createSettingsContext(),
+        customize: true,
+      });
       expect(methods.filter((method) => method === "tools/list")).toHaveLength(1);
       expect(tools.map(({ name }) => name)).toEqual([
         "remote__echo",
@@ -92,10 +83,7 @@ test.each(["modern", "legacy"] as const)(
         });
       }
       expect(result.structuredOutput).toEqual({ answer: 42 });
-      expect(result.resources).toContainEqual({
-        resource: { mimeType: "text/plain", text: "resource", uri: "file:///result.txt" },
-        type: "resource",
-      });
+      expect(result.resources).toContainEqual(resource);
       const error = await tools[1]!.execute({}, context);
       expect(error).toMatchObject({ content: failure.map(normalizeImage), status: "error" });
       await rejects(tools[2]!.execute({}, context), { message: /upstream unavailable/u });
@@ -111,79 +99,52 @@ const image = {
     mimeType: "image/webp",
     type: "image",
   },
-  failure = [image, { text: "tool rejected", type: "text" }, image],
-  blocks = [
-    { text: "before", type: "text" },
-    image,
-    { text: "between", type: "text" },
-    image,
-    { text: "after", type: "text" },
-  ],
+  text = (value: string) => ({ text: value, type: "text" as const }),
+  failure = [image, text("tool rejected"), image],
+  blocks = [text("before"), image, text("between"), image, text("after")],
+  resource = {
+    resource: { mimeType: "text/plain", text: "resource", uri: "file:///result.txt" },
+    type: "resource",
+  },
   requestSchema = z.object({
     id: z.union([z.string(), z.number()]).optional(),
     method: z.string(),
     params: z.record(z.string(), z.unknown()).optional(),
   });
 function responseFor(era: "modern" | "legacy", request: z.infer<typeof requestSchema>) {
+  const serverInfo = { name: "roundtrip", version: "1" },
+    capabilities = { tools: {} };
   if (request.method === "server/discover") {
-    return era === "legacy"
-      ? { error: { code: -32_601, message: "Method not found" } }
-      : {
-          result: {
-            _meta: {
-              "io.modelcontextprotocol/serverInfo": { name: "roundtrip", version: "1" },
-            },
-            capabilities: { tools: {} },
-            resultType: "complete",
-            supportedVersions: ["2026-07-28"],
-          },
-        };
-  }
-  if (request.method === "initialize") {
+    if (era === "legacy") {
+      return { error: { code: -32_601, message: "Method not found" } };
+    }
+    const metadata = { "io.modelcontextprotocol/serverInfo": serverInfo };
     return {
       result: {
-        capabilities: { tools: {} },
-        protocolVersion: request.params?.["protocolVersion"],
-        serverInfo: { name: "roundtrip", version: "1" },
+        _meta: metadata,
+        capabilities,
+        resultType: "complete",
+        supportedVersions: ["2026-07-28"],
       },
     };
+  }
+  if (request.method === "initialize") {
+    const protocolVersion = request.params?.["protocolVersion"];
+    return { result: { capabilities, protocolVersion, serverInfo } };
   }
   const completion =
     era === "modern" ? { cacheScope: "private", resultType: "complete", ttlMs: 0 } : {};
   if (request.method === "tools/list") {
-    return {
-      result: {
-        ...completion,
-        tools: ["echo", "reject", "unavailable"].map((name) => ({
-          inputSchema: { properties: {}, type: "object" },
-          name,
-        })),
-      },
-    };
+    const inputSchema = { properties: {}, type: "object" },
+      tools = ["echo", "reject", "unavailable"].map((name) => ({ inputSchema, name }));
+    return { result: { ...completion, tools } };
   }
-  return {
-    result: {
-      ...completion,
-      ...(request.params?.["name"] === "reject"
-        ? { content: failure, isError: true }
-        : {
-            content: [
-              ...blocks,
-              {
-                resource: {
-                  mimeType: "text/plain",
-                  text: "resource",
-                  uri: "file:///result.txt",
-                },
-                type: "resource",
-              },
-            ],
-            structuredContent: { answer: 42 },
-          }),
-    },
-  };
+  const outcome =
+    request.params?.["name"] === "reject"
+      ? { content: failure, isError: true }
+      : { content: [...blocks, resource], structuredContent: { answer: 42 } };
+  return { result: { ...completion, ...outcome } };
 }
-
 function normalizeImage(block: (typeof blocks)[number]) {
   return "data" in block
     ? {

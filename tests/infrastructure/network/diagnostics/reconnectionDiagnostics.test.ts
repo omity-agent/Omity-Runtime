@@ -8,7 +8,7 @@ import {
 } from "../../../../src/infrastructure/network/socketTransport";
 import { isRetryableModelError } from "../../../../src/runtime/transientErrors";
 import { anyValue } from "../../../support/asymmetric";
-import { diagnosticRequest } from "../responsesRequest";
+import { diagnosticRequest, streamError } from "../responsesRequest";
 import { type RetryOriginMode, startRetryOrigin } from "./retryOrigin";
 async function runRetriedRequest(mode: RetryOriginMode) {
   const origin = await startRetryOrigin(mode),
@@ -19,111 +19,74 @@ async function runRetriedRequest(mode: RetryOriginMode) {
   networking.defer(() => transport.close());
   registerSocketTransport(globalThis.fetch, transport.connect);
   const response = await diagnosticRequest(`${origin.url}/responses?secret=private-query`);
-  let failure: unknown;
-  try {
+  if (mode === "complete") {
     const text = await response.text();
-    return { protocols: origin.protocols, text };
-  } catch (error) {
-    failure = error;
+    expect(origin.protocols).toEqual(["h2", "http/1.1"]);
+    expect(text).toContain("event: response.completed");
+    return undefined;
   }
-  expect(failure).toBeInstanceOf(Error);
-  if (!(failure instanceof Error)) {
-    throw new TypeError("重连测试没有收到 Error");
+  const failure = await streamError(response);
+  expect(origin.protocols).toEqual(["h2", "http/1.1"]);
+  expect(isRetryableModelError(failure)).toBe(mode === "reset" || mode === "disconnect");
+  const error = captureError(failure);
+  if (mode !== "reset") {
+    expect(error.cause?.details?.["code"]).not.toBe("UND_ERR_INFO");
   }
-  return {
-    error: captureError(failure),
-    protocols: origin.protocols,
-    retryable: isRetryableModelError(failure),
-  };
+  return error;
 }
-test("a rejected HTTP/1.1 retry reports its response instead of the earlier HTTP/2 error", async () => {
-  const { error, protocols, retryable } = await runRetriedRequest("rejected");
-  expect(protocols).toEqual(["h2", "http/1.1"]);
-  expect(error?.message).toBe("Responses WebSocket 连接失败");
-  expect(retryable).toBe(false);
-  expect(error?.cause?.details?.["code"]).not.toBe("UND_ERR_INFO");
-  expect(error?.details).toMatchObject({
+async function handshakeFailure(
+  mode: "invalid" | "rejected" | "reset",
+  last: Record<string, unknown>,
+) {
+  const error = (await runRetriedRequest(mode))!,
+    timing = { durationMs: anyValue(Number), startedAfterMs: anyValue(Number) };
+  expect(error.details).toMatchObject({
     attempts: [
-      { error: { details: { code: "UND_ERR_INFO" } } },
-      { headers: { "x-request-id": "final-rejected" }, protocol: "HTTP/1.1", status: 403 },
+      { ...timing, error: { details: { code: "UND_ERR_INFO" } } },
+      { ...timing, ...last },
     ],
     phase: "handshake",
   });
-  expect(error?.details).not.toHaveProperty("status");
-  expect(error?.details).not.toHaveProperty("requestId");
-  const attempts = error?.details?.["attempts"];
-  expect(attempts).toMatchObject([
-    { durationMs: anyValue(Number), startedAfterMs: anyValue(Number) },
-    { durationMs: anyValue(Number), startedAfterMs: anyValue(Number) },
-  ]);
-  expect(JSON.stringify(attempts)).not.toContain('"startedAt":');
-});
-test("a failed 101 handshake preserves retry history without treating HTTP/2 as the final cause", async () => {
-  const { error, protocols, retryable } = await runRetriedRequest("invalid");
-  expect(protocols).toEqual(["h2", "http/1.1"]);
-  expect(error?.message).toBe("Responses WebSocket 连接失败");
-  expect(retryable).toBe(false);
-  expect(error?.cause?.details?.["code"]).not.toBe("UND_ERR_INFO");
-  expect(error?.details).toMatchObject({
-    attempts: [
-      { error: { details: { code: "UND_ERR_INFO" } } },
-      {
-        headers: {
-          "cf-ray": "test-ray",
-          "sec-websocket-accept": "invalid-accept",
-          "x-request-id": "final-invalid",
-        },
-        protocol: "HTTP/1.1",
-        status: 101,
+  expect(JSON.stringify(error.details?.["attempts"])).not.toContain('"startedAt":');
+  if (mode !== "reset") {
+    expect(error.message).toBe("Responses WebSocket 连接失败");
+  }
+  return error;
+}
+test.each(["invalid", "rejected"] as const)(
+  "HTTP/1.1 %s retry reports the final handshake and retains HTTP/2 diagnostics",
+  async (mode) => {
+    const status = mode === "invalid" ? 101 : 403,
+      headers = {
+        "x-request-id": `final-${mode}`,
+        ...(status === 101
+          ? { "cf-ray": "test-ray", "sec-websocket-accept": "invalid-accept" }
+          : {}),
       },
-    ],
-    phase: "handshake",
-  });
-  if (!error) {
-    throw new Error("握手校验失败没有诊断信息");
-  }
-  const summary = summarizeError(error),
-    serialized = JSON.stringify(summary);
-  expect(summary).not.toHaveProperty("message");
-  expect(serialized).not.toContain('"message":""');
-  expect(serialized.match(/"status":101/gu)).toHaveLength(1);
-  for (const secret of [
-    "private-api-key",
-    "private-query",
-    "private-request-cookie",
-    "private-cookie",
-    "private-response",
-  ]) {
-    expect(serialized).not.toContain(secret);
-  }
-});
+      error = await handshakeFailure(mode, { headers, protocol: "HTTP/1.1", status });
+    expect(error.details).not.toHaveProperty("status");
+    expect(error.details).not.toHaveProperty("requestId");
+    const summary = summarizeError(error),
+      serialized = JSON.stringify(summary);
+    expect(summary).not.toHaveProperty("message");
+    expect(serialized).not.toContain('"message":""');
+    expect(serialized.split(`"status":${status.toString()}`)).toHaveLength(2);
+    expect(serialized).not.toContain("private-");
+  },
+);
 test("a transport failure during the retry retains the final native error", async () => {
-  const { error, protocols, retryable } = await runRetriedRequest("reset");
-  expect(protocols).toEqual(["h2", "http/1.1"]);
-  expect(retryable).toBe(true);
-  expect(error?.cause?.details?.["code"]).toBe("UND_ERR_SOCKET");
-  expect(error?.details).toMatchObject({
-    attempts: [
-      { error: { details: { code: "UND_ERR_INFO" } } },
-      { error: { details: { code: "UND_ERR_SOCKET" } } },
-    ],
-    phase: "handshake",
-  });
-  if (!error) {
-    throw new Error("握手重试失败没有诊断信息");
-  }
+  const code = "UND_ERR_SOCKET",
+    error = await handshakeFailure("reset", { error: { details: { code } } });
+  expect(error.cause?.details?.["code"]).toBe(code);
   const summary = summarizeError(error);
   expect(summary).not.toHaveProperty("causes");
   expect(JSON.stringify(summary).match(/"code":"UND_ERR_INFO"/gu)).toHaveLength(1);
   expect(JSON.stringify(summary).match(/"code":"UND_ERR_SOCKET"/gu)).toHaveLength(1);
 });
 test("an established WebSocket failure is identified as a stream failure", async () => {
-  const { error, protocols, retryable } = await runRetriedRequest("disconnect");
-  expect(protocols).toEqual(["h2", "http/1.1"]);
-  expect(error?.message).toBe("Responses WebSocket 在响应完成前关闭");
-  expect(retryable).toBe(true);
-  expect(error?.cause?.details?.["code"]).not.toBe("UND_ERR_INFO");
-  expect(error?.details).toMatchObject({
+  const error = (await runRetriedRequest("disconnect"))!;
+  expect(error.message).toBe("Responses WebSocket 在响应完成前关闭");
+  expect(error.details).toMatchObject({
     close: { code: 1006, wasClean: false },
     isRetryable: true,
     phase: "stream",
@@ -137,20 +100,14 @@ test("an established WebSocket failure is identified as a stream failure", async
       tls: { alpnProtocol: "http/1.1", protocol: anyValue(String) },
     },
   });
-  expect(error?.details?.["close"]).not.toHaveProperty("reason");
-  expect(error?.details).not.toHaveProperty("reasonUnavailable");
-  expect(error?.details).not.toHaveProperty("status");
-  if (!error) {
-    throw new Error("异常断连没有诊断信息");
-  }
+  expect(error.details?.["close"]).not.toHaveProperty("reason");
+  expect(error.details).not.toHaveProperty("reasonUnavailable");
+  expect(error.details).not.toHaveProperty("status");
   const summary = summarizeError(error);
   expect(summary).not.toHaveProperty("message");
   expect(summary).not.toHaveProperty("causes");
   expect(isRetryableModelError(error)).toBe(true);
 });
 test("HTTP/2 negotiation failure does not prevent a successful HTTP/1.1 response", async () => {
-  const { error, protocols, text } = await runRetriedRequest("complete");
-  expect(protocols).toEqual(["h2", "http/1.1"]);
-  expect(error).toBeUndefined();
-  expect(text).toContain("event: response.completed");
+  await runRetriedRequest("complete");
 });
