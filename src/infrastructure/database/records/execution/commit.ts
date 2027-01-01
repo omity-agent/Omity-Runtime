@@ -14,6 +14,7 @@ import { runTransaction, sessionDatabase } from "../../sqlite/connection";
 import { touchSessionRecord } from "../session/metadata";
 import { appendCheckpoint } from "../transcript/journal";
 import { releaseRun } from "./runs/mutations";
+import { readProgress } from "./runs/progress";
 
 const states = new WeakMap<Database, ReturnType<typeof prepareStates>>();
 function prepareStates(db: Database) {
@@ -54,7 +55,9 @@ export function applyExecution(db: Database, sessionId: string, event: Execution
   if (!state) {
     throw sessionNotFound(sessionId);
   }
-  return persist(db, sessionId, decideExecution(state, event));
+  const progress =
+    event.kind === "finish" && state.runId !== null ? readProgress(db, state.runId) : undefined;
+  return persist(db, sessionId, decideExecution({ ...state, progress }, event));
 }
 
 function persist(

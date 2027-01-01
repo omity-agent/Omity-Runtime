@@ -1,9 +1,9 @@
 import type { QueuedInput } from "../../domain/session/control";
-import { captureError } from "../../failures/details";
+import { captureError, type ErrorDetails } from "../../failures/details";
 import { findMcpStdioUnavailable } from "../../failures/mcpAvailability";
 import { localize } from "../../i18n/server";
 import { type HostContext, waitForWake } from "../context";
-import { pauseFailedRun } from "../run";
+
 export function pauseForStop(ctx: HostContext, input: QueuedInput) {
   if (!ctx.stopping?.aborted && !ctx.controller.signal.aborted) {
     return false;
@@ -46,4 +46,8 @@ export async function waitIfPaused(ctx: HostContext, input: QueuedInput) {
     }
     await waitForWake(ctx, checkpoint);
   }
+}
+export function pauseFailedRun(ctx: HostContext, input: QueuedInput, error: ErrorDetails) {
+  ctx.db.transition(ctx.sessionId, { kind: "pause", runId: input.runId, error });
+  ctx.observer?.failure?.(ctx.sessionId, error, input.runId);
 }

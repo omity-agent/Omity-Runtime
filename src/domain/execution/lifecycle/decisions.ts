@@ -1,16 +1,19 @@
 import type { ErrorDetails } from "../../../failures/details";
 import { controlNotReady } from "../../../failures/rejections";
 import type { Control, ControlCommand } from "../../session/control";
+import type { RunCursor } from "../cursor";
 import { playback, type PlaybackState, stepAvailable } from "./playback";
 
 export type RunEvent =
-  | { kind: "begin" | "stepCompleted" | "finish"; runId: number }
+  | { kind: "begin" | "stepCompleted"; runId: number }
+  | { kind: "finish"; runId: number; version: number }
   | { kind: "pause"; runId: number; error?: ErrorDetails };
 export type ExecutionEvent =
   RunEvent | { kind: "command"; command: ControlCommand } | { kind: "recover" };
 
 interface ExecutionState extends PlaybackState {
   runId: number | null;
+  progress?: { action: RunCursor; version: number };
 }
 interface Decision {
   control?: Control;
@@ -53,7 +56,13 @@ export function decideExecution(state: ExecutionState, event: ExecutionEvent): D
   if (event.kind === "stepCompleted") {
     return control === "step" && runStatus === "running" ? pause(state, runId) : {};
   }
-  if (event.kind !== "finish" || runStatus !== "running") {
+  if (
+    event.kind !== "finish" ||
+    runStatus !== "running" ||
+    state.progress?.version !== event.version ||
+    state.progress.action.kind !== "done" ||
+    !state.progress.action.reply
+  ) {
     throw controlNotReady(event.kind);
   }
   return {

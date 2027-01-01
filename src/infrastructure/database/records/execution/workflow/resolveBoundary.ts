@@ -3,7 +3,11 @@ import type { Database } from "bun:sqlite";
 import { and, eq, sql } from "drizzle-orm";
 
 import { forkMaterializationBody, type ForkPoint } from "../../../../../contracts/commands";
-import { type RunCursor, runCursorSchema } from "../../../../../domain/execution/cursor";
+import {
+  type BranchContinuation,
+  forkAtInput,
+  forkAtMessage,
+} from "../../../../../domain/execution/workflow/anchors";
 import { DomainError } from "../../../../../failures/domain";
 import { localize } from "../../../../../i18n/server";
 import { forkAnchors, messages } from "../../../schema";
@@ -12,11 +16,6 @@ import { nextPosition } from "../../transcript/messages/history";
 import { readHookUsage } from "../hookUsage";
 import { pendingInputRows } from "../queue/workItems";
 import { readProgress } from "../runs/progress";
-
-export interface BranchContinuation {
-  next: RunCursor;
-  pending: string[];
-}
 
 interface ForkBoundary extends BranchContinuation {
   content: string;
@@ -42,8 +41,7 @@ export function readForkPoint(db: Database, sessionId: string, point: ForkPoint)
       return {
         content: input.content,
         end: nextPosition(db, sessionId),
-        next: cursor && cursor.kind !== "done" ? cursor : { kind: "model" },
-        pending: pending.slice(0, index).map((item) => item.content),
+        ...forkAtInput(pending, index, cursor),
         usage: readHookUsage(db, sessionId),
       };
     }
@@ -72,17 +70,5 @@ export function readForkPoint(db: Database, sessionId: string, point: ForkPoint)
     );
   }
   const { position, anchor, draft } = row;
-  if (!anchor || (draft !== null && side !== "before") || (side === "before" && !anchor.before)) {
-    throw new DomainError("FORK_POINT_INVALID", localize("application:fork.invalidTarget"));
-  }
-  const end = side === "before" ? position + Number(draft === null) : anchor.end;
-  if (end === null)
-    throw new DomainError("FORK_POINT_INVALID", localize("application:fork.batchIncomplete"));
-  return {
-    content: draft ?? "",
-    end,
-    next: runCursorSchema.parse(anchor[side]),
-    pending: [],
-    usage: anchor.usage,
-  };
+  return forkAtMessage(side, position, draft, anchor);
 }

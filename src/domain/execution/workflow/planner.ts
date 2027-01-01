@@ -1,18 +1,21 @@
-import {
-  assistantMessage,
-  type ExecutionResult,
-  isLocalCall,
-  toolCallSchema,
-} from "../domain/conversation/messages";
-import type { RunCursor, Transition } from "../domain/execution/cursor";
-import { scheduledBatch } from "../domain/execution/hookPlan";
-import type { HookPlanning } from "../domain/execution/runStore";
-import { localize } from "../i18n/server";
-import type { HookRuntime } from "./runtime";
+import { localize } from "../../../i18n/server";
+import { assistantMessage, isLocalCall, toolCallSchema } from "../../conversation/messages";
+import type { ToolCall } from "../../conversation/messages";
+import type { HookRule, HookWhen } from "../../settings/hookPolicy";
+import type { RunCursor } from "../cursor";
+import type { HookToolOutput } from "../hookOutputs";
+import { scheduledBatch } from "../hookPlan";
+import type { HookPlanning } from "../runStore";
+import type { Transition } from "./transitions";
+export interface WorkflowHooks {
+  readonly enabled: boolean;
+  ruleAt(target: string, when: HookWhen, index: number): HookRule | undefined;
+  resolve(rule: HookRule, sourceId: string, runId: number, outputs: HookToolOutput[]): ToolCall;
+}
 
 export function advanceHooks(
   cursor: Extract<RunCursor, { kind: "hooks" }>,
-  hooks: HookRuntime,
+  hooks: WorkflowHooks,
   runId: number,
   planning: HookPlanning,
 ): Transition {
@@ -68,41 +71,21 @@ export function advanceHooks(
       continue;
     }
     plan.hookIndex += 1;
-    const reserved = hooks.reserve(
-      planning,
-      rule,
-      sourceId,
-      runId,
-      planning.outputs(outputs ?? []),
-    );
-    if (reserved) {
-      const request = rule.mode === "takeover" ? assistantMessage([reserved]) : undefined;
-      return {
-        messages: request ? [request] : undefined,
-        next: {
-          kind: "hook",
-          call: reserved,
-          hookId: rule.id,
-          mode: rule.mode,
-          requestId: request?.id,
-          outputs,
-          plan,
-        },
-      };
-    }
+    if (rule.runLimit === 0 || (rule.runLimit > 0 && !planning.consume(rule.id, rule.runLimit)))
+      continue;
+    const reserved = hooks.resolve(rule, sourceId, runId, planning.outputs(outputs ?? [])),
+      request = rule.mode === "takeover" ? assistantMessage([reserved]) : undefined;
+    return {
+      messages: request ? [request] : undefined,
+      next: {
+        kind: "hook",
+        call: toolCallSchema.parse(reserved),
+        hookId: rule.id,
+        mode: rule.mode,
+        requestId: request?.id,
+        outputs,
+        plan,
+      },
+    };
   }
-}
-export function hookResult(
-  cursor: Extract<RunCursor, { kind: "hook" }>,
-  output: ExecutionResult,
-): Transition {
-  return {
-    completedRequestId: cursor.requestId,
-    messages: cursor.mode === "takeover" ? [output.message] : undefined,
-    next: {
-      kind: "hooks",
-      outputs: [...(cursor.outputs ?? []), output.message.id],
-      plan: cursor.plan,
-    },
-  };
 }

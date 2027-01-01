@@ -13,10 +13,12 @@ export const outcomeSchema = z.union([
   z.strictObject({ message: toolSchema.extend({ id }), structuredOutput: z.unknown().optional() }),
 ]);
 export type Outcome = z.infer<typeof outcomeSchema>;
-export interface StepKey {
+export interface WorkflowKey {
   sessionId: string;
   runId: number;
   version: number;
+}
+export interface StepKey extends WorkflowKey {
   slot: string;
 }
 export interface StepRequest {
@@ -30,6 +32,7 @@ export interface StepLease extends StepKey {
   completed?: Outcome;
 }
 export interface StepStore {
+  hasStepOutcome(key: StepKey): boolean;
   claimStep(key: StepKey, request: StepRequest): StepLease;
   completeStep(lease: StepLease, outcome: Outcome, visible: boolean): void;
 }

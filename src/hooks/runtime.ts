@@ -1,14 +1,14 @@
 import { isJSONObject } from "es-toolkit";
 
 import type { HookToolOutput } from "../domain/execution/hookOutputs";
-import type { HookPlanning } from "../domain/execution/runStore";
+import type { WorkflowHooks } from "../domain/execution/workflow/planner";
 import type { RunLogger } from "../domain/logging";
 import type { HookRule, HookWhen } from "../domain/settings/hookPolicy";
 import type { RuntimeTool } from "../domain/tools/contract";
 import { localize } from "../i18n/server";
 import { createHookCallId, hookCallDetails } from "./callIdentity";
 type ResolveInput = (rule: HookRule, toolOutputs: readonly HookToolOutput[]) => unknown;
-export class HookRuntime {
+export class HookRuntime implements WorkflowHooks {
   private readonly rulesByTarget = new Map<string, Record<HookWhen, HookRule[]>>();
   private readonly toolNames: Set<string>;
   constructor(
@@ -46,16 +46,7 @@ export class HookRuntime {
   ruleAt(target: string, when: HookWhen, index: number) {
     return this.rulesByTarget.get(target)?.[when][index];
   }
-  reserve(
-    quota: HookPlanning,
-    rule: HookRule,
-    sourceId: string,
-    runId: number,
-    outputs: HookToolOutput[],
-  ) {
-    if (!quota.consume(rule.id, rule.runLimit)) {
-      return null;
-    }
+  resolve(rule: HookRule, sourceId: string, runId: number, outputs: HookToolOutput[]) {
     const details = hookCallDetails(rule, sourceId),
       call = this.resolveCall(
         rule,

@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { loadTranscript, resumeTranscript } from "../../src/app/transcript";
 import { assistantMessage } from "../../src/domain/conversation/messages";
+import { acceptInputs } from "../../src/domain/execution/workflow/transitions";
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
 import {
   cleanupDatabaseDirs,
@@ -16,6 +17,7 @@ test("a failed progress insert rolls back queue delivery, history and events bef
   using db = makeDb();
   db.createSession("target", workspace);
   db.appendUser("target", "hello");
+  db.transition("target", { kind: "begin", runId: required(db.nextInput("target")).runId });
   const item = required(db.nextInput("target")),
     revision = db.transcriptRevision("target"),
     events: number[] = [];
@@ -24,7 +26,9 @@ test("a failed progress insert rolls back queue delivery, history and events bef
     "CREATE TRIGGER fail_progress BEFORE INSERT ON run_progress BEGIN SELECT RAISE(ABORT,'injected failure'); END",
   );
   expect(() =>
-    db.consumeInputs("target", [item], { next: { kind: "model" }, runId: item.runId, version: 0 }),
+    db.checkpoint({ sessionId: "target", runId: item.runId, version: 0 }, () =>
+      acceptInputs("target", [item]),
+    ),
   ).toThrow("injected failure");
   expect(db.pendingInputs("target")).toEqual([item]);
   expect(db.history("target")).toEqual([]);
@@ -39,18 +43,16 @@ test("stale progress cannot publish messages over a competing commit", () => {
   db.appendUser("target", "hello");
   const item = required(db.nextInput("target")),
     { runId } = item;
-  db.consumeInputs("target", [item], { next: { kind: "model" }, runId, version: 0 });
+  db.transition("target", { kind: "begin", runId });
+  db.checkpoint({ sessionId: "target", runId, version: 0 }, () => acceptInputs("target", [item]));
   const { version } = required(db.readProgress(runId));
-  other.saveProgress("target", {
-    next: { kind: "model", outputs: ["kept"] },
-    runId,
-    version,
-  });
+  const key = { sessionId: "target", runId, version };
+  other.checkpoint(key, () => ({ next: { kind: "model", outputs: ["kept"] } }));
   expect(() =>
-    db.commitTransition("target", runId, version, {
+    db.checkpoint(key, () => ({
       messages: [assistantMessage("stale")],
       next: { kind: "model" },
-    }),
+    })),
   ).toThrow();
   expect(db.history("target").map((m) => m.content)).toEqual(["hello"]);
   const saved = required(db.readProgress(runId));
@@ -63,13 +65,14 @@ test("a rejected hook checkpoint does not consume the session quota", () => {
   db.appendUser("target", "hello");
   const { runId } = required(db.nextInput("target")),
     advance = (version: number) =>
-      db.planHooks("target", runId, version, (quota) => ({
+      db.checkpoint({ sessionId: "target", runId, version }, (quota) => ({
         next: quota.consume("before", 1) ? { kind: "model" } : { reply: "exhausted", kind: "done" },
       }));
+  db.transition("target", { kind: "begin", runId });
   expect(() => advance(1)).toThrow();
   expect(db.readProgress(runId)).toBeUndefined();
-  expect(advance(0).next.kind).toBe("model");
-  expect(advance(1).next.kind).toBe("done");
+  expect(advance(0).transition.next.kind).toBe("model");
+  expect(advance(1).transition.next.kind).toBe("done");
 });
 test("sessions with missing workspaces replay their own deltas and rewrite only the changed suffix", () => {
   const handles = makeDatabases(2);

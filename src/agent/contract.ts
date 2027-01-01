@@ -5,9 +5,9 @@ import type {
   ToolCall,
 } from "../domain/conversation/messages";
 import type { ModelStreamEvent } from "../domain/execution/modelStream";
-import type { HookRuntime } from "../hooks/runtime";
+import type { WorkflowHooks } from "../domain/execution/workflow/planner";
 export interface Agent {
-  hooks: HookRuntime;
+  hooks: WorkflowHooks;
   invokeTool: (call: ToolCall, signal: AbortSignal) => Promise<ExecutionResult>;
   requestModel(
     messages: ConversationMessage[],

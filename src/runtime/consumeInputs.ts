@@ -3,8 +3,12 @@ import { captureError } from "../failures/details";
 import { localize } from "../i18n/server";
 import type { HostContext } from "./context";
 import { executeRun } from "./execution/executeRun";
-import { pauseForMcpUnavailable, pauseForStop, waitIfPaused } from "./execution/pause";
-import { pauseFailedRun } from "./run";
+import {
+  pauseFailedRun,
+  pauseForMcpUnavailable,
+  pauseForStop,
+  waitIfPaused,
+} from "./execution/pause";
 export async function processInput(ctx: HostContext, item: QueuedInput) {
   const end = ctx.logger.child(localize("runtime:queue.label", { inputId: item.id.toString() }));
   try {

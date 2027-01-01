@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { type ConversationMessage, toolCallSchema } from "../conversation/messages";
+import { toolCallSchema } from "../conversation/messages";
 import { hookPlanSchema, toolPlanSchema } from "./hookPlan";
 const outputs = z.array(z.string().min(1)).optional();
 export const runCursorSchema = z.discriminatedUnion("kind", [
@@ -25,13 +25,3 @@ export const runCursorSchema = z.discriminatedUnion("kind", [
   z.strictObject({ reply: z.string(), kind: z.literal("done"), outputs }),
 ]);
 export type RunCursor = z.infer<typeof runCursorSchema>;
-export interface Transition {
-  next: RunCursor;
-  messages?: ConversationMessage[];
-  completedRequestId?: string;
-}
-export interface ProgressUpdate {
-  runId: number;
-  version: number;
-  next: RunCursor;
-}

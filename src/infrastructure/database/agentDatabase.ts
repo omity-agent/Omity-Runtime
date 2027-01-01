@@ -1,5 +1,4 @@
 import { type ConversationMessage } from "../../domain/conversation/messages";
-import type { ProgressUpdate } from "../../domain/execution/cursor";
 import type { RunStore } from "../../domain/execution/runStore";
 import type { StreamEventDraft } from "../../domain/execution/streamEvent";
 import type { Control, QueuedInput } from "../../domain/session/control";
@@ -87,10 +86,7 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
     return this.queueSubmissions.submitUser(sessionId, content, draftRevision, submissionId);
   }
   consumeInput(sessionId: string, item: QueuedInput) {
-    return consumeInputBatch(this.db, sessionId, [item])[0]!.id;
-  }
-  consumeInputs(sessionId: string, items: QueuedInput[], progress: ProgressUpdate) {
-    consumeInputBatch(this.db, sessionId, items, progress);
+    return runTransaction(this.db, () => consumeInputBatch(this.db, sessionId, [item])[0]!.id);
   }
   runStatus(runId: number) {
     return runStatusRecord(this.db, runId);

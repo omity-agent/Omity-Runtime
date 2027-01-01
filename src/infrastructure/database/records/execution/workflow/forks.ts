@@ -3,6 +3,11 @@ import type { Database } from "bun:sqlite";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 
 import { inputMessageId } from "../../../../../domain/conversation/messages";
+import { runCursorSchema } from "../../../../../domain/execution/cursor";
+import {
+  type BranchContinuation,
+  collectOutcomes,
+} from "../../../../../domain/execution/workflow/anchors";
 import { DomainError } from "../../../../../failures/domain";
 import { localize } from "../../../../../i18n/server";
 import { childTurns, inputs, messages } from "../../../schema";
@@ -11,7 +16,6 @@ import { touchSessionRecord } from "../../session/metadata";
 import { enqueueInputRecord } from "../queue/admission";
 import { createRunRecord } from "../runs/mutations";
 import { saveProgress } from "../runs/progress";
-import type { BranchContinuation } from "./resolveBoundary";
 
 export function childPrefix(db: Database, sessionId: string, end: number, parentId: string) {
   const children = sessionDatabase(db)
@@ -104,23 +108,35 @@ export function seedBranch(
     JOIN messages dest ON dest.session_id=? AND dest.position=src.position
     WHERE src.session_id=?`,
   ).run(target, source);
-  cachedQuery(
-    db,
-    `WITH anchors AS (
-    SELECT a.before_json,a.after_json FROM messages m JOIN fork_anchors a ON m.id=a.message_id
-    WHERE m.session_id=?
-  ), cursors(payload) AS (
-    SELECT before_json FROM anchors UNION ALL SELECT after_json FROM anchors UNION ALL SELECT ?
-  ), needed(id) AS (
-    SELECT json_extract(payload,'$.plan.modelId') FROM cursors
-    UNION SELECT ref.value FROM cursors,json_each(payload,'$.outputs') ref
-  )
-  INSERT INTO step_outcomes(session_id,id,value_json)
-  SELECT ?,id,value_json FROM step_outcomes WHERE session_id=? AND id IN (SELECT id FROM needed)`,
-  ).run(target, next ? JSON.stringify(next) : null, target, source);
+  const needed = new Set<string>(),
+    anchors = cachedQuery<{ before_json: string | null; after_json: string | null }>(
+      db,
+      `
+      SELECT a.before_json,a.after_json FROM messages m JOIN fork_anchors a ON m.id=a.message_id
+      WHERE m.session_id=?
+    `,
+    );
+  for (const row of anchors.iterate(target)) {
+    for (const payload of [row.before_json, row.after_json]) {
+      if (payload !== null)
+        collectOutcomes(needed, runCursorSchema.parse(JSON.parse(payload) as unknown));
+    }
+  }
+  if (next) collectOutcomes(needed, next);
+  if (needed.size) {
+    const result = cachedQuery(
+      db,
+      `
+      INSERT INTO step_outcomes(session_id,id,value_json)
+      SELECT ?,id,value_json FROM step_outcomes WHERE session_id=? AND id IN (SELECT value FROM json_each(?))
+    `,
+    ).run(target, source, JSON.stringify([...needed]));
+    if (result.changes !== needed.size)
+      throw new DomainError("FORK_POINT_INVALID", localize("application:fork.batchIncomplete"));
+  }
   touchSessionRecord(db, target, 0);
   if (next) {
-    saveProgress(db, target, { runId, version: 0, next });
+    saveProgress(db, { sessionId: target, runId, version: 0 }, next, "paused");
   } else {
     const turns = cachedQuery(
       db,

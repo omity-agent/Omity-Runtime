@@ -2,18 +2,16 @@ import type { Database } from "bun:sqlite";
 
 import { and, eq, sql } from "drizzle-orm";
 
-import { type ProgressUpdate } from "../../../../../domain/execution/cursor";
 import type { QueuedInput } from "../../../../../domain/session/control";
 import { DomainError } from "../../../../../failures/domain";
 import { localize } from "../../../../../i18n/server";
 import { messages } from "../../../schema/conversation";
 import { activeRuns, inputs, runs } from "../../../schema/execution";
-import { runTransaction, sessionDatabase } from "../../../sqlite/connection";
+import { sessionDatabase } from "../../../sqlite/connection";
 import { touchSessionRecord } from "../../session/metadata";
 import { insertUserMessage } from "../../transcript/messages/history";
 import { insertUserBoundaryEvent } from "../../transcript/streamEvents";
 import { createRunRecord } from "../runs/mutations";
-import { saveProgress } from "../runs/progress";
 const statements = new WeakMap<Database, ReturnType<typeof prepareAdmission>>();
 export function enqueueInputRecord(
   db: Database,
@@ -26,37 +24,27 @@ export function enqueueInputRecord(
     runId = active?.id ?? createRunRecord(db, sessionId);
   return queries.enqueue.get({ content, runId, sessionId, submissionId: submissionId ?? null }).id;
 }
-export function consumeInputBatch(
-  db: Database,
-  sessionId: string,
-  items: QueuedInput[],
-  progress?: ProgressUpdate,
-) {
-  return runTransaction(db, () => {
-    const queries = statements.getOrInsertComputed(db, prepareAdmission),
-      results = items.map((item) => {
-        if (queries.claim.run({ ...item, sessionId }).changes !== 1) {
-          throw new DomainError(
-            "INPUT_CLAIM_CONFLICT",
-            localize("database:execution.inputClaimConflict", {
-              inputId: item.id.toString(),
-            }),
-          );
-        }
-        const message =
-          item.userMessageId === null
-            ? insertUserMessage(db, sessionId, item.content, item.id)
-            : { id: item.userMessageId, position: undefined };
-        insertUserBoundaryEvent(db, sessionId, item.id);
-        return message;
-      }),
-      position = results.find((item) => item.position !== undefined)?.position;
-    touchSessionRecord(db, sessionId, position, position !== undefined);
-    if (progress) {
-      saveProgress(db, sessionId, progress);
-    }
-    return results;
-  });
+export function consumeInputBatch(db: Database, sessionId: string, items: QueuedInput[]) {
+  const queries = statements.getOrInsertComputed(db, prepareAdmission),
+    results = items.map((item) => {
+      if (queries.claim.run({ ...item, sessionId }).changes !== 1) {
+        throw new DomainError(
+          "INPUT_CLAIM_CONFLICT",
+          localize("database:execution.inputClaimConflict", {
+            inputId: item.id.toString(),
+          }),
+        );
+      }
+      const message =
+        item.userMessageId === null
+          ? insertUserMessage(db, sessionId, item)
+          : { id: item.userMessageId, position: undefined };
+      insertUserBoundaryEvent(db, sessionId, item.id);
+      return message;
+    }),
+    position = results.find((item) => item.position !== undefined)?.position;
+  touchSessionRecord(db, sessionId, position, position !== undefined);
+  return results;
 }
 function prepareAdmission(db: Database) {
   const orm = sessionDatabase(db),

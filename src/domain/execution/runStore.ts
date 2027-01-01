@@ -1,10 +1,11 @@
 import type { ConversationMessage } from "../conversation/messages";
 import type { Control, QueuedInput, RunStatus } from "../session/control";
-import type { ProgressUpdate, RunCursor, Transition } from "./cursor";
+import type { RunCursor } from "./cursor";
 import type { HookToolOutput } from "./hookOutputs";
 import type { RunEvent } from "./lifecycle/decisions";
 import type { StreamEvent, StreamEventDraft } from "./streamEvent";
-import type { ScheduledResponse, StepStore } from "./workflow/steps";
+import type { ScheduledResponse, StepStore, WorkflowKey } from "./workflow/steps";
+import type { Transition } from "./workflow/transitions";
 export interface HookPlanning {
   schedule(modelId: string): ScheduledResponse;
   outputs(ids: string[]): HookToolOutput[];
@@ -13,7 +14,6 @@ export interface HookPlanning {
 interface RunQueue {
   nextInput(sessionId: string): QueuedInput | null;
   pendingInputs(sessionId: string): QueuedInput[];
-  consumeInputs(sessionId: string, items: QueuedInput[], update: ProgressUpdate): void;
   control(sessionId: string): Control;
   runStatus(runId: number): RunStatus;
   transition(sessionId: string, event: RunEvent): boolean;
@@ -33,15 +33,11 @@ interface RunStream {
 export interface RunStore extends RunQueue, RunStream, StepStore {
   reclaimStorageIfPending(): boolean;
   history(sessionId: string): ConversationMessage[];
-  hasModelResult(runId: number, version: number): boolean;
-  commitTransition(sessionId: string, runId: number, version: number, transition: Transition): void;
+  checkpoint(
+    key: WorkflowKey,
+    decide: (context: HookPlanning) => Transition,
+  ): { transition: Transition; version: number };
   readProgress(
     runId: number,
   ): { action: RunCursor; version: number; transcriptRevision: number } | undefined;
-  planHooks(
-    sessionId: string,
-    runId: number,
-    version: number,
-    plan: (quota: HookPlanning) => Transition,
-  ): Transition;
 }

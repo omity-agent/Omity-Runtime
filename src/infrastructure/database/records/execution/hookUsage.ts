@@ -10,12 +10,6 @@ export function consumeHookUsage(
   hookId: string,
   limit: number,
 ): boolean {
-  if (limit === -1) {
-    return true;
-  }
-  if (limit === 0) {
-    return false;
-  }
   return Boolean(
     sessionDatabase(db)
       .insert(hookUsage)

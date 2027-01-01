@@ -1,6 +1,5 @@
 import type { Database } from "bun:sqlite";
 
-import type { ProgressUpdate, Transition } from "../../../../domain/execution/cursor";
 import type { ExecutionEvent, RunEvent } from "../../../../domain/execution/lifecycle/decisions";
 import type { HookPlanning } from "../../../../domain/execution/runStore";
 import type {
@@ -8,7 +7,9 @@ import type {
   StepKey,
   StepLease,
   StepRequest,
+  WorkflowKey,
 } from "../../../../domain/execution/workflow/steps";
+import type { Transition } from "../../../../domain/execution/workflow/transitions";
 import type { ControlCommand } from "../../../../domain/session/control";
 import { afterCommit, reclaimDatabasePages, runTransaction } from "../../sqlite/connection";
 import { discardProvisionalInputs, findToolStreamIdentity } from "../transcript/toolStreamIdentity";
@@ -38,36 +39,27 @@ export class ExecutionStore {
   readProgress(runId: number) {
     return readProgress(this.db, runId);
   }
-  saveProgress(sessionId: string, update: ProgressUpdate) {
-    saveProgress(this.db, sessionId, update);
-  }
-  hasModelResult(runId: number, version: number) {
+  hasStepOutcome({ sessionId, runId, version, slot }: StepKey) {
     return Boolean(
       this.db
         .query(
-          `SELECT 1 FROM execution_steps WHERE run_id=? AND version=? AND slot='model' AND outcome_id IS NOT NULL`,
+          `SELECT 1 FROM execution_steps WHERE session_id=? AND run_id=? AND version=? AND slot=? AND outcome_id IS NOT NULL`,
         )
-        .get(runId, version),
+        .get(sessionId, runId, version, slot),
     );
   }
-  commitTransition(sessionId: string, runId: number, version: number, transition: Transition) {
-    runTransaction(
+  checkpoint(key: WorkflowKey, decide: (context: HookPlanning) => Transition) {
+    return runTransaction(
       this.db,
-      () => commitProjection(this.db, sessionId, runId, version, transition),
+      () => {
+        const { sessionId, runId } = key,
+          transition = decide(planningContext(this.db, sessionId));
+        commitProjection(this.db, sessionId, runId, transition);
+        const committed = saveProgress(this.db, key, transition.next, "running");
+        return { transition, version: committed };
+      },
       "immediate",
     );
-  }
-  planHooks(
-    sessionId: string,
-    runId: number,
-    version: number,
-    plan: (quota: HookPlanning) => Transition,
-  ) {
-    return runTransaction(this.db, () => {
-      const result = plan(planningContext(this.db, sessionId));
-      commitProjection(this.db, sessionId, runId, version, result);
-      return result;
-    });
   }
   discardProvisionalInputs(sessionId: string, messageId: string, partIds: string[]) {
     discardProvisionalInputs(this.db, sessionId, messageId, partIds);

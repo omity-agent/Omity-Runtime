@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 
 import { MockLanguageModelV4 } from "ai/test";
 
+import { acceptInputs } from "../../../src/domain/execution/workflow/transitions";
 import { cleanupDatabaseDirs, makeDatabases, required } from "../../support/database";
 import { agentFixture, beforeHook, emptyTool, toolResponse } from "../support/agentFixture";
 afterEach(cleanupDatabaseDirs);
@@ -10,11 +11,10 @@ test("host reconstruction combines committed messages with newly queued input", 
   const { db } = first,
     initial = first.start("first");
   db.appendUser("target", "consumed before shutdown");
-  db.consumeInputs("target", db.pendingInputs("target"), {
-    next: { kind: "model" },
-    runId: initial.runId,
-    version: 0,
-  });
+  db.transition("target", { kind: "begin", runId: initial.runId });
+  db.checkpoint({ sessionId: "target", runId: initial.runId, version: 0 }, () =>
+    acceptInputs("target", db.pendingInputs("target")),
+  );
   db.appendUser("target", "queued before restart");
   db.transition("target", { kind: "pause", runId: initial.runId });
   first.executions.close();
@@ -96,4 +96,26 @@ test("out-of-order tool commits survive interruption and resume in model order",
   } finally {
     gate.resolve("released");
   }
+});
+test("a saved model result is replayed before accepting new input after projection fails", async () => {
+  using first = agentFixture();
+  const { db } = first;
+  first.start("original");
+  db.db.run(`CREATE TRIGGER interrupt_projection BEFORE INSERT ON messages
+    WHEN json_extract(NEW.message_json,'$.role')='assistant'
+    BEGIN SELECT RAISE(ABORT,'interrupted projection'); END`);
+  await first.run();
+  expect(db.nextInput("target")?.status).toBe("paused");
+  expect(db.history("target")).toHaveLength(1);
+  db.db.run("DROP TRIGGER interrupt_projection");
+  db.appendUser("target", "later");
+  using second = agentFixture({ db });
+  await second.resume();
+  second.expectUserTurn(["original", "later"]);
+  expect(db.history("target").map((m) => m.role)).toEqual([
+    "user",
+    "assistant",
+    "user",
+    "assistant",
+  ]);
 });
