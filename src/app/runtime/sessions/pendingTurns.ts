@@ -37,9 +37,6 @@ export class PendingTurns {
   fail = ({ sessionId, runId, error }: HostEvents["failure"]) => {
     this.match(sessionId, runId)?.reject(new RunFailure(error));
   };
-  cancel = ({ sessionId, runId }: HostEvents["canceled"]) => {
-    this.match(sessionId, runId)?.reject(new Error(localize("runtime:run.cancelled")));
-  };
   remove = (id: string) => {
     this.pending.get(id)?.result.reject(sessionNotFound(id));
   };

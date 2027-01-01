@@ -7,7 +7,6 @@ import { i18nReady } from "../../../../src/app/frontend/i18n";
 import { subscribeStateEvents } from "../../../../src/app/frontend/services/events/reception";
 import type { SessionFailure, SessionInfo } from "../../../../src/contracts/events";
 import { processInput } from "../../../../src/runtime/consumeInputs";
-import { setRunStatus } from "../../../../src/runtime/run";
 import { agentFixture } from "../../../runtime/support/agentFixture";
 import { cleanupDatabaseDirs, required, workspace } from "../../../support/database";
 import { nextWireEvent, readEventWire } from "./wireReader";
@@ -50,9 +49,13 @@ test("a persisted run failure emits an occurrence independently of subsequent st
   expect(failures).toMatchObject([
     { error: { message: "fatal model failure", name: "Error" }, sessionId: "target" },
   ]);
-  setRunStatus(context, { id: input.runId, items: [input] }, "paused", required(failures[0]).error);
+  db.transition("target", {
+    kind: "pause",
+    runId: input.runId,
+    error: required(failures[0]).error,
+  });
   expect(failures).toHaveLength(1);
-  db.setControl("target", "running");
+  db.requestControl("target", "running");
   await processInput(context, required(db.nextInput("target")));
   expect(failures).toHaveLength(2);
   expect(failures[1]).toEqual(failures[0]);

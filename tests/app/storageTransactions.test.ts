@@ -48,7 +48,7 @@ test("a fork keeps shared attachments until the last committed deletion", async 
     before = controller.events.stateId;
   expect(() =>
     runTransaction(db, () => {
-      database.setControl(copy, "running");
+      database.requestControl(copy, "running");
       database.deleteSession(copy);
       throw new Error("rollback");
     }),
@@ -56,7 +56,7 @@ test("a fork keeps shared attachments until the last committed deletion", async 
   expect(status()).toBe("paused");
   expect(controller.events.stateId).toBe(before);
   runTransaction(db, () => {
-    database.setControl(copy, "step");
+    database.requestControl(copy, "step");
     expect(status()).toBe("paused");
     expect(controller.events.stateId).toBe(before);
   });

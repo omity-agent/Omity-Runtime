@@ -4,40 +4,25 @@ import { localize } from "../i18n/server";
 import type { HostContext } from "./context";
 import { executeRun } from "./execution/executeRun";
 import { pauseForMcpUnavailable, pauseForStop, waitIfPaused } from "./execution/pause";
-import { type ActiveRun, CanceledRunError, pauseFailedRun, setRunStatus } from "./run";
+import { pauseFailedRun } from "./run";
 export async function processInput(ctx: HostContext, item: QueuedInput) {
-  const end = ctx.logger.child(localize("runtime:queue.label", { inputId: item.id.toString() })),
-    resumed = ctx.db.consumedInputs(ctx.sessionId, item.runId),
-    items: [QueuedInput, ...QueuedInput[]] = [item, ...resumed.filter(({ id }) => id !== item.id)];
-  items.sort((left, right) => left.id - right.id);
-  const run: ActiveRun = {
-    id: item.runId,
-    items,
-  };
+  const end = ctx.logger.child(localize("runtime:queue.label", { inputId: item.id.toString() }));
   try {
-    const advance = pauseForStop(ctx, run) ? false : await waitIfPaused(ctx, run);
-    if (!advance) {
-      return;
-    }
-    if (!pauseForStop(ctx, run)) {
-      await executeRun(ctx, run);
+    if (await waitIfPaused(ctx, item)) {
+      await executeRun(ctx, item);
     }
   } catch (error) {
-    if (error instanceof CanceledRunError) {
-      return;
-    }
-    if (isTerminal(ctx.db.runStatus(run.id))) {
+    if (ctx.db.runStatus(item.runId) === "done") {
       throw error;
     }
-    if (ctx.controller.signal.aborted || ctx.stopping?.aborted) {
-      setRunStatus(ctx, run, "paused");
+    if (pauseForStop(ctx, item)) {
       return;
     }
-    if (pauseForMcpUnavailable(ctx, run, error)) {
+    if (pauseForMcpUnavailable(ctx, item, error)) {
       return;
     }
     const details = captureError(error);
-    pauseFailedRun(ctx, run, details);
+    pauseFailedRun(ctx, item, details);
     ctx.logger.error(localize("runtime:queue.pausedAfterFailure"), {
       error: details,
       inputId: item.id,
@@ -45,7 +30,4 @@ export async function processInput(ctx: HostContext, item: QueuedInput) {
   } finally {
     end();
   }
-}
-function isTerminal(status: QueuedInput["status"]) {
-  return status === "done" || status === "canceled";
 }

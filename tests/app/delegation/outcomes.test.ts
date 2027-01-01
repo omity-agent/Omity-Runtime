@@ -41,7 +41,7 @@ test("child failures suspend the calling run and resume the pending delegation e
     status: "success",
   });
 });
-test.each(["cancel", "delete", "cancelTool", "replay"] as const)(
+test.each(["delete", "cancelTool", "replay"] as const)(
   "%s settles the pending delegation once",
   async (operation) => {
     const started = Promise.withResolvers<void>(),
@@ -67,8 +67,6 @@ test.each(["cancel", "delete", "cancelTool", "replay"] as const)(
         await controller.control(child.id, "running");
         await app.waitForRun(child.id);
         await controller.control(owner.id, "running");
-      } else if (operation === "cancel") {
-        await controller.control(child.id, "cancel");
       } else if (operation === "delete") {
         await controller.deleteSession(child.id);
       } else {

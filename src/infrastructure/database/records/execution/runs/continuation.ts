@@ -1,12 +1,12 @@
 import type { Database } from "bun:sqlite";
 
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { inputs, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
 export function carryPendingInputs(db: Database, runId: number, sessionId: string) {
   const orm = sessionDatabase(db),
-    pending = and(eq(inputs.runId, runId), eq(inputs.delivery, "pending"), gt(inputs.ordinal, 0));
+    pending = and(eq(inputs.runId, runId), eq(inputs.delivery, "pending"));
   if (orm.select({ id: inputs.id }).from(inputs).where(pending).limit(1).get()) {
     const successor = orm
         .insert(runs)
@@ -30,9 +30,4 @@ export function carryPendingInputs(db: Database, runId: number, sessionId: strin
       .where(eq(inputs.id, ordered.id))
       .run();
   }
-  orm
-    .update(inputs)
-    .set({ delivery: "canceled" })
-    .where(and(eq(inputs.runId, runId), eq(inputs.delivery, "pending")))
-    .run();
 }

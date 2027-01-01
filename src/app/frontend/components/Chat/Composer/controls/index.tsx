@@ -2,7 +2,7 @@ import { BrushCleaning, Trash2 } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { PlaybackControl, SessionStatus } from "../../../../../../domain/session/control";
+import type { ControlCommand, SessionStatus } from "../../../../../../domain/session/control";
 import { clearTemporaryFiles } from "../../../../services/client";
 import type { TokenUsage } from "../../../../timeline";
 import { ContextUsage } from "../../ContextUsage";
@@ -42,7 +42,7 @@ export function Actions({
   submitLabel?: string;
   stepAvailable?: boolean;
   usage?: TokenUsage | null;
-  onControl?: (control: PlaybackControl) => Promise<void>;
+  onControl?: (control: ControlCommand) => Promise<void>;
   onDelete?: () => Promise<void>;
   onProfileChange?: (profile?: string) => void | Promise<void>;
 }) {

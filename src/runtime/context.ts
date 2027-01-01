@@ -9,7 +9,6 @@ import type { HostNotifications } from "./execution/notifications";
 export interface HostObserver {
   activity?: (sessionId: string, status: HostActivity) => void;
   completed?: (sessionId: string, runId: number, text: string) => void;
-  canceled?: (sessionId: string, runId: number) => void;
   failure?: (sessionId: string, error: ErrorDetails, runId: number) => void;
   token?: (sessionId: string, inputId: number, text: string) => void;
   warning?: (sessionId: string, warning: ModelRetryWarning) => void;

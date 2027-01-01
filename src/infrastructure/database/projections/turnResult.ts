@@ -18,9 +18,6 @@ export function readCompletedReply(db: Database, sessionId: string) {
       .orderBy(desc(runs.id))
       .limit(1)
       .get();
-  if (latest?.status === "canceled") {
-    throw new Error(localize("runtime:run.cancelled"));
-  }
   const row = orm
       .select({ messageJson: sql<string>`${messages.message}`, sourceId: messages.sourceId })
       .from(messages)

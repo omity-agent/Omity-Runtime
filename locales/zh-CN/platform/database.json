@@ -14,9 +14,7 @@
     "newDraftSaveFailed": "新建会话草稿保存失败",
     "touchRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}",
     "inputTouchFailed": "队列不存在或 Transcript 版本已耗尽：{{inputId}}",
-    "revisionInvalid": "Transcript 版本无效：{{sessionId}}",
-    "controlRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}",
-    "stepControlRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}"
+    "revisionInvalid": "Transcript 版本无效：{{sessionId}}"
   },
   "transcript": {
     "toolEventCallIdMissing": "工具{{eventKind}}事件缺少调用 ID",
@@ -34,7 +32,6 @@
   },
   "execution": {
     "progressConflict": "运行进度写入冲突",
-    "controlRevisionExhausted": "Transcript 版本已耗尽：{{sessionId}}",
     "runMissingForRead": "执行轮次不存在：{{runId}}",
     "runMissingForUpdate": "执行轮次不存在：{{runId}}",
     "inputClaimConflict": "输入认领冲突：{{inputId}}"

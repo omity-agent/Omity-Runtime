@@ -1,6 +1,6 @@
 import type { AttachmentSettings } from "../../../../../contracts/composition/attachments";
 import type { PendingAttachment } from "../../../../../contracts/composition/submission";
-import type { PlaybackControl, SessionStatus } from "../../../../../domain/session/control";
+import type { ControlCommand, SessionStatus } from "../../../../../domain/session/control";
 import type { ComposerDraftTarget } from "../../../services/composerDrafts";
 import type { OptimisticUser } from "../../../services/transcript/optimistic";
 import type { TokenUsage } from "../../../timeline";
@@ -24,7 +24,7 @@ export interface ComposerProps {
   stepAvailable?: boolean;
   usage?: TokenUsage | null;
   askUser?: AskUserQuestion | null;
-  onControl?: (control: PlaybackControl) => Promise<void>;
+  onControl?: (control: ControlCommand) => Promise<void>;
   onDelete?: () => Promise<void>;
   onAnswer?: (callId: string, answer: AskUserAnswer) => Promise<void>;
   onProfileChange?: (profile?: string) => void | Promise<void>;

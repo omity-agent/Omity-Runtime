@@ -1,7 +1,7 @@
+import { playback } from "../../../domain/execution/lifecycle/playback";
 import { type ControlCommand, isRunningStatus } from "../../../domain/session/control";
 import { sessionProfileBusy } from "../../../failures/rejections";
 import type { AgentDatabase } from "../../../infrastructure/database/agentDatabase";
-import { requestControlRecord } from "../../../infrastructure/database/records/execution/control";
 import { afterCommit, runTransaction } from "../../../infrastructure/database/sqlite/connection";
 import type { AppHosts } from "../../hosts";
 import type { AppRegistry, RegisteredSession } from "../../registry";
@@ -16,7 +16,6 @@ export class SessionLifecycle {
     private readonly state: SessionState,
   ) {
     hosts.events.on("completed", calls.complete);
-    hosts.events.on("canceled", calls.cancel);
     hosts.events.on("failure", calls.fail);
     hosts.events.on("failure", ({ sessionId }) => {
       runTransaction(database.db, () => this.forward(sessionId, "force_pause"));
@@ -54,7 +53,7 @@ export class SessionLifecycle {
   }
   async control(sessionId: string, control: ControlCommand) {
     const session = this.registry.require(sessionId);
-    if (control === "running" || control === "step") {
+    if (playback[control].control !== "pause") {
       await this.hosts.ensure(sessionId, session.workspace);
     }
     runTransaction(
@@ -68,11 +67,12 @@ export class SessionLifecycle {
     return { control };
   }
   private forward(sessionId: string, control: ControlCommand) {
-    if (control === "step") {
+    const scope = playback[control].children;
+    if (scope === "none") {
       return;
     }
     for (const { id } of this.registry.children(sessionId)) {
-      if (control === "pause" || control === "force_pause" || this.calls.has(id)) {
+      if (scope === "all" || this.calls.has(id)) {
         this.forward(id, control);
         this.applyControl(id, control);
       }
@@ -89,14 +89,7 @@ export class SessionLifecycle {
     });
   }
   private applyControl(sessionId: string, control: ControlCommand) {
-    requestControlRecord(this.database.db, sessionId, control);
-    if (control === "cancel" && !this.hosts.has(sessionId)) {
-      const run = this.database.nextInput(sessionId),
-        { action } = this.database.recoverInterruptedSession(sessionId);
-      if (run && action === "canceled") {
-        afterCommit(this.database.db, () => this.calls.cancel({ runId: run.runId, sessionId }));
-      }
-    }
+    this.database.requestControl(sessionId, control);
     afterCommit(this.database.db, () => this.hosts.notify(sessionId, control));
   }
 }

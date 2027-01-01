@@ -1,5 +1,6 @@
 import { isEqual } from "es-toolkit";
 
+import { inheritedControl } from "../../../domain/execution/lifecycle/playback";
 import type { ToolResult } from "../../../domain/tools/contract";
 import { localize } from "../../../i18n/server";
 import type { AgentDatabase } from "../../../infrastructure/database/agentDatabase";
@@ -89,10 +90,7 @@ export async function runSubagent(
     input = database.nextInput(sessionId),
     reply = input
       ? await calls.wait(target, input.runId, signal, () => {
-          database.setControl(
-            sessionId,
-            database.control(parentId) === "pause" ? "pause" : "running",
-          );
+          database.requestControl(sessionId, inheritedControl(database.control(parentId)));
           hosts.activate(sessionId, target.workspace);
         })
       : readCompletedReply(database.db, sessionId);

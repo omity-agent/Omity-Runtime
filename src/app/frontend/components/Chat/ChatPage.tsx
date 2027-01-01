@@ -7,8 +7,8 @@ import type {
   PendingAttachment,
 } from "../../../../contracts/composition/submission";
 import {
+  type ControlCommand,
   isRunningStatus,
-  type PlaybackControl,
   type SessionStatus,
 } from "../../../../domain/session/control";
 import type { FrontendSettings } from "../../services/client";
@@ -87,7 +87,7 @@ export function ChatPage({
   ) => Promise<void>;
   askUser: AskUserQuestion | null;
   onAnswer: (callId: string, answer: AskUserAnswer) => Promise<void>;
-  onControl: (control: PlaybackControl) => Promise<void>;
+  onControl: (control: ControlCommand) => Promise<void>;
   onDelete?: () => Promise<void>;
   onFork: (point: ForkPoint) => Promise<void>;
   onPickWorkspace: () => Promise<string | null>;

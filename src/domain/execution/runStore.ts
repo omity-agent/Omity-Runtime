@@ -1,7 +1,7 @@
-import type { ErrorDetails } from "../../failures/details";
 import type { ConversationMessage } from "../conversation/messages";
 import type { Control, QueuedInput, RunStatus } from "../session/control";
 import type { MessageDelta, ProgressUpdate, RunCursor, Transition } from "./cursor";
+import type { RunEvent } from "./lifecycle/decisions";
 import type { StreamEvent, StreamEventDraft } from "./streamEvent";
 export interface HookQuota {
   consume(hookId: string, limit: number): boolean;
@@ -9,15 +9,10 @@ export interface HookQuota {
 interface RunQueue {
   nextInput(sessionId: string): QueuedInput | null;
   pendingInputs(sessionId: string): QueuedInput[];
-  consumedInputs(sessionId: string, runId: number): QueuedInput[];
-  consumeInputs(sessionId: string, items: QueuedInput[], update: ProgressUpdate): number[];
+  consumeInputs(sessionId: string, items: QueuedInput[], update: ProgressUpdate): void;
   control(sessionId: string): Control;
-  setControl(sessionId: string, control: Control): void;
   runStatus(runId: number): RunStatus;
-  setRunStatus(runId: number, status: RunStatus, error?: ErrorDetails): void;
-  pauseRun(sessionId: string, runId: number, error?: ErrorDetails): void;
-  pauseCompletedStep(sessionId: string, runId: number): boolean;
-  finalizeRun(sessionId: string, runId: number, status: "canceled" | "done"): void;
+  transition(sessionId: string, event: RunEvent): boolean;
 }
 interface RunStream {
   transcriptRevision(sessionId: string): number;

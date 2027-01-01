@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { loadTranscript, resumeTranscript } from "../../src/app/transcript";
+import { loadTranscript } from "../../src/app/transcript";
 import { captureError } from "../../src/failures/details";
 import { parseError, stringifyError } from "../../src/failures/persistence";
 import { cleanupDatabaseDirs, makeDb, required, runOf, workspace } from "../support/database";
@@ -13,62 +13,46 @@ test("recovery preserves pending work while normalizing an interrupted run", () 
     pending = db.appendUser("123", "仍在等待");
   db.consumeInput("123", required(db.nextInput("123")));
   db.consumeInput("123", required(db.pendingInputs("123")[0]));
-  db.setRunStatus(runOf(db, paused), "paused");
-  db.setControl("123", "pause_cancel");
-  expect(db.recoverInterruptedSession("123")).toEqual({
-    action: "paused",
-    activeItems: 3,
-  });
-  expect(db.activeInputs("123").map(({ id, status }) => ({ id, status }))).toEqual([
+  const runId = runOf(db, paused);
+  db.transition("123", { kind: "pause", runId });
+  db.requestControl("123", "step");
+  db.transition("123", { kind: "begin", runId });
+  db.recoverInterruptedRuns();
+  expect(loadTranscript(db.db, "123").queue.map(({ id, status }) => ({ id, status }))).toEqual([
     { id: running, status: "paused" },
     { id: paused, status: "paused" },
     { id: pending, status: "pending" },
   ]);
   expect(db.control("123")).toBe("pause");
 });
-test("recovery completes a persisted cancel and removes only its run data", () => {
+test("an issued step is idempotent before startup and cannot advance a running run", () => {
   using db = makeDb();
-  db.resetSession("123", workspace);
-  const root = db.appendUser("123", "取消我"),
-    appended = db.appendUser("123", "也取消我");
-  db.consumeInput("123", required(db.nextInput("123")));
-  const before = db.transcriptRevision("123");
-  db.appendStream("123", {
-    inputId: root,
-    kind: "assistant_text_delta",
-    messageId: "message-1",
-    partId: "text-1",
-    value: "partial",
-  });
-  db.appendStream("123", {
-    inputId: appended,
-    kind: "assistant_text_delta",
-    messageId: "message-2",
-    partId: "text-1",
-    value: "partial append",
-  });
-  db.setControl("123", "cancel");
-  expect(db.recoverInterruptedSession("123")).toEqual({
-    action: "canceled",
-    activeItems: 2,
-  });
-  expect([db.runStatus(runOf(db, root)), db.runStatus(runOf(db, appended))]).toEqual([
-    "canceled",
-    "canceled",
-  ]);
-  expect(db.control("123")).toBe("running");
-  expect(loadTranscript(db.db, "123").events).toEqual([]);
-  expect(resumeTranscript(db.db, "123", before).deltas).toEqual([]);
+  db.createSession("target", workspace);
+  const runId = runOf(db, db.appendUser("target", "work")),
+    step = () => db.requestControl("target", "step");
+  expect(step).toThrow();
+  db.transition("target", { kind: "pause", runId });
+  step();
+  const revision = db.transcriptRevision("target");
+  step();
+  expect(db.transcriptRevision("target")).toBe(revision);
+  db.transition("target", { kind: "begin", runId });
+  expect(step).toThrow();
+  db.requestControl("target", "running");
+  expect(db.transition("target", { kind: "stepCompleted", runId })).toBe(false);
+  expect(db.control("target")).toBe("running");
+  expect(db.runStatus(runId)).toBe("running");
 });
-test("pauseRun is atomic, preserves pending work and omitted errors", () => {
+test("pause is atomic, preserves pending work and omitted errors", () => {
   using db = makeDb();
   db.resetSession("123", workspace);
   const root = db.appendUser("123", "第一条");
   db.appendUser("123", "第二条");
   const runId = runOf(db, root),
-    appendedItem = required(db.activeInputs("123")[1]);
+    appendedItem = required(db.pendingInputs("123")[1]);
   db.consumeInput("123", required(db.nextInput("123")));
   db.consumeInput("123", appendedItem);
+  db.transition("123", { kind: "begin", runId });
   db.appendUser("123", "仍在等待");
   const oldError = captureError(
     new SuppressedError(new Error("清理错误"), new Error("执行错误"), "旧错误"),
@@ -79,17 +63,17 @@ test("pauseRun is atomic, preserves pending work and omitted errors", () => {
      WHEN OLD.id = ${runId.toString()} AND NEW.status = 'paused'
      BEGIN SELECT RAISE(ABORT, 'injected failure'); END`,
   );
-  expect(() => db.pauseRun("123", runId)).toThrow("injected failure");
+  expect(() => db.transition("123", { kind: "pause", runId })).toThrow("injected failure");
   expect(db.control("123")).toBe("running");
-  expect(db.activeInputs("123").map(({ status }) => status)).toEqual([
+  expect(loadTranscript(db.db, "123").queue.map(({ status }) => status)).toEqual([
     "running",
     "running",
     "pending",
   ]);
   db.db.run("DROP TRIGGER fail_group_pause");
-  expect(db.pauseRun("123", runId)).toBe(1);
+  expect(db.transition("123", { kind: "pause", runId })).toBe(true);
   expect(db.control("123")).toBe("pause");
-  expect(db.activeInputs("123").map(({ status }) => status)).toEqual([
+  expect(loadTranscript(db.db, "123").queue.map(({ status }) => status)).toEqual([
     "paused",
     "paused",
     "pending",
@@ -103,6 +87,6 @@ test("pauseRun is atomic, preserves pending work and omitted errors", () => {
     message: "旧错误",
   });
   const replacement = captureError(new Error("新错误"));
-  expect(db.pauseRun("123", runId, replacement)).toBe(1);
+  expect(db.transition("123", { kind: "pause", runId, error: replacement })).toBe(true);
   expect(errors.all().map(({ error }) => parseError(required(error)).message)).toEqual(["新错误"]);
 });

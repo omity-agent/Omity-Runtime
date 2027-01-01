@@ -4,16 +4,9 @@ import type { QueuedInput } from "../domain/session/control";
 import type { ErrorDetails } from "../failures/details";
 import { localize } from "../i18n/server";
 import type { HostContext } from "./context";
-export class CanceledRunError extends Error {
-  override readonly name = "CanceledRunError";
-}
-export interface ActiveRun {
-  items: [QueuedInput, ...QueuedInput[]];
-  id: number;
-}
 export function finishRun(
   ctx: HostContext,
-  run: ActiveRun,
+  input: QueuedInput,
   messages: ConversationMessage[],
   finalMessageId: string,
 ) {
@@ -24,39 +17,14 @@ export function finishRun(
   if (!content) {
     throw new Error(localize("runtime:run.finalTextMissing"));
   }
-  const lastItem = run.items.at(-1);
-  if (!lastItem) {
-    throw new Error(localize("runtime:run.queueItemMissing"));
-  }
-  finalizeRun(ctx, run, "done");
-  ctx.observer?.completed?.(ctx.sessionId, run.id, content);
+  ctx.db.transition(ctx.sessionId, { kind: "finish", runId: input.runId });
+  ctx.observer?.completed?.(ctx.sessionId, input.runId, content);
   ctx.logger.info(localize("runtime:run.completed"), {
     chars: content.length,
-    inputId: lastItem.id,
+    inputId: input.id,
   });
 }
-export function cancelRun(ctx: HostContext, run: ActiveRun) {
-  finalizeRun(ctx, run, "canceled");
-  ctx.controller.abort(new CanceledRunError(localize("runtime:run.cancelled")));
-  ctx.observer?.canceled?.(ctx.sessionId, run.id);
-  ctx.logger.warn(localize("runtime:run.queueCancelled"), { inputId: run.items[0].id });
-}
-function finalizeRun(ctx: HostContext, run: ActiveRun, status: "done" | "canceled") {
-  ctx.db.finalizeRun(ctx.sessionId, run.id, status);
-}
-export function setRunStatus(
-  ctx: HostContext,
-  run: ActiveRun,
-  status: QueuedInput["status"],
-  error?: ErrorDetails,
-) {
-  if (status === "paused") {
-    ctx.db.pauseRun(ctx.sessionId, run.id, error);
-  } else {
-    ctx.db.setRunStatus(run.id, status, error);
-  }
-}
-export function pauseFailedRun(ctx: HostContext, run: ActiveRun, error: ErrorDetails) {
-  setRunStatus(ctx, run, "paused", error);
-  ctx.observer?.failure?.(ctx.sessionId, error, run.id);
+export function pauseFailedRun(ctx: HostContext, input: QueuedInput, error: ErrorDetails) {
+  ctx.db.transition(ctx.sessionId, { kind: "pause", runId: input.runId, error });
+  ctx.observer?.failure?.(ctx.sessionId, error, input.runId);
 }

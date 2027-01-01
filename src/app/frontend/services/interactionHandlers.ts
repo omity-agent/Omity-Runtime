@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import type { SessionInfo } from "../../../contracts/events";
-import { isRunningStatus, type PlaybackControl } from "../../../domain/session/control";
+import { type ControlCommand, isRunningStatus } from "../../../domain/session/control";
 import { setControl, setSessionProfile } from "./client";
 import { reportError } from "./errors";
 import { sessionDirectory } from "./events/sessionDirectory";
@@ -34,10 +34,10 @@ export function createProfileChangeHandler(options: {
 }
 export function createControlChangeHandler(options: {
   activeSessionId?: string;
-  controlPendingFork: (control: PlaybackControl) => Promise<void>;
+  controlPendingFork: (control: ControlCommand) => Promise<void>;
   pendingFork: boolean;
 }) {
-  return async (control: PlaybackControl) => {
+  return async (control: ControlCommand) => {
     if (options.pendingFork) {
       await options.controlPendingFork(control);
       return;

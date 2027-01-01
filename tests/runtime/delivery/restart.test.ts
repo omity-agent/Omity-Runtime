@@ -16,7 +16,7 @@ test("host reconstruction combines committed messages with newly queued input", 
     version: 0,
   });
   db.appendUser("target", "queued before restart");
-  db.pauseRun("target", initial.runId);
+  db.transition("target", { kind: "pause", runId: initial.runId });
   first.executions.close();
   using resumed = agentFixture({ db });
   await resumed.resume();

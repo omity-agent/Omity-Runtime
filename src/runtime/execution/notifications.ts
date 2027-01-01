@@ -1,5 +1,6 @@
 import { once } from "node:events";
 
+import { playback } from "../../domain/execution/lifecycle/playback";
 import type { ControlCommand } from "../../domain/session/control";
 import { localize } from "../../i18n/server";
 export class HostNotifications {
@@ -11,7 +12,7 @@ export class HostNotifications {
   }
   notify(command?: ControlCommand) {
     this.sequence = {};
-    if (command === "force_pause") {
+    if (command && playback[command].interrupt) {
       this.operation?.abort(new Error(localize("runtime:pause.forced")));
     }
     this.changes.dispatchEvent(new Event("change"));

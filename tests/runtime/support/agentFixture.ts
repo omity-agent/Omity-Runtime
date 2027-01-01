@@ -73,7 +73,7 @@ export function agentFixture({
     },
     run,
     resume() {
-      db.setControl(sessionId, "running");
+      db.requestControl(sessionId, "running");
       return run();
     },
     async runUntil(done: () => boolean) {

@@ -103,7 +103,7 @@ test("sessions with missing workspaces replay their own deltas and rewrite only 
   expect(right.id).toBe(left.id);
   expect(resumeTranscript(reader.db, "first", base).deltas).toEqual([left]);
   db.syncHistory("first", [...db.history("first"), assistantMessage("answer")]);
-  db.setControl("first", "pause");
+  db.requestControl("first", "pause");
   expect(resumeTranscript(reader.db, "first", base).deltas).toEqual([]);
   expect(loadTranscript(reader.db, "first", base)).toMatchObject({
     control: "pause",
@@ -123,10 +123,10 @@ test("nested changes publish only after the outer transaction commits", () => {
   const revisions: number[] = [];
   db.observe({ checkpoint: (_, revision) => revisions.push(revision) });
   runTransaction(db.db, () => {
-    db.setControl("target", "pause");
+    db.requestControl("target", "pause");
     expect(() =>
       runTransaction(db.db, () => {
-        db.setControl("target", "running");
+        db.requestControl("target", "running");
         throw new Error("rollback");
       }),
     ).toThrow("rollback");

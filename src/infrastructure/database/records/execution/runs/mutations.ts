@@ -1,16 +1,18 @@
 import type { Database } from "bun:sqlite";
 
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import type { RunStatus } from "../../../../../domain/session/control";
-import type { ErrorDetails } from "../../../../../failures/details";
 import { localize } from "../../../../../i18n/server";
 import { activeStreams, runProgress } from "../../../schema";
-import { activeRuns, inputs, runs } from "../../../schema/execution";
+import { inputs, runs } from "../../../schema/execution";
 import { sessionDatabase } from "../../../sqlite/connection";
-import { requireSessionRecord } from "../../session/metadata";
 import { carryPendingInputs } from "./continuation";
-export function createRunRecord(db: Database, sessionId: string, status: RunStatus = "pending") {
+export function createRunRecord(
+  db: Database,
+  sessionId: string,
+  status: Exclude<RunStatus, "running"> = "pending",
+) {
   return sessionDatabase(db)
     .insert(runs)
     .values({ sessionId, status })
@@ -32,54 +34,10 @@ export function runStatusRecord(db: Database, runId: number) {
   }
   return run.status;
 }
-export function setRunStatusRecord(
-  db: Database,
-  runId: number,
-  status: RunStatus,
-  error?: ErrorDetails,
-) {
+export function releaseRun(db: Database, sessionId: string, runId: number) {
   const orm = sessionDatabase(db),
-    [run] = orm
-      .update(runs)
-      .set({
-        error: error ?? (status === "paused" ? runs.error : null),
-        status,
-      })
-      .where(eq(runs.id, runId))
-      .returning({ sessionId: runs.sessionId })
-      .all();
-  if (!run) {
-    throw new Error(
-      localize("database:execution.runMissingForUpdate", {
-        runId: runId.toString(),
-      }),
-    );
-  }
-  if (status === "done" || status === "canceled") {
-    orm.delete(runProgress).where(eq(runProgress.runId, runId)).run();
-    carryPendingInputs(db, runId, run.sessionId);
-    const ownedInputs = orm.select({ id: inputs.id }).from(inputs).where(eq(inputs.runId, runId));
-    orm.delete(activeStreams).where(inArray(activeStreams.inputId, ownedInputs)).run();
-  }
-  return run.sessionId;
-}
-export function pauseRunRecord(
-  db: Database,
-  sessionId: string,
-  runId: number,
-  error?: ErrorDetails,
-) {
-  requireSessionRecord(db, sessionId);
-  return sessionDatabase(db)
-    .update(runs)
-    .set({ error: error ?? runs.error, status: "paused" })
-    .where(
-      and(
-        eq(runs.id, runId),
-        eq(runs.sessionId, sessionId),
-        activeRuns(),
-        error === undefined ? ne(runs.status, "paused") : undefined,
-      ),
-    )
-    .run().changes;
+    ownedInputs = orm.select({ id: inputs.id }).from(inputs).where(eq(inputs.runId, runId));
+  orm.delete(runProgress).where(eq(runProgress.runId, runId)).run();
+  orm.delete(activeStreams).where(inArray(activeStreams.inputId, ownedInputs)).run();
+  carryPendingInputs(db, runId, sessionId);
 }

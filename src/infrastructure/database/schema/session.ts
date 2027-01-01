@@ -1,19 +1,12 @@
-import { sql } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
-import type { Control } from "../../../domain/session/control";
+import { type Control, controlSchema } from "../../../domain/session/control";
 import type { SessionDefinition } from "../../../domain/session/snapshot";
-const controls = [
-  "running",
-  "step",
-  "pause",
-  "cancel",
-  "pause_cancel",
-] as const satisfies readonly Control[];
 export const sessions = sqliteTable(
   "sessions",
   {
-    control: text({ enum: controls }).notNull(),
+    control: text().$type<Control>().notNull(),
     createdAt: integer("created_at").notNull(),
     definition: text("definition_json", { mode: "json" }).$type<SessionDefinition>().notNull(),
     id: text().primaryKey(),
@@ -23,10 +16,7 @@ export const sessions = sqliteTable(
     workspace: text().notNull(),
   },
   (table) => [
-    check(
-      "sessions_control",
-      sql`${table.control} in ('running', 'step', 'pause', 'cancel', 'pause_cancel')`,
-    ),
+    check("sessions_control", inArray(table.control, controlSchema.options).inlineParams()),
   ],
 );
 export const composerDrafts = sqliteTable("composer_drafts", {

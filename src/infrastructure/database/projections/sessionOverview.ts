@@ -10,10 +10,9 @@ const statements = new WeakMap<Database, ReturnType<typeof prepareOverviews>>();
 export function sessionOverviewRows(db: Database, sessionId?: string) {
   const queries = statements.getOrInsertComputed(db, prepareOverviews),
     rows = sessionId === undefined ? queries.all.all() : queries.one.all({ sessionId });
-  return rows.map(({ error, profiles, ...session }) =>
+  return rows.map((session) =>
     Object.assign(session, {
-      error: session.runStatus === "paused" ? error : null,
-      profiles: settingsProfileNamesSchema.parse(profiles),
+      profiles: settingsProfileNamesSchema.parse(session.profiles),
     }),
   );
 }

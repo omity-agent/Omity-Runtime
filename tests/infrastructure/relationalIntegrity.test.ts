@@ -51,9 +51,12 @@ test("completed runs release recovery state while preserving pending input and h
   db.createSession("session", workspace);
   const first = db.appendUser("session", "first"),
     item = required(db.nextInput("session"));
+  db.transition("session", { kind: "begin", runId: item.runId });
   db.consumeInputs("session", [item], { next: { kind: "model" }, runId: item.runId, version: 0 });
-  const pending = db.appendUser("session", "next");
-  db.setRunStatus(item.runId, "done");
+  const pending = db.appendUser("session", "next"),
+    later = db.appendUser("session", "later");
+
+  db.transition("session", { kind: "finish", runId: item.runId });
   expect(db.readProgress(item.runId)).toBeUndefined();
   expect(db.history("session").map(({ content }) => contentToText(content))).toEqual(["first"]);
   expect(db.nextInput("session")).toMatchObject({
@@ -62,5 +65,8 @@ test("completed runs release recovery state while preserving pending input and h
     status: "pending",
   });
   expect(runOf(db, pending)).not.toBe(runOf(db, first));
+  expect(() => db.transition("session", { kind: "pause", runId: item.runId })).toThrow();
+  expect(db.control("session")).toBe("running");
+  expect(db.pendingInputs("session").map(({ id }) => id)).toEqual([pending, later]);
   expect(db.db.query("PRAGMA foreign_key_check").all()).toEqual([]);
 });

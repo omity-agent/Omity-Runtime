@@ -28,7 +28,7 @@ test("real HTTP access rejects public reads and cross-site writes while registra
     expect(response.status).toBe(status);
   }
   const crossSite = await fetch(`${app.url}/api/sessions/unknown/control`, {
-    body: JSON.stringify({ control: "cancel" }),
+    body: JSON.stringify({ control: "pause" }),
     headers: { origin: "https://untrusted.invalid" },
     method: "POST",
   });

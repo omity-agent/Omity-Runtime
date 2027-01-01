@@ -6,8 +6,8 @@ import { raceSignal } from "race-signal";
 
 import { buildTimeline } from "../../src/app/frontend/timeline";
 import { loadTranscript } from "../../src/app/transcript";
+import type { ControlCommand } from "../../src/domain/session/control";
 import { localize } from "../../src/i18n/server";
-import { requestControlRecord } from "../../src/infrastructure/database/records/execution/control";
 import { hostLoop } from "../../src/runtime/loop";
 import { cleanupDatabaseDirs, required } from "../support/database";
 import { agentFixture, emptyTool, textResponse, toolResponse } from "./support/agentFixture";
@@ -22,8 +22,8 @@ test.each(["model", "tool"] as const)(
       idle = Promise.withResolvers<string>(),
       timeout = AbortSignal.timeout(3000),
       wait = <T>(promise: Promise<T>) => raceSignal(promise, timeout),
-      command = (control: Parameters<typeof requestControlRecord>[2]) => {
-        requestControlRecord(db.db, "target", control);
+      command = (control: ControlCommand) => {
+        db.requestControl("target", control);
         context.notifications.notify(control);
       },
       echo = emptyTool("echo", ({ signal }) => {
@@ -114,8 +114,8 @@ test("cancellation before tool execution is visible immediately and survives hos
     tools: [echo],
   });
   const { db } = first;
-  first.start("run");
-  db.setControl("target", "step");
+  db.transition("target", { kind: "pause", runId: first.start("run").runId });
+  db.requestControl("target", "step");
   await first.runUntil(() => db.control("target") === "pause");
   expect(execute).not.toHaveBeenCalled();
   expect(db.nextInput("target")?.status).toBe("paused");

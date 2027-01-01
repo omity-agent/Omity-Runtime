@@ -2,20 +2,18 @@ import { type ConversationMessage } from "../../domain/conversation/messages";
 import type { MessageDelta, ProgressUpdate } from "../../domain/execution/cursor";
 import type { RunStore } from "../../domain/execution/runStore";
 import type { StreamEventDraft } from "../../domain/execution/streamEvent";
-import type { Control, QueuedInput, RunStatus } from "../../domain/session/control";
+import type { Control, QueuedInput } from "../../domain/session/control";
 import { emptySessionDefinition, type SessionDefinition } from "../../domain/session/snapshot";
-import type { ErrorDetails } from "../../failures/details";
 import { deleteSessionStorage, resetSessionStorage } from "./maintenance";
 import { InputSubmissionStore } from "./records/execution/acceptance";
 import { consumeInputBatch } from "./records/execution/queue/admission";
-import { runStatusRecord, setRunStatusRecord } from "./records/execution/runs/mutations";
+import { runStatusRecord } from "./records/execution/runs/mutations";
 import { ExecutionStore } from "./records/execution/store";
 import {
   readToolCancellation,
   requestToolCancellation,
 } from "./records/execution/toolCancellations";
 import {
-  consumeStepControlRecord,
   createSessionRecord,
   hasSessionRecord,
   readControlRecord,
@@ -24,8 +22,6 @@ import {
   readWorkspaceRecord,
   requireSessionRecord,
   touchInputSessionRecord,
-  touchSessionRecord,
-  writeControlRecord,
 } from "./records/session/metadata";
 import { observeTranscript } from "./records/transcript/journal";
 import { loadMessages } from "./records/transcript/messages/history";
@@ -91,28 +87,10 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
     return this.queueSubmissions.submitUser(sessionId, content, draftRevision, submissionId);
   }
   consumeInput(sessionId: string, item: QueuedInput) {
-    return this.consumeInputs(sessionId, [item])[0]!;
+    return consumeInputBatch(this.db, sessionId, [item])[0]!.id;
   }
-  consumeInputs(sessionId: string, items: QueuedInput[], progress?: ProgressUpdate) {
-    const results = consumeInputBatch(this.db, sessionId, items, progress);
-    return results.map(({ id }) => id);
-  }
-  setRunStatus(runId: number, status: RunStatus, error?: ErrorDetails) {
-    runTransaction(this.db, () => {
-      const sessionId = setRunStatusRecord(this.db, runId, status, error);
-      touchSessionRecord(this.db, sessionId);
-    });
-  }
-  finalizeRun(sessionId: string, runId: number, status: "done" | "canceled") {
-    runTransaction(this.db, () => {
-      this.setRunStatus(runId, status);
-      if (status === "canceled") {
-        this.setControl(sessionId, "running");
-      } else {
-        consumeStepControlRecord(this.db, sessionId);
-      }
-    });
-    this.storageReclaimPending = true;
+  consumeInputs(sessionId: string, items: QueuedInput[], progress: ProgressUpdate) {
+    consumeInputBatch(this.db, sessionId, items, progress);
   }
   runStatus(runId: number) {
     return runStatusRecord(this.db, runId);
@@ -132,9 +110,6 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
   }
   control(sessionId: string): Control {
     return readControlRecord(this.db, sessionId);
-  }
-  setControl(sessionId: string, control: Control) {
-    writeControlRecord(this.db, sessionId, control);
   }
   requestToolCancellation(sessionId: string, callId: string) {
     requireSessionRecord(this.db, sessionId);

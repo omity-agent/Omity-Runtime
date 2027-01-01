@@ -21,7 +21,11 @@ test("persisted run failures deduplicate nested request input without dropping d
     error = Object.assign(new Error("outer", { cause }), {
       requestBodyValues: { input, model: "outer-model" },
     });
-  db.pauseRun("session", required(db.nextInput("session")).runId, captureError(error));
+  db.transition("session", {
+    kind: "pause",
+    runId: required(db.nextInput("session")).runId,
+    error: captureError(error),
+  });
   const restored = loadTranscript(db.db, "session").queue.find(
       (item) => item.id === inputId,
     )?.error,

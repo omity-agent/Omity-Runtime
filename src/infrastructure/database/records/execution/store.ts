@@ -1,82 +1,17 @@
 import type { Database } from "bun:sqlite";
 
-import { and, eq, inArray, ne, or } from "drizzle-orm";
-
 import type { ProgressUpdate, Transition } from "../../../../domain/execution/cursor";
+import type { ExecutionEvent, RunEvent } from "../../../../domain/execution/lifecycle/decisions";
 import type { HookQuota } from "../../../../domain/execution/runStore";
-import type { ErrorDetails } from "../../../../failures/details";
-import { activeStreams, runProgress, sessions } from "../../schema";
-import { activeRuns, inputs, runs } from "../../schema/execution";
-import { reclaimDatabasePages, runTransaction, sessionDatabase } from "../../sqlite/connection";
-import {
-  consumeStepControlRecord,
-  readControlRecord,
-  touchSessionRecord,
-  writeControlRecord,
-} from "../session/metadata";
-import { pruneUnreferencedMessages } from "../transcript/messages/writing";
+import type { ControlCommand } from "../../../../domain/session/control";
+import { afterCommit, reclaimDatabasePages, runTransaction } from "../../sqlite/connection";
 import { discardProvisionalInputs, findToolStreamIdentity } from "../transcript/toolStreamIdentity";
+import { applyExecution, recoverInterruptedRuns } from "./commit";
 import { consumeHookUsage } from "./hookUsage";
-import {
-  activeInputRows,
-  consumedInputRows,
-  nextInputRow,
-  pendingInputRows,
-} from "./queue/workItems";
-import { pauseRunRecord } from "./runs/mutations";
+import { nextInputRow, pendingInputRows } from "./queue/workItems";
 import { readProgress, saveProgress } from "./runs/progress";
-function recoverInterruptedSessionRecord(db: Database, sessionId: string) {
-  const active = activeInputRows(db, sessionId),
-    control = readControlRecord(db, sessionId);
-  let action: "paused" | "canceled" | "none" = "none";
-  if (control === "cancel") {
-    if (active.length > 0) {
-      cancelActiveRuns(db, sessionId);
-      action = "canceled";
-    }
-    writeControlRecord(db, sessionId, "running");
-  } else if (active.length > 0) {
-    const paused = sessionDatabase(db)
-        .update(runs)
-        .set({ status: "paused" })
-        .where(and(eq(runs.sessionId, sessionId), inArray(runs.status, ["pending", "running"])))
-        .run(),
-      controlChanged = writeControlRecord(db, sessionId, "pause");
-    if (paused.changes > 0 && !controlChanged) {
-      touchSessionRecord(db, sessionId);
-    }
-    action = "paused";
-  } else if (control === "pause_cancel" || control === "step") {
-    writeControlRecord(db, sessionId, "pause");
-  }
-  return { action, activeItems: active.length };
-}
-function cancelActiveRuns(db: Database, sessionId: string) {
-  const orm = sessionDatabase(db),
-    ownedRuns = orm
-      .select({ id: runs.id })
-      .from(runs)
-      .where(and(eq(runs.sessionId, sessionId), activeRuns())),
-    activeInputs = orm
-      .select({ id: inputs.id })
-      .from(inputs)
-      .where(and(inArray(inputs.runId, ownedRuns), ne(inputs.delivery, "canceled")));
-  orm.delete(activeStreams).where(inArray(activeStreams.inputId, activeInputs)).run();
-  orm.delete(runProgress).where(inArray(runProgress.runId, ownedRuns)).run();
-  orm
-    .update(runs)
-    .set({ error: null, status: "canceled" })
-    .where(and(eq(runs.sessionId, sessionId), activeRuns()))
-    .run();
-  orm
-    .update(inputs)
-    .set({ delivery: "canceled" })
-    .where(and(eq(inputs.sessionId, sessionId), eq(inputs.delivery, "pending")))
-    .run();
-  pruneUnreferencedMessages(db, sessionId);
-}
 export class ExecutionStore {
-  protected storageReclaimPending = false;
+  private storageReclaimPending = false;
   constructor(readonly db: Database) {}
   reclaimStorageIfPending() {
     if (!this.storageReclaimPending) {
@@ -117,58 +52,31 @@ export class ExecutionStore {
   pendingInputs(sessionId: string) {
     return pendingInputRows(this.db, sessionId);
   }
-  consumedInputs(sessionId: string, runId: number) {
-    return consumedInputRows(this.db, sessionId, runId);
-  }
   nextInput(sessionId: string) {
     return nextInputRow(this.db, sessionId);
   }
-  activeInputs(sessionId: string) {
-    return activeInputRows(this.db, sessionId);
+  requestControl(sessionId: string, command: ControlCommand) {
+    this.commit(sessionId, { kind: "command", command });
   }
-  pauseRun(sessionId: string, runId: number, error?: ErrorDetails) {
-    return runTransaction(this.db, () => {
-      const controlChanged = writeControlRecord(this.db, sessionId, "pause"),
-        paused = pauseRunRecord(this.db, sessionId, runId, error);
-      if (paused > 0 && !controlChanged) {
-        touchSessionRecord(this.db, sessionId);
-      }
-      return paused;
-    });
+  transition(sessionId: string, event: RunEvent) {
+    return this.commit(sessionId, event);
   }
-  pauseCompletedStep(sessionId: string, runId: number) {
-    return runTransaction(this.db, () => {
-      if (!consumeStepControlRecord(this.db, sessionId)) {
-        return false;
-      }
-      pauseRunRecord(this.db, sessionId, runId);
-      return true;
-    });
-  }
-  recoverInterruptedRuns() {
-    const { db } = this;
-    runTransaction(
-      db,
+  private commit(sessionId: string, event: ExecutionEvent) {
+    return runTransaction(
+      this.db,
       () => {
-        const interrupted = sessionDatabase(db)
-          .select({ id: sessions.id })
-          .from(sessions)
-          .leftJoin(runs, and(eq(runs.sessionId, sessions.id), activeRuns()))
-          .where(
-            or(
-              inArray(runs.status, ["pending", "running"]),
-              inArray(sessions.control, ["cancel", "pause_cancel", "step"]),
-            ),
-          )
-          .all();
-        for (const { id } of interrupted) {
-          recoverInterruptedSessionRecord(db, id);
+        const changed = applyExecution(this.db, sessionId, event);
+        if (event.kind === "finish") {
+          afterCommit(this.db, () => {
+            this.storageReclaimPending = true;
+          });
         }
+        return changed;
       },
       "immediate",
     );
   }
-  recoverInterruptedSession(sessionId: string) {
-    return runTransaction(this.db, () => recoverInterruptedSessionRecord(this.db, sessionId));
+  recoverInterruptedRuns() {
+    recoverInterruptedRuns(this.db);
   }
 }

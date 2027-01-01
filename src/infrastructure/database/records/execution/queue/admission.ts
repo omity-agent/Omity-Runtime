@@ -33,8 +33,20 @@ export function consumeInputBatch(
   progress?: ProgressUpdate,
 ) {
   return runTransaction(db, () => {
-    const results = items.map((item) => {
-        const message = consumeInputRecord(db, sessionId, item);
+    const queries = statements.getOrInsertComputed(db, prepareAdmission),
+      results = items.map((item) => {
+        if (queries.claim.run({ ...item, sessionId }).changes !== 1) {
+          throw new DomainError(
+            "INPUT_CLAIM_CONFLICT",
+            localize("database:execution.inputClaimConflict", {
+              inputId: item.id.toString(),
+            }),
+          );
+        }
+        const message =
+          item.userMessageId === null
+            ? insertUserMessage(db, sessionId, item.content, item.id)
+            : { id: item.userMessageId, position: undefined };
         insertUserBoundaryEvent(db, sessionId, item.id);
         return message;
       }),
@@ -45,24 +57,6 @@ export function consumeInputBatch(
     }
     return results;
   });
-}
-function consumeInputRecord(db: Database, sessionId: string, item: QueuedInput) {
-  const queries = statements.getOrInsertComputed(db, prepareAdmission),
-    claimed = queries.claim.run({ ...item, sessionId });
-  if (claimed.changes !== 1) {
-    throw new DomainError(
-      "INPUT_CLAIM_CONFLICT",
-      localize("database:execution.inputClaimConflict", {
-        inputId: item.id.toString(),
-      }),
-    );
-  }
-  const message =
-    item.userMessageId === null
-      ? insertUserMessage(db, sessionId, item.content, item.id)
-      : { id: item.userMessageId, position: undefined };
-  queries.start.run({ runId: item.runId });
-  return message;
 }
 function prepareAdmission(db: Database) {
   const orm = sessionDatabase(db),
@@ -80,7 +74,7 @@ function prepareAdmission(db: Database) {
       .set({ delivery: "consumed" })
       .where(
         sql`${inputs.id} = ${sql.placeholder("id")} AND ${inputs.sessionId} = ${sessionId}
-        AND ${inputs.runId} = ${runId} AND ${inputs.delivery} <> 'canceled'
+        AND ${inputs.runId} = ${runId}
         AND EXISTS (SELECT 1 FROM ${runs} WHERE ${runs.id} = ${inputs.runId} AND ${activeRuns()})
         AND ((${inputs.delivery} = 'pending' AND ${userMessageId} IS NULL)
           OR (${inputs.delivery} = 'consumed' AND EXISTS (
@@ -99,11 +93,6 @@ function prepareAdmission(db: Database) {
         submissionId: sql.placeholder("submissionId"),
       })
       .returning({ id: inputs.id })
-      .prepare(),
-    start: orm
-      .update(runs)
-      .set({ error: null, status: "running" })
-      .where(eq(runs.id, runId))
       .prepare(),
   };
 }

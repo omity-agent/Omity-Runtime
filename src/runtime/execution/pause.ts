@@ -1,57 +1,46 @@
+import type { QueuedInput } from "../../domain/session/control";
 import { captureError } from "../../failures/details";
 import { findMcpStdioUnavailable } from "../../failures/mcpAvailability";
 import { localize } from "../../i18n/server";
 import { type HostContext, waitForWake } from "../context";
-import { type ActiveRun, CanceledRunError, cancelRun, pauseFailedRun, setRunStatus } from "../run";
-export function pauseForStop(ctx: HostContext, run: ActiveRun) {
+import { pauseFailedRun } from "../run";
+export function pauseForStop(ctx: HostContext, input: QueuedInput) {
   if (!ctx.stopping?.aborted && !ctx.controller.signal.aborted) {
     return false;
   }
-  setRunStatus(ctx, run, "paused");
+  ctx.db.transition(ctx.sessionId, { kind: "pause", runId: input.runId });
   return true;
 }
-export function pauseForMcpUnavailable(ctx: HostContext, run: ActiveRun, error: unknown) {
+export function pauseForMcpUnavailable(ctx: HostContext, input: QueuedInput, error: unknown) {
   const unavailable = findMcpStdioUnavailable(error);
   if (!unavailable) {
     return false;
   }
   const details = captureError(unavailable);
-  pauseFailedRun(ctx, run, details);
+  pauseFailedRun(ctx, input, details);
   ctx.logger.warn(localize("runtime:pause.mcpUnavailable"), {
-    inputId: run.items[0].id,
+    inputId: input.id,
     server: unavailable.serverName,
   });
   return true;
 }
-export async function waitIfPaused(ctx: HostContext, run: ActiveRun) {
+export async function waitIfPaused(ctx: HostContext, input: QueuedInput) {
   let pauseLogged = false;
   for (;;) {
-    if (pauseForStop(ctx, run)) {
+    if (pauseForStop(ctx, input)) {
       return false;
     }
     const checkpoint = ctx.notifications.checkpoint(),
       control = ctx.db.control(ctx.sessionId);
-    if (control === "pause_cancel") {
-      setRunStatus(ctx, run, "paused");
-      ctx.controller.abort(new CanceledRunError(localize("runtime:pause.cancelled")));
-      ctx.logger.warn(localize("runtime:pause.cancelledAndHostClosed"), {
-        inputId: run.items[0].id,
-      });
-      return false;
-    }
-    if (control === "cancel") {
-      cancelRun(ctx, run);
-      throw new CanceledRunError(localize("runtime:pause.runCancelled"));
-    }
-    if (control === "running" || control === "step") {
+    if (control !== "pause") {
+      ctx.db.transition(ctx.sessionId, { kind: "begin", runId: input.runId });
       ctx.observer?.activity?.(ctx.sessionId, "waiting");
-      setRunStatus(ctx, run, "running");
-      return control;
+      return true;
     }
     if (!pauseLogged) {
-      setRunStatus(ctx, run, "paused");
+      ctx.db.transition(ctx.sessionId, { kind: "pause", runId: input.runId });
       ctx.logger.info(localize("runtime:pause.waitingForResume"), {
-        inputId: run.items[0].id,
+        inputId: input.id,
       });
       pauseLogged = true;
     }

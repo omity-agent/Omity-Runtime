@@ -17,7 +17,6 @@ export interface RunningHost {
 }
 export type HostEvents = Record<"changed" | "idle", string> & {
   completed: { sessionId: string; runId: number; text: string };
-  canceled: { sessionId: string; runId: number };
   failure: { sessionId: string; error: ErrorDetails; runId?: number };
   warning: ModelRetryWarning;
 };
@@ -38,7 +37,6 @@ export function createHostObserver(
         events.emit("idle", sessionId);
       }
     },
-    canceled: (sessionId, runId) => events.emit("canceled", { runId, sessionId }),
     completed: (sessionId, runId, text) => events.emit("completed", { runId, sessionId, text }),
     failure: (sessionId, error, runId) => events.emit("failure", { error, runId, sessionId }),
     warning: (sessionId, warning) => {

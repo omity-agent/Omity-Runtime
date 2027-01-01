@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import { and, eq, ne, type SQL, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { Control } from "../../../../domain/session/control";
@@ -109,52 +109,6 @@ function readSessionField<Value>(
     throw sessionNotFound(sessionId);
   }
   return row.value;
-}
-export function writeControlRecord(db: Database, sessionId: string, control: Control) {
-  requireSessionRecord(db, sessionId);
-  if (reviseSessionRecord(db, sessionId, control, ne(sessions.control, control)) === 1) {
-    return true;
-  }
-  if (readControlRecord(db, sessionId) === control) {
-    return false;
-  }
-  throw new Error(
-    localize("database:session.controlRevisionExhausted", {
-      sessionId,
-    }),
-  );
-}
-export function consumeStepControlRecord(db: Database, sessionId: string) {
-  requireSessionRecord(db, sessionId);
-  if (reviseSessionRecord(db, sessionId, "pause", eq(sessions.control, "step")) === 1) {
-    return true;
-  }
-  if (readControlRecord(db, sessionId) === "step") {
-    throw new Error(
-      localize("database:session.stepControlRevisionExhausted", {
-        sessionId,
-      }),
-    );
-  }
-  return false;
-}
-export function reviseSessionRecord(
-  db: Database,
-  sessionId: string,
-  control: Control,
-  condition?: SQL,
-) {
-  return runTransaction(db, () => {
-    const { changes } = sessionDatabase(db)
-      .update(sessions)
-      .set({ control, updatedAt: sql`max(${sessions.updatedAt}, unixepoch())` })
-      .where(and(eq(sessions.id, sessionId), condition))
-      .run();
-    if (changes) {
-      appendCheckpoint(db, sessionId);
-    }
-    return changes;
-  });
 }
 function queries(db: Database) {
   return statements.getOrInsertComputed(db, prepareSessionStatements);

@@ -1,19 +1,22 @@
 import { type ConversationMessage } from "../../domain/conversation/messages";
 import { type RunCursor, type Transition } from "../../domain/execution/cursor";
+import { StepBoundary } from "../../domain/execution/lifecycle/boundaries";
+import type { QueuedInput } from "../../domain/session/control";
 import { isRetryableModelError } from "../../failures/modelRetry";
 import { advanceHooks } from "../../hooks/transitions";
+import { localize } from "../../i18n/server";
 import { acceptInputs } from "../appends";
 import type { HostContext } from "../context";
 import { waitBeforeModelRetry } from "../retry";
-import { type ActiveRun, cancelRun, finishRun } from "../run";
+import { finishRun } from "../run";
 import { initialCursor } from "./actions";
 import { performOperation } from "./operations";
 import { pauseForStop, waitIfPaused } from "./pause";
-import { waitAfterCompletedStep } from "./step";
-export async function executeRun(ctx: HostContext, run: ActiveRun) {
+export async function executeRun(ctx: HostContext, input: QueuedInput) {
   const { db, sessionId } = ctx,
-    inputId = run.items[0].id,
-    saved = db.readProgress(run.id),
+    inputId = input.id,
+    saved = db.readProgress(input.runId),
+    step = new StepBoundary(),
     messages = db.history(sessionId);
   if (saved && saved.transcriptRevision < db.transcriptRevision(sessionId)) {
     db.discardStreamSegment(inputId, saved.transcriptRevision);
@@ -21,45 +24,34 @@ export async function executeRun(ctx: HostContext, run: ActiveRun) {
   let version = saved?.version ?? 0,
     cursor: RunCursor =
       saved?.action ??
-      (run.items[0].userMessageId === null
+      (input.userMessageId === null
         ? { kind: "model" }
         : initialCursor(messages, ctx.settings.toolExecution.parallel)),
-    retries = 0,
-    stepped: "model" | "tools" | undefined;
+    retries = 0;
   for (;;) {
-    const control = db.control(sessionId);
-    if (control === "cancel") {
-      cancelRun(ctx, run);
+    if (pauseForStop(ctx, input)) {
       return;
     }
-    if (pauseForStop(ctx, run)) {
-      return;
-    }
-    if (control === "pause" || control === "pause_cancel") {
-      if (!(await waitIfPaused(ctx, run))) {
+    const control = db.control(sessionId),
+      stepCompleted = step.reached(control, cursor.kind);
+    if (control === "pause" || stepCompleted) {
+      if (
+        stepCompleted &&
+        db.transition(sessionId, { kind: "stepCompleted", runId: input.runId })
+      ) {
+        ctx.logger.info(localize("runtime:step.completed"), { inputId });
+      }
+      if (!(await waitIfPaused(ctx, input))) {
         return;
       }
-      stepped = undefined;
-      continue;
-    }
-    if (control === "running") {
-      stepped = undefined;
-    }
-    if (
-      (cursor.kind === "model" || cursor.kind === "tools") &&
-      (stepped === "model" || (stepped === "tools" && cursor.kind === "model"))
-    ) {
-      if (!(await waitAfterCompletedStep(ctx, run))) {
-        return;
-      }
-      stepped = undefined;
+      step.reset();
       continue;
     }
     if (cursor.kind === "done") {
-      finishRun(ctx, run, messages, cursor.finalMessageId);
+      finishRun(ctx, input, messages, cursor.finalMessageId);
       return;
     }
-    const accepted = acceptInputs(ctx, run, version, cursor, messages);
+    const accepted = acceptInputs(ctx, input.runId, version, cursor, messages);
     if (accepted) {
       cursor = accepted;
       version += 1;
@@ -68,31 +60,29 @@ export async function executeRun(ctx: HostContext, run: ActiveRun) {
     const current = cursor;
     let result: Transition;
     if (current.kind === "hooks") {
-      result = db.planHooks(sessionId, run.id, version, (quota) =>
-        advanceHooks(current, messages, ctx.agent.hooks, run.id, quota),
+      result = db.planHooks(sessionId, input.runId, version, (quota) =>
+        advanceHooks(current, messages, ctx.agent.hooks, input.runId, quota),
       );
     } else {
       try {
         const completed = await performOperation(ctx, inputId, current, messages);
         if (!completed) {
-          stepped = undefined;
+          step.reset();
           continue;
         }
         result = completed;
         retries = 0;
-        if (control === "step" && current.kind !== "hook") {
-          stepped ??= current.kind;
-        }
+        step.record(control, current.kind);
       } catch (error) {
         if (current.kind !== "model" || !isRetryableModelError(error)) {
           throw error;
         }
         retries += 1;
-        await waitBeforeModelRetry(ctx, run, error, retries);
+        await waitBeforeModelRetry(ctx, input, error, retries);
         continue;
       }
     }
-    const progress = { next: result.next, runId: run.id, version };
+    const progress = { next: result.next, runId: input.runId, version };
     if (result.messages) {
       const delta = applyMessages(messages, result.messages);
       db.syncHistory(sessionId, messages, { ...progress, ...delta });

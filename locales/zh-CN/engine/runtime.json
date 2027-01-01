@@ -24,19 +24,14 @@
     "tokenCountInvalid": "工具大输出 token 数无效"
   },
   "loop": {
-    "storageReclaimDelayed": "数据库页面回收因并发写入延后",
-    "pausedAfterCancel": "暂停状态收到 cancel，Host 已关闭",
-    "closedAfterCancel": "收到取消请求，宿主已关闭"
+    "storageReclaimDelayed": "数据库页面回收因并发写入延后"
   },
   "retry": {
     "modelUnavailable": "模型 API 暂不可用，正在重试"
   },
   "run": {
     "finalTextMissing": "模型没有生成可记录的最终文本",
-    "queueItemMissing": "运行没有可记录的队列项",
-    "completed": "队列完成",
-    "cancelled": "运行已取消",
-    "queueCancelled": "队列已取消，Host 已关闭"
+    "completed": "队列完成"
   },
   "duration": {
     "lessThanMillisecond": "不足 1 毫秒",
@@ -50,10 +45,7 @@
   "pause": {
     "forced": "用户强制暂停了当前操作",
     "mcpUnavailable": "MCP stdio 不可用，队列已暂停",
-    "cancelled": "暂停状态收到 cancel",
-    "cancelledAndHostClosed": "暂停状态收到 cancel，Host 已关闭",
-    "runCancelled": "运行已取消",
-    "waitingForResume": "暂停中，等待 resume 或 cancel"
+    "waitingForResume": "已暂停，等待恢复"
   },
   "step": {
     "completed": "单步完成，已暂停"

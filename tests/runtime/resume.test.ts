@@ -36,15 +36,15 @@ test.each(["streamed", "complete"] as const)(
     using fixture = agentFixture({ model, sessionId: "session", tools: [echo] });
     const { db } = fixture,
       step = () => fixture.runUntil(() => db.nextInput("session")?.status === "paused");
-    fixture.start("run tool");
-    db.setControl("session", "step");
+    db.transition("session", { kind: "pause", runId: fixture.start("run tool").runId });
+    db.requestControl("session", "step");
     db.observe({ stream: (_id, event) => delivered.push(event) });
     await step();
     expect(db.nextInput("session")?.status).toBe("paused");
     expect(db.control("session")).toBe("pause");
     expect(model.doStreamCalls).toHaveLength(1);
     expect(calls).toEqual([]);
-    db.setControl("session", "step");
+    db.requestControl("session", "step");
     const toolStep = step();
     let cursor: number;
     try {

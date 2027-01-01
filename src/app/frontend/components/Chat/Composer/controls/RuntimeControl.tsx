@@ -3,7 +3,7 @@ import { type MouseEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
-import type { PlaybackControl, SessionStatus } from "../../../../../../domain/session/control";
+import type { ControlCommand, SessionStatus } from "../../../../../../domain/session/control";
 import { reportPromiseErrors } from "../../../../services/errors";
 import { IconButton } from "../../../ui";
 import { runtimeControls } from "../arrangement";
@@ -27,11 +27,11 @@ export function RuntimeControl({
   controlDisabled: boolean;
   sessionStatus?: SessionStatus;
   stepAvailable?: boolean;
-  onControl?: (control: PlaybackControl) => Promise<void>;
+  onControl?: (control: ControlCommand) => Promise<void>;
 }) {
   const { t } = useTranslation("conversation"),
     requestControl = useCallback(
-      (control: PlaybackControl) => {
+      (control: ControlCommand) => {
         if (onControl) {
           reportPromiseErrors(onControl(control));
         }

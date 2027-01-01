@@ -38,8 +38,10 @@ test.each(["running", "pending"])("app startup pauses an orphaned %s run", async
 });
 test("app startup preserves the activity time of an already paused session", async () => {
   const fixture = interruptedSession("already-paused");
-  fixture.db.setRunStatus(runOf(fixture.db, fixture.inputId), "paused");
-  fixture.db.setControl("already-paused", "pause");
+  fixture.db.transition("already-paused", {
+    kind: "pause",
+    runId: runOf(fixture.db, fixture.inputId),
+  });
   fixture.db.db.run("UPDATE sessions SET updated_at = 1 WHERE id = 'already-paused'");
   fixture.db.db.run("UPDATE messages SET created_at = 1 WHERE session_id = 'already-paused'");
   const revision = fixture.db.transcriptRevision("already-paused");
@@ -98,7 +100,9 @@ function interruptedSession(sessionId: string, consume = true) {
   db.createSession(sessionId, workspace, settingsProfileNames(configuration.context), definition);
   const inputId = db.appendUser(sessionId, "运行中的输入");
   if (consume) {
-    db.consumeInput(sessionId, required(db.nextInput(sessionId)));
+    const item = required(db.nextInput(sessionId));
+    db.transition(sessionId, { kind: "begin", runId: item.runId });
+    db.consumeInput(sessionId, item);
   }
   return { ...configuration, db, inputId, root };
 }

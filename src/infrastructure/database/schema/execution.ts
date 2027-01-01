@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import {
   check,
   customType,
@@ -11,7 +11,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import type { RunCursor } from "../../../domain/execution/cursor";
-import type { RunStatus } from "../../../domain/session/control";
+import { type RunStatus, runStatusSchema } from "../../../domain/session/control";
 import type { ErrorDetails } from "../../../failures/details";
 import { parseError, stringifyError } from "../../../failures/persistence";
 import { sessions } from "./session";
@@ -31,10 +31,7 @@ export const runs = sqliteTable(
     status: text().$type<RunStatus>().notNull(),
   },
   (table) => [
-    check(
-      "runs_status",
-      sql`${table.status} in ('pending', 'running', 'paused', 'done', 'canceled')`,
-    ),
+    check("runs_status", inArray(table.status, runStatusSchema.options).inlineParams()),
     uniqueIndex("runs_owner").on(table.sessionId, table.id),
     uniqueIndex("runs_active_session").on(table.sessionId).where(activeRuns(table.status)),
   ],
@@ -54,7 +51,7 @@ export const inputs = sqliteTable(
   "inputs",
   {
     content: text().notNull(),
-    delivery: text({ enum: ["pending", "consumed", "canceled"] })
+    delivery: text({ enum: ["pending", "consumed"] })
       .notNull()
       .default("pending"),
     id: integer().primaryKey({ autoIncrement: true }),
@@ -64,7 +61,7 @@ export const inputs = sqliteTable(
     submissionId: text("submission_id"),
   },
   (table) => [
-    check("inputs_delivery", sql`${table.delivery} in ('pending', 'consumed', 'canceled')`),
+    check("inputs_delivery", sql`${table.delivery} in ('pending', 'consumed')`),
     check("inputs_ordinal", sql`${table.ordinal} >= 0`),
     foreignKey({
       columns: [table.sessionId, table.runId],

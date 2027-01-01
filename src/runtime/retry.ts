@@ -1,11 +1,12 @@
 import type { ModelRetryWarning } from "../domain/execution/retryWarning";
+import type { QueuedInput } from "../domain/session/control";
 import { captureError } from "../failures/details";
 import { localize } from "../i18n/server";
 import { type HostContext, waitForWake } from "./context";
-import type { ActiveRun } from "./run";
+
 export async function waitBeforeModelRetry(
   ctx: HostContext,
-  run: ActiveRun,
+  input: QueuedInput,
   error: unknown,
   attempt: number,
 ) {
@@ -17,7 +18,7 @@ export async function waitBeforeModelRetry(
         attempt,
         delayMs,
         error: captureError(error),
-        inputId: run.items[0].id,
+        inputId: input.id,
         sessionId: ctx.sessionId,
       },
       message: localize("runtime:retry.modelUnavailable"),
@@ -27,7 +28,7 @@ export async function waitBeforeModelRetry(
   while (!deadline.aborted && !ctx.controller.signal.aborted && !ctx.stopping?.aborted) {
     const checkpoint = ctx.notifications.checkpoint(),
       control = ctx.db.control(ctx.sessionId);
-    if (control !== "running" && control !== "step") {
+    if (control === "pause") {
       return;
     }
     await waitForWake(ctx, checkpoint, deadline);

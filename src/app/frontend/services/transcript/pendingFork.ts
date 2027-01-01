@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import type { PendingAttachment } from "../../../../contracts/composition/submission";
-import type { PlaybackControl } from "../../../../domain/session/control";
+import type { ControlCommand } from "../../../../domain/session/control";
 import { localize } from "../../i18n";
 import { type ForkPage, forkPage, sessionPage, type usePageRouting } from "../../route";
 import {
@@ -26,7 +26,7 @@ type SubmitMessage = (
   attachments: PendingAttachment[],
 ) => Promise<void>;
 type ForkAction =
-  | { kind: "control"; value: PlaybackControl }
+  | { kind: "control"; value: ControlCommand }
   | { kind: "discard" }
   | {
       kind: "send";
@@ -98,7 +98,7 @@ export function usePendingFork({
       navigate(forkPage(sourceSessionId, point), page !== undefined);
     },
     busy: page !== undefined && action !== undefined,
-    control: (value: PlaybackControl) => run({ kind: "control", value }),
+    control: (value: ControlCommand) => run({ kind: "control", value }),
     discard: () => run({ kind: "discard" }),
     pendingMessage:
       action?.kind === "send" && page && action.optimistic.sessionId === composerDraftKey(page)

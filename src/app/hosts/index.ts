@@ -29,9 +29,6 @@ export class AppHosts {
   ) {
     this.mcp = createPool(this);
   }
-  has(sessionId: string) {
-    return this.running.has(sessionId);
-  }
   error(sessionId: string) {
     return this.errors.get(sessionId) ?? null;
   }
@@ -163,7 +160,7 @@ export class AppHosts {
       const error = captureError(failure.cause),
         input = this.db.nextInput(sessionId);
       if (input) {
-        this.db.pauseRun(sessionId, input.runId, error);
+        this.db.transition(sessionId, { kind: "pause", runId: input.runId, error });
       } else {
         this.errors.set(sessionId, error);
       }
