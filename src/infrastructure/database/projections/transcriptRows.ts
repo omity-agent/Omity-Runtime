@@ -45,7 +45,7 @@ function prepareTranscriptRows(db: Database) {
       .prepare(),
     messages: orm
       .select({
-        batchSize: sql<number | null>`${forkAnchors.end}-${messages.position}`,
+        batchSize: sql<number | null>`${forkAnchors.end} - ${messages.position}`.mapWith(Number),
         createdAt: messages.createdAt,
         id: messages.id,
         inputId: messages.inputId,

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { transcriptResponseSchema } from "../../../src/contracts/transcript/records";
 import { readDefinitionRecord } from "../../../src/infrastructure/database/records/session/metadata";
 import { fixtureTools } from "../../support/builtins";
 import { writeFixtureYaml } from "../../support/configuration";
@@ -112,12 +113,14 @@ test("a branch routes the same logical ID to the child prefix at the selected to
   const { controller } = app,
     owner = await app.createSession();
   await app.waitForRun(owner.id);
-  const calls = controller
-      .transcript(owner.id)
-      .messages.filter((message) => message.role === "assistant"),
+  const response = await fetch(`${app.url}/api/sessions/${owner.id}/transcript`);
+  expect(response.status).toBe(200);
+  const { messages } = transcriptResponseSchema.parse(await response.json()),
+    calls = messages.filter((message) => message.role === "assistant"),
     children = (id: string) => controller.sessions().filter((item) => item.parentId === id),
     branch = async (index: number, side: "before" | "after") =>
       (await controller.materializeFork(owner.id, { messageId: calls[index]!.id, side })).session;
+  expect(calls.map((message) => message.batchSize)).toEqual([2, 2, 2, undefined]);
   expect(children(owner.id)).toHaveLength(2);
   expect(children((await branch(0, "before")).id)).toHaveLength(0);
   const copy = await branch(1, "before"),
