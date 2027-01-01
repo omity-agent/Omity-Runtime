@@ -44,7 +44,7 @@ export class SessionLifecycle {
     return runTransaction(this.database.db, () => {
       const requestedAt = this.database.requestToolCancellation(sessionId, callId),
         child = this.registry.childForCall(sessionId, callId);
-      if (child && this.calls.has(child.id)) {
+      if (child && child.runStatus !== null && this.calls.has(child.id)) {
         this.applyControl(child.id, "force_pause");
       }
       afterCommit(this.database.db, () => this.hosts.cancelTool(sessionId, callId, requestedAt));
@@ -71,11 +71,11 @@ export class SessionLifecycle {
     if (scope === "none") {
       return;
     }
-    for (const { id } of this.registry.children(sessionId)) {
-      if (scope === "all" || this.calls.has(id)) {
-        this.forward(id, control);
-        this.applyControl(id, control);
-      }
+    for (const { id, runStatus } of this.registry.children(sessionId)) {
+      if (runStatus === null) continue;
+      if (scope === "awaited" && !this.calls.has(id)) continue;
+      this.forward(id, control);
+      this.applyControl(id, control);
     }
   }
   async deleteSession(sessionId: string): Promise<void> {

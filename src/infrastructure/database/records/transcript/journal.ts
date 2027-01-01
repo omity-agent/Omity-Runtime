@@ -18,7 +18,7 @@ interface TranscriptObserver {
   stream?: (sessionId: string, event: StreamEvent) => void;
   checkpoint?: (sessionId: string, revision: number, position?: number) => void;
   removed?: (sessionId: string) => void;
-  userMessages?: () => void;
+  userMessages?: (sessionId: string) => void;
 }
 const observers = new WeakMap<Database, Set<TranscriptObserver>>();
 export function observeTranscript(db: Database, observer: TranscriptObserver) {
@@ -51,7 +51,7 @@ export function appendCheckpoint(
       for (const observer of listeners) {
         observer.checkpoint?.(sessionId, revision, position);
         if (usersChanged) {
-          observer.userMessages?.();
+          observer.userMessages?.(sessionId);
         }
       }
     });

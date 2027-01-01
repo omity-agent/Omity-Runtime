@@ -25,14 +25,16 @@ export class AppRegistry {
     observeTranscript(db, {
       checkpoint: (id, _revision, position) => this.committed(id, position),
       removed: (id) => this.remove(id),
+      userMessages: (id) => this.notifyUserMessages(this.sessions.get(id)),
     });
   }
   add(id: string, userMessagesChanged = false) {
-    if (!this.refresh(id)) {
+    const session = this.refresh(id);
+    if (!session) {
       throw sessionNotFound(id);
     }
     if (userMessagesChanged) {
-      this.events.emit("userMessages");
+      this.notifyUserMessages(session);
     }
     this.events.emit("changed", id);
   }
@@ -94,8 +96,15 @@ export class AppRegistry {
     return operation(this.db);
   }
   private remove(id: string) {
-    if (this.sessions.delete(id)) {
+    const session = this.sessions.get(id);
+    if (session) {
+      this.sessions.delete(id);
       this.events.emit("removed", id);
+      this.notifyUserMessages(session);
+    }
+  }
+  private notifyUserMessages(session?: RegisteredSession) {
+    if (session?.parentId === null) {
       this.events.emit("userMessages");
     }
   }

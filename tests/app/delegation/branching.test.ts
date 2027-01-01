@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 
+import { loadPredictionSnapshot } from "../../../src/app/prediction/samples";
+import { userMessagesResponseSchema } from "../../../src/contracts/results";
 import { transcriptResponseSchema } from "../../../src/contracts/transcript/records";
 import { readDefinitionRecord } from "../../../src/infrastructure/database/records/session/metadata";
 import { fixtureTools } from "../../support/builtins";
@@ -62,8 +64,9 @@ test.each(["pause", "force_pause"] as const)(
       JSON.stringify(`${logicalId}\nworkflow answer`),
     );
     expect(JSON.stringify(app.requests[followUp])).toContain("check");
-    await controller.control(parent.id, "pause");
-    expect(controller.database.control(childId)).toBe("pause");
+    await controller.control(parent.id, pause);
+    expect(controller.sessions().find(({ id }) => id === childId)?.status).toBe("idle");
+    expect(controller.database.control(childId)).toBe("running");
     await controller.deleteSession(parent.id);
     expect(controller.sessions()).toHaveLength(0);
   },
@@ -89,9 +92,7 @@ test("only the owning parent can continue or cascade to its children", async () 
   ).toMatchObject({ status: "error" });
   expect(controller.database.history(children[0]!.id)).toHaveLength(2);
   await controller.control(owner.id, "pause");
-  for (const child of children) {
-    expect(controller.database.control(child.id)).toBe("pause");
-  }
+  expect(controller.sessions().filter(({ parentId }) => parentId === owner.id)).toEqual(children);
   await controller.deleteSession(owner.id);
   expect(controller.sessions().map((session) => session.id)).toEqual([other.id]);
 });
@@ -113,6 +114,11 @@ test("a branch routes the same logical ID to the child prefix at the selected to
   const { controller } = app,
     owner = await app.createSession();
   await app.waitForRun(owner.id);
+  const history = await fetch(`${app.url}/api/user-messages`);
+  expect(
+    userMessagesResponseSchema.parse(await history.json()).messages.map(({ content }) => content),
+  ).toEqual(["hello"]);
+  expect(loadPredictionSnapshot(controller.database.db).samples).toEqual([]);
   const response = await fetch(`${app.url}/api/sessions/${owner.id}/transcript`);
   expect(response.status).toBe(200);
   const { messages } = transcriptResponseSchema.parse(await response.json()),
@@ -125,7 +131,7 @@ test("a branch routes the same logical ID to the child prefix at the selected to
   expect(children((await branch(0, "before")).id)).toHaveLength(0);
   const copy = await branch(1, "before"),
     cloned = children(copy.id);
-  expect(cloned).toHaveLength(1);
+  expect(cloned.map(({ status }) => status)).toEqual(["idle"]);
   const childId = cloned[0]!.id;
   expect(controller.database.history(childId)).toHaveLength(2);
   expect(

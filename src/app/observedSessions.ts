@@ -12,18 +12,16 @@ export class ObservedSessions {
     private readonly project: (session: RegisteredSession) => SessionInfo,
   ) {
     this.userMessages = new UserMessageHistory(database.db);
-    const publishUserMessages = () => {
-      this.userMessages.invalidate();
-      events.notifyUserMessages();
-    };
     registry.events.on("changed", (id) => events.notifySession(project(registry.require(id))));
     registry.events.on("removed", (id) => events.notifyDeleted(id));
-    registry.events.on("userMessages", publishUserMessages);
+    registry.events.on("userMessages", () => {
+      this.userMessages.invalidate();
+      events.notifyUserMessages();
+    });
     database.observe({
       checkpoint: (id, transcriptRevision) =>
         events.invalidateTranscript(id, { transcriptRevision }),
       stream: (id, event) => events.notifyTranscript(id, event),
-      userMessages: publishUserMessages,
     });
   }
   sessions() {

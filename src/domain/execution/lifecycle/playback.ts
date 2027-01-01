@@ -8,15 +8,15 @@ import type {
 } from "../../session/control";
 
 export const playback = {
-  running: { control: "running", children: "pending", interrupt: false },
+  running: { control: "running", children: "awaited", interrupt: false },
   step: { control: "step", children: "none", interrupt: false },
-  pause: { control: "pause", children: "all", interrupt: false },
-  force_pause: { control: "pause", children: "all", interrupt: true },
+  pause: { control: "pause", children: "active", interrupt: false },
+  force_pause: { control: "pause", children: "active", interrupt: true },
 } as const satisfies Record<
   ControlCommand,
   {
     control: Control;
-    children: "pending" | "none" | "all";
+    children: "awaited" | "none" | "active";
     interrupt: boolean;
   }
 >;

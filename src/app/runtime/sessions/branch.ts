@@ -47,7 +47,7 @@ export function forkConversation(
       delegation,
       inheritedPromptCacheKey: definition.inheritedPromptCacheKey ?? sourceId,
     },
-    "pause",
+    child ? "running" : "pause",
     readTempKey(db, sourceId),
   );
   if (usage.length > 0) {
