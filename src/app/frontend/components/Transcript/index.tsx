@@ -27,21 +27,15 @@ const viewport = css(stableScrollbar, {
   }),
   content = css({ minWidth: "0", overflow: "clip", position: "relative", width: "full" });
 export function Transcript({
-  allowFork,
-  forkDisabled,
+  fork,
   messages: incomingMessages,
   onCancelTool,
-  onFork,
-}: ForkActions & {
-  allowFork: boolean;
-  onCancelTool: ComponentProps<typeof Message>["onCancelTool"];
+}: {
+  fork?: ForkActions;
+  onCancelTool?: ComponentProps<typeof Message>["onCancelTool"];
   messages: TimelineMessage[];
 }) {
   const { t } = useTranslation("conversation"),
-    forkActions = useMemo(
-      () => (allowFork ? { forkDisabled, onFork } : undefined),
-      [allowFork, forkDisabled, onFork],
-    ),
     messages = useDeferredValue(incomingMessages),
     segments = useMemo(() => segmentTranscript(messages), [messages]),
     copies = useMessageCopies(segments),
@@ -57,7 +51,7 @@ export function Transcript({
       scrollRef,
     });
   return (
-    <ForkContext.Provider value={forkActions}>
+    <ForkContext.Provider value={fork}>
       <DisclosureProvider registerDetail={registerDetail}>
         <section
           aria-label={t("conversation")}

@@ -59,8 +59,7 @@ const mode = new URL(location.href).searchParams.get("mode"),
       parts: [{ content, type: "content" }],
       role: index % 2 ? "assistant" : "user",
     };
-  }),
-  completeAction = async () => {};
+  });
 function liveMessage(revision: number): TimelineMessage {
   const remeasure = mode !== "append" && revision % 7 === 0,
     code = Array.from(
@@ -127,13 +126,7 @@ function StreamingHarness() {
   }
   return (
     <>
-      <Transcript
-        allowFork={false}
-        forkDisabled={false}
-        messages={messages}
-        onCancelTool={completeAction}
-        onFork={completeAction}
-      />
+      <Transcript messages={messages} />
       <div id="isolated">
         <HighlightedCode autoFollow code={code} language="plaintext" />
       </div>

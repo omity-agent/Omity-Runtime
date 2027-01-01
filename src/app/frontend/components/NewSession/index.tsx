@@ -1,10 +1,12 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 
-import type {
-  InitialSessionState,
-  PendingAttachment,
-} from "../../../../contracts/composition/submission";
+import type { Navigation } from "../../route";
+import { pickWorkspacePath, type SessionInfo } from "../../services/client";
 import type { useNewSessionDraft } from "../../services/preparation/editorState";
+import { useCreateSession } from "../../services/preparation/newSession";
+import { type AppSettings, useUserMessages } from "../../services/queries";
+import { recentWorkspaces } from "../../services/recentWorkspaces";
+import { chatPage } from "../Chat/layout";
 import { usePreparationCandidates } from "../Chat/MarkdownEditor/candidateBrowsing";
 import { useSessionCreation } from "./editor/submission";
 import { MessageStack } from "./MessageStack";
@@ -14,23 +16,19 @@ import { useSessionPreferences } from "./options/preferences";
 import { primaryFields, scroll, scrollContent, setup } from "./setupLayout";
 import { RecentWorkspaces, WorkspacePicker } from "./WorkspacePicker";
 export function NewSessionPage({
-  pageClassName,
+  navigation,
   preparation,
-  recentWorkspaces,
-  availableProfiles,
-  userMessages,
-  onCreate,
-  onPickWorkspace,
+  sessions,
+  settings,
 }: {
-  pageClassName: string;
+  navigation: Navigation;
   preparation: ReturnType<typeof useNewSessionDraft>;
-  recentWorkspaces: string[];
-  availableProfiles: string[];
-  userMessages: readonly string[];
-  onCreate: (state: InitialSessionState, attachments: PendingAttachment[]) => Promise<void>;
-  onPickWorkspace: () => Promise<string | null>;
+  sessions: SessionInfo[];
+  settings: AppSettings;
 }) {
-  const selection = useSessionPreferences(preparation),
+  const userMessages = useUserMessages(),
+    onCreate = useCreateSession(preparation, navigation),
+    selection = useSessionPreferences(preparation),
     {
       appendPair,
       attachmentsRef,
@@ -112,7 +110,7 @@ export function NewSessionPage({
     changeProfile = useCallback((profile?: string) => update({ profile }), [update]),
     disabled = draftLoading || submitting;
   return (
-    <form className={pageClassName} onSubmit={handleFormSubmit}>
+    <form className={chatPage} onSubmit={handleFormSubmit}>
       <div className={scroll} ref={scrollRef}>
         <div className={scrollContent}>
           <div className={setup}>
@@ -121,10 +119,10 @@ export function NewSessionPage({
                 disabled={disabled}
                 workspace={workspace}
                 onChange={changeWorkspace}
-                onPick={onPickWorkspace}
+                onPick={pickWorkspacePath}
               />
               <ModelFields
-                availableProfiles={availableProfiles}
+                availableProfiles={settings.profiles.available}
                 disabled={disabled}
                 onProfileChange={changeProfile}
                 profile={preparation.draft.profile}
@@ -132,7 +130,7 @@ export function NewSessionPage({
               />
               <RecentWorkspaces
                 disabled={disabled}
-                items={recentWorkspaces}
+                items={recentWorkspaces(sessions)}
                 onChange={changeWorkspace}
                 workspace={workspace}
               />

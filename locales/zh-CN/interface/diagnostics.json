@@ -3,7 +3,6 @@
     "rootMissing": "缺少 root 容器"
   },
   "drafts": {
-    "temporaryStorageOnly": "仅 Fork 草稿使用临时存储",
     "saveFailed": "草稿未能提交保存",
     "revisionOverflow": "草稿版本号溢出"
   },
@@ -12,8 +11,7 @@
     "errorResponseInvalid": "API 错误响应结构无效：HTTP {{status}}"
   },
   "fork": {
-    "actionInProgress": "正在处理此 Fork 的操作",
-    "pendingSessionMissing": "没有等待创建的 Fork 会话"
+    "actionInProgress": "正在处理此 Fork 的操作"
   },
   "transcript": {
     "sessionIdMissing": "Transcript 查询缺少 sessionId",
@@ -55,9 +53,6 @@
   },
   "fileLink": {
     "sessionContextMissing": "文件链接组件缺少 Session 上下文"
-  },
-  "composer": {
-    "chatProtocolUnsupported": "新会话不能使用聊天消息提交协议"
   },
   "session": {
     "restoredFailure": "历史会话运行失败",

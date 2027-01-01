@@ -17,7 +17,7 @@ export function Message({
   item: TimelineMessage;
   latestReasoningIndex?: number;
   latestToolIndex?: number;
-  onCancelTool: (toolCallId: string) => Promise<void>;
+  onCancelTool?: (toolCallId: string) => Promise<void>;
   partIndex?: number;
 }) {
   const { role } = item,

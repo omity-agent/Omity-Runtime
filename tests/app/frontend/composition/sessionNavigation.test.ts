@@ -9,6 +9,7 @@ import {
   emptyTranscript,
   fixtureSessions,
   message,
+  nextStateId,
   openPreparation,
   projectPaths,
   setPreparationLayout,
@@ -161,5 +162,39 @@ test("compact layout keeps setup, navigation and message preview controls usable
   await browserExpect(diagrams).toHaveCount(2);
   await create.click();
   await browserExpect(create).toBeDisabled();
+  expect(fixture.errors).toEqual([]);
+}, 30_000);
+test("profile changes stay pending only for the originating session across navigation", async () => {
+  const fixture = await openPreparation(browser);
+  await using page = fixture.page;
+  const sessions = page.getByRole("region", { name: "项目会话" }),
+    link = (name: string) => sessions.getByRole("link", { name }),
+    confirm = page.getByRole("button", { name: "确认 Profile" }),
+    profile = page.locator('select[name="session-profile"]'),
+    release = Promise.withResolvers<void>(),
+    endpoint = "**/api/sessions/history/profile",
+    pending = page.waitForRequest(endpoint);
+  await emitState(page, "session", { ...fixtureSessions[0]!, status: "idle" });
+  await page.route(endpoint, async (route) => {
+    await release.promise;
+    await route.fulfill({
+      json: { session: { ...fixtureSessions[1]!, profile: "alternate" }, stateId: nextStateId() },
+    });
+  });
+  await link("History").click();
+  await profile.selectOption("alternate");
+  await confirm.click();
+  try {
+    await pending;
+    await link("Working").click();
+    await profile.selectOption("limited");
+    await browserExpect(confirm).toBeEnabled();
+    await link("History").click();
+    await browserExpect(confirm).toHaveAttribute("aria-busy", "true");
+  } finally {
+    release.resolve();
+  }
+  await browserExpect(profile).toHaveValue("alternate");
+  await browserExpect(confirm).toHaveAttribute("aria-busy", "false");
   expect(fixture.errors).toEqual([]);
 }, 30_000);

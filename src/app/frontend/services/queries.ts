@@ -6,20 +6,24 @@ import { subscribeStateEvents } from "./events/reception";
 import { predictionKey, sessionDirectory } from "./events/sessionDirectory";
 const bootstrapKey = ["bootstrap"] as const,
   userMessagesKey = ["user-messages"] as const;
+export type AppSettings = NonNullable<ReturnType<typeof useBootstrap>["data"]>;
+const emptyMessages: readonly string[] = [];
 export function useUserMessages() {
-  return useQuery({
+  const { data } = useQuery({
     queryFn: ({ signal }) => loadUserMessages(signal),
     queryKey: userMessagesKey,
     select: ({ messages }) => messages.map(({ content }) => content),
     staleTime: Infinity,
   });
+  return data ?? emptyMessages;
 }
-export function usePredictions(sessionId: string | undefined, idle: boolean) {
-  return useQuery({
-    enabled: sessionId !== undefined && idle,
+export function usePredictions(sessionId?: string) {
+  const { data, isFetching, isError } = useQuery({
+    enabled: sessionId !== undefined,
     queryFn: ({ signal }) => loadPredictions(sessionId!, signal),
     queryKey: predictionKey(sessionId ?? ""),
   });
+  return sessionId && !isFetching && !isError ? data?.predictions : undefined;
 }
 export function useBootstrap() {
   const queryClient = useQueryClient(),

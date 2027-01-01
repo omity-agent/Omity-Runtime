@@ -5,6 +5,7 @@ import { css } from "styled-system/css";
 import { visuallyHidden } from "styled-system/patterns";
 
 import { reportPromiseErrors } from "../../../../services/errors";
+import { useProfileChange } from "../../../../services/sessionMutations";
 import { Field, IconButton, Select } from "../../../ui";
 const action = css({
     alignItems: "center",
@@ -36,16 +37,15 @@ export function ProfileAction({
   availableProfiles,
   currentProfile,
   disabled,
-  pending,
-  onChange,
+  sessionId,
 }: {
   availableProfiles: string[];
   currentProfile?: string;
   disabled: boolean;
-  pending: boolean;
-  onChange: (profile?: string) => void | Promise<void>;
+  sessionId: string;
 }) {
   const { t } = useTranslation(["preparation", "conversation"]),
+    { pending, change: onChange } = useProfileChange(sessionId),
     [selectedProfile, setSelectedProfile] = useState(currentProfile),
     changed = selectedProfile !== currentProfile,
     change = useCallback(
@@ -55,7 +55,7 @@ export function ProfileAction({
       [setSelectedProfile],
     ),
     confirm = useCallback(() => {
-      reportPromiseErrors(Promise.resolve(onChange(selectedProfile)));
+      reportPromiseErrors(onChange(selectedProfile));
     }, [onChange, selectedProfile]);
   useEffect(() => {
     setSelectedProfile(currentProfile);

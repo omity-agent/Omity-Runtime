@@ -1,9 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import {
-  type AttachmentSettings,
-  initialAttachmentTexts,
-} from "../../../../contracts/composition/attachments";
+import { initialAttachmentTexts } from "../../../../contracts/composition/attachments";
 import {
   type EditablePair,
   emptyPreparation,
@@ -14,6 +11,7 @@ import { claimShortId } from "../../../../domain/session/shortId";
 import { usePendingAttachments } from "../drafts/pendingAttachments";
 import { nextDraftRevision, useDraftPersistence } from "../drafts/persistence";
 import { reportPromiseErrors } from "../errors";
+import type { AppSettings } from "../queries";
 import { restorePreparation, retainFiles, retainPreparation } from "./browserSnapshot";
 const target = { kind: "new" } as const;
 type DraftUpdate =
@@ -24,19 +22,13 @@ function draftEditor(draft: SessionPreparation) {
     pendingPairId: claimShortId((candidate) => !draft.pairs.some(({ id }) => id === candidate)),
   };
 }
-export function useNewSessionDraft({
-  attachmentSettings,
-  defaultWorkspace,
-  enabled,
-  saveDelayMs,
-}: {
-  attachmentSettings?: AttachmentSettings;
-  defaultWorkspace: string;
-  enabled: boolean;
-  saveDelayMs?: number;
-}) {
+export function useNewSessionDraft(
+  { attachments, cwd, frontend }: AppSettings,
+  initialWorkspace?: string,
+) {
   "use no memo";
-  const [editor, setEditor] = useState(() => draftEditor(emptyPreparation())),
+  const defaultWorkspace = initialWorkspace ?? cwd,
+    [editor, setEditor] = useState(() => draftEditor(emptyPreparation())),
     { draft } = editor,
     [loading, setLoading] = useState(true),
     [revision, setRevision] = useState(0),
@@ -44,10 +36,10 @@ export function useNewSessionDraft({
       valueRef: editorRef,
       revisionRef,
       saverRef,
-    } = useDraftPersistence(target, saveDelayMs ?? 0, editor, (value) =>
+    } = useDraftPersistence(target, frontend.draftSaveDelayMs, editor, (value) =>
       JSON.stringify(value.draft),
     ),
-    attachmentsRef = usePendingAttachments(attachmentSettings),
+    attachmentsRef = usePendingAttachments(attachments),
     filesPendingRef = useRef(Promise.resolve());
   useEffect(() => {
     let current = true;
@@ -66,13 +58,11 @@ export function useNewSessionDraft({
         saverRef.current?.schedule(JSON.stringify(loaded.draft), loaded.revision);
       }
     };
-    if (enabled) {
-      reportPromiseErrors(load());
-    }
+    reportPromiseErrors(load());
     return () => {
       current = false;
     };
-  }, [enabled, attachmentsRef, editorRef, revisionRef, saverRef]);
+  }, [attachmentsRef, editorRef, revisionRef, saverRef]);
   const update = (change: DraftUpdate, append = false) => {
       const nextRevision = nextDraftRevision(revisionRef.current),
         current = editorRef.current.draft,
@@ -135,6 +125,12 @@ export function useNewSessionDraft({
       attachmentsRef.current.clear();
       await retainFiles([]);
     };
+  const inheritWorkspace = useEffectEvent((workspace: string) => {
+    if (editorRef.current.draft.workspace === undefined) update({ workspace });
+  });
+  useEffect(() => {
+    if (!loading && initialWorkspace) inheritWorkspace(initialWorkspace);
+  }, [initialWorkspace, loading]);
   return {
     appendPair,
     attachmentsRef,

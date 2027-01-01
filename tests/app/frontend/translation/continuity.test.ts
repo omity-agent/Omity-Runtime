@@ -25,9 +25,6 @@ function message(id: string, content: string, streaming = true): TimelineMessage
 async function open() {
   const saved: ReasoningTranslation[] = [],
     page = await session.openFixture("/", async (fixture) => {
-      await fixture.route("**/api/sessions/*/composer-draft", (route) =>
-        route.fulfill({ json: { content: "", revision: 0 } }),
-      );
       await fixture.route("**/api/sessions/*/reasoning-translation", async (route) => {
         const result = reasoningTranslationSchema.parse(route.request().postDataJSON());
         saved.push(result);

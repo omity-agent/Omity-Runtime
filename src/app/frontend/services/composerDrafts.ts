@@ -1,21 +1,19 @@
-import { localize } from "../i18n";
 import { type ForkPage, pagePath } from "../route";
 import {
   beaconComposerDraft,
   beaconPreparationDraft,
   loadComposerDraft,
-  loadPreparationDraft,
   saveComposerDraft,
   savePreparationDraft,
 } from "./client";
 export type ComposerDraftTarget =
   ForkPage | { kind: "new" } | { kind: "session"; sessionId: string };
-export async function readComposerDraft(target: ComposerDraftTarget, fallback: string) {
+export async function readComposerDraft(
+  target: Exclude<ComposerDraftTarget, { kind: "new" }>,
+  fallback: string,
+) {
   if (target.kind !== "fork") {
-    const draft =
-      target.kind === "session"
-        ? await loadComposerDraft(target.sessionId)
-        : await loadPreparationDraft();
+    const draft = await loadComposerDraft(target.sessionId);
     return {
       content: draft.content ?? fallback,
       revision: draft.revision,
@@ -45,21 +43,9 @@ export function flushComposerDraft(target: ComposerDraftTarget, content: string,
   globalThis.sessionStorage.setItem(storageKey(target), content);
   return true;
 }
-export function clearTemporaryComposerDraft(target: ComposerDraftTarget) {
-  if (target.kind !== "fork") {
-    throw new Error(localize("diagnostics:drafts.temporaryStorageOnly"));
-  }
+export function clearTemporaryComposerDraft(target: ForkPage) {
   globalThis.sessionStorage.removeItem(storageKey(target));
 }
-export function composerDraftKey(target: ComposerDraftTarget) {
-  if (target.kind === "session") {
-    return `session:${target.sessionId}`;
-  }
-  if (target.kind === "fork") {
-    return pagePath(target);
-  }
-  return "new";
-}
-function storageKey(target: Extract<ComposerDraftTarget, { kind: "fork" }>) {
-  return `omity:composer:${composerDraftKey(target)}`;
+function storageKey(target: ForkPage) {
+  return `omity:composer:${pagePath(target)}`;
 }

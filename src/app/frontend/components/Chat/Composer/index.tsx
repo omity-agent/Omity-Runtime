@@ -1,83 +1,50 @@
-import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
-import { usePendingAttachments } from "../../../services/drafts/pendingAttachments";
+import { usePredictions, useUserMessages } from "../../../services/queries";
 import { MarkdownEditor } from "../MarkdownEditor";
 import { useMessageCandidates } from "../MarkdownEditor/candidateBrowsing";
 import { composerDock, composerInput, composerLayout } from "./arrangement";
 import { AskUserPrompt } from "./AskUser/Prompt";
 import { useQuestionAnswerState } from "./AskUser/state";
 import { Actions } from "./controls";
+import { useComposerActions } from "./hooks/commands";
 import { useComposerDraft } from "./hooks/editing";
-import { useComposerSubmit } from "./hooks/submission";
 import type { ComposerProps } from "./props";
 const emptyPredictions: readonly string[] = [];
-export function Composer({
-  disabled,
-  attachmentSettings,
-  availableProfiles,
-  cacheHitWarningRatio,
-  currentProfile,
-  draft,
-  draftSaveDelayMs,
-  draftTarget,
-  userMessages,
-  predictions = emptyPredictions,
-  controlDisabled = false,
-  deleteDisabled = false,
-  profileChangeDisabled = false,
-  profileChangePending = false,
-  sessionStatus,
-  stepAvailable = false,
-  usage,
-  onControl,
-  onDelete,
-  onAnswer,
-  onProfileChange,
-  onSend,
-  askUser,
-}: ComposerProps) {
-  "use no memo";
+export function Composer({ settings, actions, target, usage }: ComposerProps) {
   const { t } = useTranslation("conversation"),
+    session = target.kind === "session" ? target.session : undefined,
+    { busy } = actions,
+    askUser = session?.askUser,
+    userMessages = useUserMessages(),
+    predictions =
+      usePredictions(session?.status === "idle" ? session.id : undefined) ?? emptyPredictions,
     answerState = useQuestionAnswerState(askUser?.callId),
-    attachmentsRef = usePendingAttachments(attachmentSettings),
-    editor = useComposerDraft({ draft, draftSaveDelayMs, draftTarget }),
-    { flush, loading, saverRef, target: stableDraftTarget } = editor,
-    candidates = useMessageCandidates(editor.content, editor.change, userMessages, predictions),
-    {
-      handleChange: handleContentChange,
-      content: input,
-      contentRef: inputRef,
-      handleNavigate: navigate,
-    } = candidates,
-    handleControl = useCallback(
-      async (control: Parameters<NonNullable<ComposerProps["onControl"]>>[0]) => {
-        if (control !== "force_pause") {
-          await flush();
-        }
-        await onControl?.(control);
-      },
-      [flush, onControl],
-    ),
-    handleDelete = useCallback(async () => {
-      saverRef.current?.discardPending();
-      await onDelete?.();
-    }, [onDelete, saverRef]),
-    { submitting, submitDisabled, handleFormSubmit, handleSubmit } = useComposerSubmit({
-      answerState,
-      askUser,
-      attachmentsRef,
-      candidates,
-      disabled: disabled || loading,
-      editor,
-      onAnswer,
-      onSend,
+    editor = useComposerDraft({
+      draft: target.kind === "fork" ? target.draft : undefined,
+      draftSaveDelayMs: settings.frontend.draftSaveDelayMs,
+      draftTarget:
+        target.kind === "fork" ? target.page : { kind: "session", sessionId: target.session.id },
     }),
-    pasteFiles = useCallback(
-      (files: File[]) => attachmentsRef.current.paste(files, [inputRef.current]),
-      [attachmentsRef, inputRef],
-    ),
-    editorDisabled = disabled || loading || submitting;
+    candidates = useMessageCandidates(editor.content, editor.change, userMessages, predictions),
+    { handleChange: handleContentChange, content: input, handleNavigate: navigate } = candidates,
+    {
+      submitting,
+      submitDisabled,
+      handleFormSubmit,
+      handleSubmit,
+      handleControl,
+      handleDelete,
+      pasteFiles,
+    } = useComposerActions({
+      answerState,
+      attachments: settings.attachments,
+      candidates,
+      editor,
+      session,
+      actions,
+    }),
+    editorDisabled = busy || editor.loading || submitting;
   return (
     <form className={composerDock} onSubmit={handleFormSubmit}>
       <div className={composerLayout}>
@@ -96,7 +63,7 @@ export function Composer({
               disabled={editorDisabled}
               onChange={handleContentChange}
               onNavigate={navigate}
-              onPasteFiles={attachmentSettings ? pasteFiles : undefined}
+              onPasteFiles={pasteFiles}
               onSubmit={handleSubmit}
               placeholder={t("messagePlaceholder")}
               value={input}
@@ -104,22 +71,15 @@ export function Composer({
           )}
         </div>
         <Actions
-          availableProfiles={availableProfiles}
-          cacheHitWarningRatio={cacheHitWarningRatio}
-          controlDisabled={controlDisabled || loading || submitting}
-          currentProfile={currentProfile}
-          deleteDisabled={deleteDisabled}
-          profileChangeDisabled={profileChangeDisabled || loading || submitting}
-          profileChangePending={profileChangePending}
-          sessionId={stableDraftTarget.kind === "session" ? stableDraftTarget.sessionId : undefined}
-          sessionStatus={sessionStatus}
-          stepAvailable={stepAvailable}
+          settings={settings}
+          session={session}
+          disabled={editorDisabled}
+          busy={busy}
           submitLabel={askUser ? t("answer") : t("send")}
           submitDisabled={submitDisabled}
           usage={usage}
-          onControl={onControl ? handleControl : undefined}
-          onDelete={onDelete ? handleDelete : undefined}
-          onProfileChange={onProfileChange}
+          onControl={handleControl}
+          onDelete={handleDelete}
         />
       </div>
     </form>

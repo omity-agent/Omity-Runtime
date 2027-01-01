@@ -1,4 +1,7 @@
 import { useCallback, useState } from "react";
+
+import type { SessionInfo } from "../../../../services/client";
+export type AskUserQuestion = NonNullable<SessionInfo["askUser"]>;
 interface AnswerState {
   callId?: string;
   note: string;

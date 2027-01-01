@@ -118,11 +118,11 @@ test.each(["queued", "persisted"])(
       release = Promise.withResolvers<void>(),
       stateId = nextStateId(),
       branch = { ...fixtureSessions[1]!, id: "branch", status: "paused", title: "Branch" } as const,
-      first = message(1, "user", "First"),
+      history = [message(1, "user", "First"), message(2, "user", "Middle")],
       transcript =
         state === "queued"
-          ? { ...queuedTranscript("Second", 1), messages: [first] }
-          : { ...emptyTranscript, messages: [first, message(2, "user", "Second")] };
+          ? { ...queuedTranscript("Second", 1), messages: history }
+          : { ...emptyTranscript, messages: [...history, message(3, "user", "Second")] };
     await page.route("**/api/sessions/history/transcript", (route) =>
       route.fulfill({ json: transcript }),
     );
@@ -132,7 +132,8 @@ test.each(["queued", "persisted"])(
     });
     await page.route(control, (route) => route.fulfill({ json: { control: "running" } }));
     await link("History").click();
-    const fork = page.getByRole("button", { exact: true, name: "Fork" });
+    const forks = page.getByRole("button", { exact: true, name: "Fork" }),
+      fork = forks.last();
     await emitState(page, "session", { ...fixtureSessions[1]!, status: "streaming" });
     await browserExpect(fork).toBeDisabled();
     await emitState(page, "session", { ...fixtureSessions[1]!, status: "paused" });
@@ -141,9 +142,17 @@ test.each(["queued", "persisted"])(
     await browserExpect(page.getByText("First", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "继续持续运行" }).click();
     try {
-      const id = state === "queued" ? { inputId: 1 } : { messageId: 2 };
+      const id = state === "queued" ? { inputId: 1 } : { messageId: 3 };
       expect((await pending).postDataJSON()).toEqual({ ...id, side: "before" });
       await emitState(page, "session", { ...branch, status: "idle" });
+      await link("History").click();
+      await fork.click();
+      const resume = page.getByRole("button", { name: "继续持续运行" });
+      await browserExpect(resume).toBeDisabled();
+      await link("History").click();
+      await forks.first().click();
+      await browserExpect(page.locator(".cm-content")).toHaveText("Middle");
+      await browserExpect(resume).toBeEnabled();
       await link("Working").click();
       await browserExpect(page.locator(".cm-content")).toBeEditable();
     } finally {

@@ -16,23 +16,37 @@ import { subscribeEvents } from "../events/subscription";
 import { onNextFrame } from "../scheduling/onNextFrame";
 import { emptyTranscriptData, TranscriptBuffer, type TranscriptData } from "./buffer";
 export const transcriptKey = (sessionId: string) => ["transcript", sessionId] as const;
-export function useSessionTranscript(
-  sessionId: string | undefined,
-  snapshotThrottleMs: number | undefined,
+export function useSessionTranscript<T>(
+  sessionId: string,
+  snapshotThrottleMs: number,
+  select: (data: TranscriptData) => T,
+  enabled = true,
 ) {
   const queryClient = useQueryClient(),
-    { data } = useQuery<TranscriptData>({
+    { data } = useQuery({
       queryFn: skipToken,
-      queryKey: transcriptKey(sessionId ?? ""),
+      queryKey: transcriptKey(sessionId),
+      select,
     });
   useEffect(
-    () =>
-      sessionId && snapshotThrottleMs !== undefined
-        ? followTranscript(queryClient, sessionId, snapshotThrottleMs)
-        : undefined,
-    [queryClient, sessionId, snapshotThrottleMs],
+    () => (enabled ? followTranscript(queryClient, sessionId, snapshotThrottleMs) : undefined),
+    [enabled, queryClient, sessionId, snapshotThrottleMs],
   );
-  return data ?? emptyTranscriptData;
+  return data ?? select(emptyTranscriptData);
+}
+export function latestUsage(view: TranscriptData["view"]) {
+  return view.findLast((item) => item.usage !== undefined)?.usage ?? null;
+}
+function selectUsage(data: TranscriptData) {
+  return latestUsage(data.view);
+}
+export function useTranscriptUsage(sessionId: string) {
+  const { data } = useQuery({
+    queryKey: transcriptKey(sessionId),
+    queryFn: skipToken,
+    select: selectUsage,
+  });
+  return data ?? null;
 }
 function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: number) {
   const key = transcriptKey(sessionId),

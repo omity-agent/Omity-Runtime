@@ -13,6 +13,7 @@ export const predictionKey = (sessionId: string) => ["predictions", sessionId] a
 type Change = ReturnType<typeof readSessionEvent | typeof readDeletedEvent>;
 const directories = new WeakMap<QueryClient, SessionDirectory>();
 class SessionDirectory {
+  readonly unfinishedForks = new Map<string, { source: string; branch: string }>();
   private readonly versions = new SessionVersions();
   private readonly entries = new Map<string, SessionInfo>();
   private readonly changes = mitt<{ change: undefined }>();
@@ -86,6 +87,9 @@ class SessionDirectory {
       this.entries.set(id, session);
     } else {
       this.entries.delete(id);
+      for (const [key, { source, branch }] of this.unfinishedForks) {
+        if (source === id || branch === id) this.unfinishedForks.delete(key);
+      }
       this.removed(id);
     }
     if (!session || id === this.activeId || isRunningStatus(session.status)) {

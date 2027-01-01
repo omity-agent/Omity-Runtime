@@ -13,8 +13,8 @@ export function useComposerDraft({
   draftTarget,
 }: {
   draft?: string;
-  draftSaveDelayMs?: number;
-  draftTarget: ComposerDraftTarget;
+  draftSaveDelayMs: number;
+  draftTarget: Exclude<ComposerDraftTarget, { kind: "new" }>;
 }) {
   const [target] = useState(draftTarget),
     [content, setContent] = useState(draft ?? ""),
@@ -57,5 +57,5 @@ export function useComposerDraft({
         saverRef.current?.schedule(value, revisionRef.current);
       }
     };
-  return { change, content, flush, loading, replace, revisionRef, saverRef, target };
+  return { change, content, flush, loading, replace, revisionRef, saverRef };
 }

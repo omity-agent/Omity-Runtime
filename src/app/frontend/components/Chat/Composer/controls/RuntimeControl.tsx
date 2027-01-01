@@ -25,20 +25,18 @@ export function RuntimeControl({
   onControl,
 }: {
   controlDisabled: boolean;
-  sessionStatus?: SessionStatus;
+  sessionStatus: SessionStatus;
   stepAvailable?: boolean;
-  onControl?: (control: ControlCommand) => Promise<void>;
+  onControl: (control: ControlCommand) => Promise<void>;
 }) {
   const { t } = useTranslation("conversation"),
     requestControl = useCallback(
       (control: ControlCommand) => {
-        if (onControl) {
-          reportPromiseErrors(onControl(control));
-        }
+        reportPromiseErrors(onControl(control));
       },
       [onControl],
     ),
-    controlState = sessionStatus && controlStates[sessionStatus],
+    controlState = controlStates[sessionStatus],
     pausing = controlState === "pausing",
     pause = useCallback(
       (event: MouseEvent<HTMLButtonElement>) => {
@@ -53,7 +51,7 @@ export function RuntimeControl({
       requestControl("step");
     }, [requestControl]),
     disabled = controlDisabled || sessionStatus === "idle",
-    controlLabel = controlState ? t(controlState) : "",
+    controlLabel = t(controlState),
     resumeLabel = t("resumeContinuous"),
     stepLabel = t("step"),
     pauseLabel = t(pausing ? "cancelPause" : "pause"),

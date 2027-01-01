@@ -1,47 +1,29 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CodeXml, PanelsTopLeft, Plus } from "lucide-react";
-import {
-  type ComponentProps,
-  type MouseEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-} from "react";
+import { type MouseEvent, useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { navigateLink, pagePath } from "../../route";
-import type { SessionInfo } from "../../services/client";
+import { navigateLink, pagePath, usePageRouting } from "../../route";
 import { useSessionAttention } from "../../services/events/sessionDirectory";
+import { useBootstrap } from "../../services/queries";
 import { CredentialAction } from "../Access/CredentialAction";
 import { MarkdownSourceContext } from "../Markdown/Source";
 import { Sidebar } from "../Sidebar";
 import { IconButton, LinkButton } from "../ui";
 import { usePanelNavigation } from "./navigation";
+import { PageRouter } from "./PageRouter";
 import { applicationShell } from "./shell";
-type Props = Omit<ComponentProps<typeof Sidebar>, "activeId" | "unreadIds"> & {
-  activeSession?: SessionInfo;
-  children: ReactNode;
-  createDisabled: boolean;
-  onCreate: () => void;
-  pageKey: string;
-  title?: string;
-};
-export function ApplicationFrame({
-  activeSession,
-  children,
-  createDisabled,
-  onCreate,
-  onSelect,
-  pageKey,
-  sessions,
-  title,
-}: Props) {
+export function ApplicationShell() {
   const { t } = useTranslation("shell"),
     queryClient = useQueryClient(),
+    { data: settings, sessions } = useBootstrap(),
+    routing = usePageRouting(sessions, settings !== undefined),
+    { page, source, navigate, selectSession } = routing,
+    activeSession = page.kind === "session" ? source : undefined,
+    createDisabled = page.kind === "new",
+    title = source?.title,
     activeId = activeSession?.id,
-    { buttonRef, showMain, showSessions, toggle } = usePanelNavigation(pageKey),
+    { buttonRef, showMain, showSessions, toggle } = usePanelNavigation(pagePath(page)),
     classes = applicationShell({ panel: showSessions ? "sessions" : "main" }),
     sidebarId = useId(),
     [showSource, setShowSource] = useState(false),
@@ -53,17 +35,17 @@ export function ApplicationFrame({
       (event: MouseEvent<HTMLAnchorElement>) => {
         navigateLink(event, () => {
           showMain();
-          onCreate();
+          navigate({ kind: "new", initialWorkspace: source?.workspace });
         });
       },
-      [onCreate, showMain],
+      [navigate, showMain, source],
     ),
     select = useCallback(
       (id: string) => {
         showMain();
-        onSelect(id);
+        selectSession(id);
       },
-      [onSelect, showMain],
+      [selectSession, showMain],
     );
   useEffect(() => {
     const brand = t("brand");
@@ -124,7 +106,9 @@ export function ApplicationFrame({
         <Sidebar activeId={activeId} sessions={sessions} unreadIds={unreadIds} onSelect={select} />
       </aside>
       <main className={classes.main}>
-        <MarkdownSourceContext value={showSource}>{children}</MarkdownSourceContext>
+        <MarkdownSourceContext value={showSource}>
+          <PageRouter routing={routing} settings={settings} sessions={sessions} />
+        </MarkdownSourceContext>
       </main>
     </div>
   );

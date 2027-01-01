@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 import { stack } from "styled-system/patterns";
 
-import type { AskUserQuestion } from "../../toolActions";
 import { choiceOption } from "./choiceOption";
+import type { AskUserQuestion } from "./state";
 const checkboxClasses = choiceOption({ kind: "checkbox" }),
   radioClasses = choiceOption({ kind: "radio" }),
   optionList = stack({ gap: "2" }),

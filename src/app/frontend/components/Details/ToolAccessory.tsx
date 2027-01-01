@@ -22,19 +22,20 @@ export function useToolAccessory({
 }: {
   callId: string;
   cancellable: boolean;
-  onCancel: (toolCallId: string) => Promise<void>;
+  onCancel?: (toolCallId: string) => Promise<void>;
   phase: ToolCallPhase;
 }) {
   const { t } = useTranslation("conversation"),
     [cancelling, setCancelling] = useState(false),
     handleCancel = useCallback(() => {
+      if (!onCancel) return;
       setCancelling(true);
       reportPromiseErrors(cancelTool(callId, onCancel, setCancelling));
     }, [callId, onCancel, setCancelling]);
-  return phase === "streaming" || cancellable ? (
+  return phase === "streaming" || (onCancel && cancellable) ? (
     <span className={accessory}>
       {phase === "streaming" ? <Badge>{t("streaming")}</Badge> : null}
-      {cancellable ? (
+      {onCancel && cancellable ? (
         <IconButton
           aria-label={t("stopTool")}
           className={stopButton}

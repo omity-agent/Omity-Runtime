@@ -2,6 +2,7 @@ import { isEqual } from "es-toolkit";
 import { type MouseEvent, startTransition, useCallback, useEffect, useRef, useState } from "react";
 
 import { forkMaterializationBody, type ForkPoint } from "../../contracts/commands";
+import type { SessionInfo } from "../../contracts/events";
 export function navigateLink(
   event: Pick<
     MouseEvent<HTMLAnchorElement>,
@@ -27,8 +28,10 @@ export interface ForkPage {
   kind: "fork";
   sourceSessionId: string;
 }
-export type Page = ForkPage | { kind: "new" } | { kind: "session"; id: string };
-const forkPrefix = "/fork/",
+export type Page =
+  ForkPage | { kind: "new"; initialWorkspace?: string } | { kind: "session"; id: string };
+const newPage: Extract<Page, { kind: "new" }> = { kind: "new" },
+  forkPrefix = "/fork/",
   sessionPrefix = "/sessions/";
 function readPage(): Page {
   return pageFromHash(globalThis.location.hash);
@@ -36,7 +39,7 @@ function readPage(): Page {
 function pageFromHash(hash: string): Page {
   const path = hash.startsWith("#") ? hash.slice(1) : hash;
   if (path === "/new") {
-    return { kind: "new" };
+    return newPage;
   }
   if (path.startsWith(sessionPrefix)) {
     const id = decodeURIComponent(path.slice(sessionPrefix.length));
@@ -55,7 +58,7 @@ function pageFromHash(hash: string): Page {
       return forkPage(decodeURIComponent(source), point.data);
     }
   }
-  return { kind: "new" };
+  return newPage;
 }
 export function pagePath(page: Page) {
   if (page.kind === "new") {
@@ -85,24 +88,19 @@ export function sessionPage(id: string): Page {
 export function forkPage(sourceSessionId: string, point: ForkPoint): ForkPage {
   return { kind: "fork", point, sourceSessionId };
 }
-export function transcriptSessionId(
-  sessionId: string | undefined,
-  deletingSessionId: string | undefined,
-) {
-  return sessionId === deletingSessionId ? undefined : sessionId;
-}
-function resolvePage(page: Page, sessions: { id: string }[], ready: boolean) {
-  if (!ready || page.kind === "new") {
-    return page;
-  }
-  const sessionId = page.kind === "session" ? page.id : page.sourceSessionId;
-  return sessions.some((session) => session.id === sessionId) ? page : ({ kind: "new" } as const);
-}
-export function usePageRouting(sessions: { id: string }[], ready: boolean) {
+export type Navigation = Pick<ReturnType<typeof usePageRouting>, "captureNavigation" | "navigate">;
+export function usePageRouting(sessions: SessionInfo[], ready: boolean) {
   "use no memo";
   const [requestedPage, setRequestedPage] = useState(readPage),
     revision = useRef<symbol>(undefined),
-    page = resolvePage(requestedPage, sessions, ready),
+    sourceId =
+      requestedPage.kind === "session"
+        ? requestedPage.id
+        : requestedPage.kind === "fork"
+          ? requestedPage.sourceSessionId
+          : undefined,
+    source = sourceId ? sessions.find(({ id }) => id === sourceId) : undefined,
+    page = ready && sourceId && !source ? newPage : requestedPage,
     navigate = useCallback((nextPage: Page, replace: boolean | "history" = false) => {
       if (replace !== "history") {
         writePage(nextPage, replace);
@@ -130,5 +128,5 @@ export function usePageRouting(sessions: { id: string }[], ready: boolean) {
       navigate(page, true);
     }
   }, [navigate, page, requestedPage]);
-  return { captureNavigation, navigate, page, selectSession };
+  return { captureNavigation, navigate, page, selectSession, source };
 }

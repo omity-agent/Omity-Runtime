@@ -4,15 +4,13 @@ export interface OptimisticUser {
   content: string;
   createdAt: number;
   key: string;
-  sessionId: string;
   submissionId: string;
 }
-export function createOptimisticUser(sessionId: string, content: string): OptimisticUser {
+export function createOptimisticUser(content: string): OptimisticUser {
   return {
     content,
     createdAt: Date.now(),
     key: `optimistic-${createShortId()}`,
-    sessionId,
     submissionId: createShortId(),
   };
 }

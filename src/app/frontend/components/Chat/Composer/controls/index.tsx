@@ -2,51 +2,38 @@ import { BrushCleaning, Trash2 } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ControlCommand, SessionStatus } from "../../../../../../domain/session/control";
-import { clearTemporaryFiles } from "../../../../services/client";
-import type { TokenUsage } from "../../../../timeline";
+import { isRunningStatus } from "../../../../../../domain/session/control";
+import { clearTemporaryFiles, type SessionInfo } from "../../../../services/client";
 import { ContextUsage } from "../../ContextUsage";
+import type { ComposerProps } from "../props";
 import { ActionPanel } from "./ActionPanel";
 import { ConfirmAction } from "./ConfirmAction";
 import { ProfileAction } from "./ProfileAction";
 import { RuntimeControl } from "./RuntimeControl";
 import { SubmitButton } from "./SubmitButton";
 export function Actions({
-  availableProfiles,
-  cacheHitWarningRatio,
-  controlDisabled,
-  currentProfile,
-  deleteDisabled,
-  profileChangeDisabled,
-  profileChangePending,
-  sessionId,
-  sessionStatus,
+  session,
+  settings,
+  usage,
+  disabled,
+  busy,
   submitDisabled,
   submitLabel,
-  stepAvailable = false,
-  usage,
-  onControl,
   onDelete,
-  onProfileChange,
-}: {
-  availableProfiles?: string[];
-  cacheHitWarningRatio?: number;
-  controlDisabled: boolean;
-  currentProfile?: string;
-  deleteDisabled: boolean;
-  profileChangeDisabled?: boolean;
-  profileChangePending?: boolean;
-  sessionId?: string;
-  sessionStatus?: SessionStatus;
+  onControl,
+}: Pick<ComposerProps, "settings" | "usage"> & {
+  session?: SessionInfo;
+  disabled: boolean;
+  busy: boolean;
   submitDisabled: boolean;
-  submitLabel?: string;
-  stepAvailable?: boolean;
-  usage?: TokenUsage | null;
-  onControl?: (control: ControlCommand) => Promise<void>;
-  onDelete?: () => Promise<void>;
-  onProfileChange?: (profile?: string) => void | Promise<void>;
+  submitLabel: string;
+  onDelete: ComposerProps["actions"]["remove"];
+  onControl: ComposerProps["actions"]["control"];
 }) {
   const { t } = useTranslation("conversation"),
+    sessionId = session?.id,
+    running = isRunningStatus(session?.status),
+    { cacheHitWarningRatio } = settings.frontend,
     cleanup = useCallback(async () => {
       if (sessionId) {
         const { skipped } = await clearTemporaryFiles(sessionId);
@@ -56,25 +43,20 @@ export function Actions({
       }
     }, [sessionId, t]),
     footer = useMemo(
-      () =>
-        usage === undefined ? undefined : (
-          <ContextUsage cacheHitWarningRatio={cacheHitWarningRatio} usage={usage} />
-        ),
+      () => <ContextUsage cacheHitWarningRatio={cacheHitWarningRatio} usage={usage} />,
       [cacheHitWarningRatio, usage],
     );
   return (
     <ActionPanel footer={footer}>
-      {onDelete ? (
-        <ConfirmAction
-          confirmation={t("confirmDelete")}
-          disabled={deleteDisabled}
-          disabledLabel={t("pauseBeforeDelete")}
-          label={t("deleteSession")}
-          onConfirm={onDelete}
-        >
-          <Trash2 aria-hidden size={16} />
-        </ConfirmAction>
-      ) : null}
+      <ConfirmAction
+        confirmation={t("confirmDelete")}
+        disabled={busy || running}
+        disabledLabel={t("pauseBeforeDelete")}
+        label={t("deleteSession")}
+        onConfirm={onDelete}
+      >
+        <Trash2 aria-hidden size={16} />
+      </ConfirmAction>
       {sessionId ? (
         <ConfirmAction
           confirmation={t("confirmCleanup")}
@@ -84,24 +66,21 @@ export function Actions({
           <BrushCleaning aria-hidden size={16} />
         </ConfirmAction>
       ) : null}
-      {onControl ? (
-        <RuntimeControl
-          controlDisabled={controlDisabled}
-          onControl={onControl}
-          sessionStatus={sessionStatus}
-          stepAvailable={stepAvailable}
-        />
-      ) : null}
-      {availableProfiles && onProfileChange ? (
+      <RuntimeControl
+        controlDisabled={disabled}
+        onControl={onControl}
+        sessionStatus={session?.status ?? "paused"}
+        stepAvailable={session?.stepAvailable}
+      />
+      {session ? (
         <ProfileAction
-          availableProfiles={availableProfiles}
-          currentProfile={currentProfile}
-          disabled={profileChangeDisabled ?? false}
-          pending={profileChangePending ?? false}
-          onChange={onProfileChange}
+          sessionId={session.id}
+          availableProfiles={settings.profiles.available}
+          currentProfile={session.profile}
+          disabled={disabled || running}
         />
       ) : null}
-      <SubmitButton disabled={submitDisabled} label={submitLabel ?? t("send")} />
+      <SubmitButton disabled={submitDisabled} label={submitLabel} />
     </ActionPanel>
   );
 }

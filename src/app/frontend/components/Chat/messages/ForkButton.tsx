@@ -3,11 +3,10 @@ import { createContext, useCallback, useContext } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ForkPoint } from "../../../../../contracts/commands";
-import { reportPromiseErrors } from "../../../services/errors";
 import { IconButton } from "../../ui";
 export interface ForkActions {
   forkDisabled: boolean;
-  onFork: (point: ForkPoint) => Promise<void>;
+  onFork: (point: ForkPoint) => void;
 }
 export const ForkContext = createContext<ForkActions | undefined>(undefined);
 export function ForkButton({
@@ -29,11 +28,9 @@ export function ForkButton({
     handleFork = useCallback(() => {
       if (!actions) return;
       if (queuedInputId !== undefined) {
-        reportPromiseErrors(actions.onFork({ inputId: queuedInputId, side: "before" }));
+        actions.onFork({ inputId: queuedInputId, side: "before" });
       } else if (messageId !== undefined) {
-        reportPromiseErrors(
-          actions.onFork({ messageId, side: source === "output" ? "after" : "before" }),
-        );
+        actions.onFork({ messageId, side: source === "output" ? "after" : "before" });
       }
     }, [actions, messageId, queuedInputId, source]);
   if (!actions) {

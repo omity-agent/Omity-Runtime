@@ -56,7 +56,7 @@ export function ToolCall({
 }: {
   part: Extract<TimelinePart, { type: "tool" }>;
   latest: boolean;
-  onCancel: (toolCallId: string) => Promise<void>;
+  onCancel?: (toolCallId: string) => Promise<void>;
 }) {
   const { t } = useTranslation("conversation"),
     { batch, call, output, phase } = part,

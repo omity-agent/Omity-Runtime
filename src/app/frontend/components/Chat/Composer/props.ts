@@ -1,36 +1,19 @@
-import type { AttachmentSettings } from "../../../../../contracts/composition/attachments";
-import type { PendingAttachment } from "../../../../../contracts/composition/submission";
-import type { ControlCommand, SessionStatus } from "../../../../../domain/session/control";
-import type { ComposerDraftTarget } from "../../../services/composerDrafts";
-import type { OptimisticUser } from "../../../services/transcript/optimistic";
+import type { ControlCommand } from "../../../../../domain/session/control";
+import type { ForkPage } from "../../../route";
+import type { SessionInfo } from "../../../services/client";
+import type { AppSettings } from "../../../services/queries";
+import type { Submission } from "../../../services/transcript/submissions";
 import type { TokenUsage } from "../../../timeline";
-import type { AskUserAnswer, AskUserQuestion } from "../toolActions";
+
 export interface ComposerProps {
-  disabled: boolean;
-  attachmentSettings?: AttachmentSettings;
-  cacheHitWarningRatio?: number;
-  availableProfiles?: string[];
-  currentProfile?: string;
-  draft?: string;
-  draftSaveDelayMs?: number;
-  draftTarget: ComposerDraftTarget;
-  userMessages: readonly string[];
-  predictions?: readonly string[];
-  controlDisabled?: boolean;
-  deleteDisabled?: boolean;
-  profileChangeDisabled?: boolean;
-  profileChangePending?: boolean;
-  sessionStatus?: SessionStatus;
-  stepAvailable?: boolean;
-  usage?: TokenUsage | null;
-  askUser?: AskUserQuestion | null;
-  onControl?: (control: ControlCommand) => Promise<void>;
-  onDelete?: () => Promise<void>;
-  onAnswer?: (callId: string, answer: AskUserAnswer) => Promise<void>;
-  onProfileChange?: (profile?: string) => void | Promise<void>;
-  onSend: (
-    optimistic: OptimisticUser,
-    draftRevision: number,
-    attachments: PendingAttachment[],
-  ) => Promise<void>;
+  settings: AppSettings;
+  target:
+    { kind: "session"; session: SessionInfo } | { kind: "fork"; page: ForkPage; draft?: string };
+  usage: TokenUsage | null;
+  actions: {
+    busy: boolean;
+    control: (command: ControlCommand) => Promise<void>;
+    remove: () => Promise<void>;
+    send: (submission: Submission) => Promise<void>;
+  };
 }

@@ -1,11 +1,11 @@
 // eslint-disable-next-line import/no-unassigned-import -- The browser fixture needs the application's global stylesheet.
 import "styled-system/styles.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
-import { ChatPage } from "../../../../src/app/frontend/components/Chat/ChatPage";
+import { Conversation } from "../../../../src/app/frontend/components/Chat/Conversation";
 import { i18nReady } from "../../../../src/app/frontend/i18n";
 import type { TimelineMessage } from "../../../../src/app/frontend/timeline";
 import { translationFixture } from "../../../support/browserOptions";
@@ -28,10 +28,7 @@ declare global {
 const pending: PendingTranslation[] = [],
   calls: string[] = [],
   reversions: string[] = [],
-  empty: never[] = [],
-  client = new QueryClient(),
-  noop = async () => {},
-  pickWorkspace = () => Promise.resolve(null);
+  client = new QueryClient();
 Object.defineProperty(navigator, "languages", { configurable: true, value: ["zh-CN"] });
 Object.defineProperty(globalThis, "LanguageDetector", {
   configurable: true,
@@ -72,8 +69,7 @@ Object.defineProperty(globalThis, "Translator", {
 });
 function ControlledChat() {
   const [view, setView] = useState<TimelineMessage[]>([]),
-    [sessionId, setSessionId] = useState("translation"),
-    draftTarget = useMemo(() => ({ kind: "session" as const, sessionId }), [sessionId]);
+    [sessionId, setSessionId] = useState("translation");
   useLayoutEffect(() => {
     globalThis.window.translationScenario = {
       calls,
@@ -113,26 +109,7 @@ function ControlledChat() {
     };
   });
   return (
-    <ChatPage
-      activeId={sessionId}
-      askUser={null}
-      availableProfiles={empty}
-      draftTarget={draftTarget}
-      newSession={false}
-      onAnswer={noop}
-      onCancelTool={noop}
-      onControl={noop}
-      onCreate={noop}
-      onFork={noop}
-      onPickWorkspace={pickWorkspace}
-      onProfileChange={noop}
-      onSend={noop}
-      recentWorkspaces={empty}
-      sessionStatus="streaming"
-      translationSettings={translationFixture}
-      userMessages={empty}
-      view={view}
-    />
+    <Conversation sessionId={sessionId} messages={view} translationSettings={translationFixture} />
   );
 }
 await i18nReady;

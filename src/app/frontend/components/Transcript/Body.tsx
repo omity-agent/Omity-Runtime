@@ -12,7 +12,7 @@ export function Body({
   item: TimelineMessage;
   latestReasoningIndex?: number;
   latestToolIndex?: number;
-  onCancelTool: (toolCallId: string) => Promise<void>;
+  onCancelTool?: (toolCallId: string) => Promise<void>;
   partIndex?: number;
 }) {
   const parts = partIndex === undefined ? item.parts : item.parts.slice(partIndex, partIndex + 1);
