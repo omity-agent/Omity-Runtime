@@ -46,7 +46,11 @@ function pageFromHash(hash: string): Page {
   }
   if (path.startsWith(forkPrefix)) {
     const [source, id, edge, extra] = path.slice(forkPrefix.length).split("/"),
-      point = forkMaterializationBody.safeParse({ messageId: Number(id), side: edge ?? "before" });
+      point = forkMaterializationBody.safeParse(
+        edge === "queued"
+          ? { inputId: Number(id), side: "before" }
+          : { messageId: Number(id), side: edge ?? "before" },
+      );
     if (source && extra === undefined && edge !== "before" && point.success) {
       return forkPage(decodeURIComponent(source), point.data);
     }
@@ -58,7 +62,12 @@ export function pagePath(page: Page) {
     return "#/new";
   }
   if (page.kind === "fork") {
-    return `#/fork/${encodeURIComponent(page.sourceSessionId)}/${page.point.messageId.toString()}${page.point.side === "after" ? "/after" : ""}`;
+    const { point } = page,
+      target =
+        "inputId" in point
+          ? `${point.inputId.toString()}/queued`
+          : `${point.messageId.toString()}${point.side === "after" ? "/after" : ""}`;
+    return `#/fork/${encodeURIComponent(page.sourceSessionId)}/${target}`;
   }
   return `#/sessions/${encodeURIComponent(page.id)}`;
 }

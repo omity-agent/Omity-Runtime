@@ -7,6 +7,9 @@ import {
 } from "../../../../../domain/conversation/messages";
 import { localize } from "../../../../../i18n/server";
 import { transcriptMessageRows } from "../../../projections/transcriptRows";
+import { forkAnchors } from "../../../schema";
+import { sessionDatabase } from "../../../sqlite/connection";
+import { readHookUsage } from "../../execution/hookUsage";
 import { requireSessionRecord } from "../../session/metadata";
 import { decodeMessage, messageInsert } from "./serialization";
 import { messageMutations } from "./writing";
@@ -82,9 +85,21 @@ export function storePreparedMessage(
   if (inputId !== undefined) {
     messageMutations(db).consume.run({ inputId, sessionId });
   }
+  if (item.tokenCount !== null) {
+    sessionDatabase(db)
+      .insert(forkAnchors)
+      .values({
+        messageId: row.id,
+        usage: readHookUsage(db, sessionId),
+        hostedComplete: true,
+        before: { kind: "model" },
+      })
+      .onConflictDoNothing()
+      .run();
+  }
   return row.id;
 }
-function nextPosition(db: Database, sessionId: string) {
+export function nextPosition(db: Database, sessionId: string) {
   const position = Number(messageMutations(db).nextPosition.get({ sessionId })?.position);
   if (!Number.isSafeInteger(position) || position < 0) {
     throw new Error(localize("database:messages.positionUnavailable"));

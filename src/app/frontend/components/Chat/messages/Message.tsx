@@ -40,7 +40,12 @@ export function Message({
         {first && (canFork || copyable) ? (
           <div className={classes.actions}>
             {canFork ? (
-              <ForkButton className={classes.action} messageId={item.id} source="user" />
+              <ForkButton
+                className={classes.action}
+                messageId={item.id > 0 ? item.id : undefined}
+                queuedInputId={item.queuedInputId}
+                source="user"
+              />
             ) : null}
             {copyable ? (
               <CopyButton className={classes.action} value={item.copyContent ?? item.content} />

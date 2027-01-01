@@ -36,7 +36,7 @@ export class MethodTracing {
       }
       this.install(AgentDatabase.prototype, "appendStream", "流事件落库");
       this.install(AgentDatabase.prototype, "appendStreams", "流事件落库");
-      this.install(AgentDatabase.prototype, "syncHistory", "历史同步");
+      this.install(AgentDatabase.prototype, "completeStep", "执行结果落库");
       this.install(RestartingStdioClient.prototype, "invoke", "MCP 连接及调用管理");
       this.install(StdioClientTransport.prototype, "send", "JSON-RPC 编码及管道发送");
       this.install(StdioClientTransport.prototype, "processReadBuffer", "JSON-RPC 接收解析");

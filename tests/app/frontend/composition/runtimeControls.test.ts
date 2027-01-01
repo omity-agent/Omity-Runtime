@@ -104,51 +104,66 @@ test("sync bursts during a pending transcript request schedule one later snapsho
   expect(reads).toBe(2);
   expect(fixture.errors).toEqual([]);
 }, 30_000);
-test("a pending Fork does not disable another session or override its route", async () => {
-  const fixture = await openPreparation(browser);
-  await using page = fixture.page;
-  const sessions = page.getByRole("region", { name: "项目会话" }),
-    link = (name: string) => sessions.getByRole("link", { name }),
-    control = "**/api/sessions/branch/control",
-    materialize = "**/api/sessions/history/fork/materialize",
-    pending = page.waitForRequest(materialize),
-    applied = page.waitForResponse(control),
-    release = Promise.withResolvers<void>(),
-    stateId = nextStateId(),
-    branch = { ...fixtureSessions[1]!, id: "branch", status: "paused", title: "Branch" } as const,
-    messages = [message(1, "user", "First"), message(2, "user", "Second")];
-  await page.route("**/api/sessions/history/transcript", (route) =>
-    route.fulfill({ json: { ...emptyTranscript, messages } }),
-  );
-  await page.route(materialize, async (route) => {
-    await release.promise;
-    await route.fulfill({ json: { session: branch, stateId } });
-  });
-  await page.route(control, (route) => route.fulfill({ json: { control: "running" } }));
-  await link("History").click();
-  await page.getByRole("button", { exact: true, name: "Fork" }).click();
-  await page.getByRole("button", { name: "继续持续运行" }).click();
-  try {
-    await pending;
-    await emitState(page, "session", { ...branch, status: "idle" });
-    await link("Working").click();
-    await browserExpect(page.locator(".cm-content")).toBeEditable();
-  } finally {
-    release.resolve();
-  }
-  await applied;
-  await settleLayout(page);
-  await browserExpect(link("Branch").getByLabel("空闲")).toBeVisible();
-  await emitState(page, "deleted", { sessionId: branch.id });
-  await emitState(page, "session", branch, stateId);
-  await browserExpect(link("Branch")).toHaveCount(0);
-  const restarted = fixtureSessions.map((session) => ({ ...session, status: "idle" as const }));
-  await emitState(page, "restore", { sessions: restarted }, `${crypto.randomUUID()}:1`);
-  await emitState(page, "session", fixtureSessions[0]!);
-  await browserExpect(link("Working").getByLabel("空闲")).toBeVisible();
-  await browserExpect(page).toHaveURL(/#\/sessions\/working$/u);
-  expect(fixture.errors).toEqual([]);
-}, 30_000);
+test.each(["queued", "persisted"])(
+  "a %s Fork does not override another session",
+  async (state) => {
+    const fixture = await openPreparation(browser);
+    await using page = fixture.page;
+    const sessions = page.getByRole("region", { name: "项目会话" }),
+      link = (name: string) => sessions.getByRole("link", { name }),
+      control = "**/api/sessions/branch/control",
+      materialize = "**/api/sessions/history/fork/materialize",
+      pending = page.waitForRequest(materialize),
+      applied = page.waitForResponse(control),
+      release = Promise.withResolvers<void>(),
+      stateId = nextStateId(),
+      branch = { ...fixtureSessions[1]!, id: "branch", status: "paused", title: "Branch" } as const,
+      first = message(1, "user", "First"),
+      transcript =
+        state === "queued"
+          ? { ...queuedTranscript("Second", 1), messages: [first] }
+          : { ...emptyTranscript, messages: [first, message(2, "user", "Second")] };
+    await page.route("**/api/sessions/history/transcript", (route) =>
+      route.fulfill({ json: transcript }),
+    );
+    await page.route(materialize, async (route) => {
+      await release.promise;
+      await route.fulfill({ json: { session: branch, stateId } });
+    });
+    await page.route(control, (route) => route.fulfill({ json: { control: "running" } }));
+    await link("History").click();
+    const fork = page.getByRole("button", { exact: true, name: "Fork" });
+    await emitState(page, "session", { ...fixtureSessions[1]!, status: "streaming" });
+    await browserExpect(fork).toBeDisabled();
+    await emitState(page, "session", { ...fixtureSessions[1]!, status: "paused" });
+    await fork.click();
+    await browserExpect(page.locator(".cm-content")).toHaveText("Second");
+    await browserExpect(page.getByText("First", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "继续持续运行" }).click();
+    try {
+      const id = state === "queued" ? { inputId: 1 } : { messageId: 2 };
+      expect((await pending).postDataJSON()).toEqual({ ...id, side: "before" });
+      await emitState(page, "session", { ...branch, status: "idle" });
+      await link("Working").click();
+      await browserExpect(page.locator(".cm-content")).toBeEditable();
+    } finally {
+      release.resolve();
+    }
+    await applied;
+    await settleLayout(page);
+    await browserExpect(link("Branch").getByLabel("空闲")).toBeVisible();
+    await emitState(page, "deleted", { sessionId: branch.id });
+    await emitState(page, "session", branch, stateId);
+    await browserExpect(link("Branch")).toHaveCount(0);
+    const restarted = fixtureSessions.map((session) => ({ ...session, status: "idle" as const }));
+    await emitState(page, "restore", { sessions: restarted }, `${crypto.randomUUID()}:1`);
+    await emitState(page, "session", fixtureSessions[0]!);
+    await browserExpect(link("Working").getByLabel("空闲")).toBeVisible();
+    await browserExpect(page).toHaveURL(/#\/sessions\/working$/u);
+    expect(fixture.errors).toEqual([]);
+  },
+  30_000,
+);
 function queuedTranscript(content: string, transcriptRevision: number) {
   return {
     ...emptyTranscript,

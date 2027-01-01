@@ -1,5 +1,5 @@
 import { type ConversationMessage } from "../../domain/conversation/messages";
-import type { MessageDelta, ProgressUpdate } from "../../domain/execution/cursor";
+import type { ProgressUpdate } from "../../domain/execution/cursor";
 import type { RunStore } from "../../domain/execution/runStore";
 import type { StreamEventDraft } from "../../domain/execution/streamEvent";
 import type { Control, QueuedInput } from "../../domain/session/control";
@@ -98,12 +98,8 @@ export class AgentDatabase extends ExecutionStore implements RunStore {
   transcriptRevision(sessionId: string) {
     return readTranscriptRevisionRecord(this.db, sessionId);
   }
-  syncHistory(
-    sessionId: string,
-    messages: ConversationMessage[],
-    change?: MessageDelta & ProgressUpdate,
-  ) {
-    runTransaction(this.db, () => syncHistoryRecord(this.db, sessionId, messages, change));
+  syncHistory(sessionId: string, messages: ConversationMessage[]) {
+    runTransaction(this.db, () => syncHistoryRecord(this.db, sessionId, messages));
   }
   history(sessionId: string): ConversationMessage[] {
     return loadMessages(this.db, sessionId);

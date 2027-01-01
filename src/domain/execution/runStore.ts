@@ -1,9 +1,13 @@
 import type { ConversationMessage } from "../conversation/messages";
 import type { Control, QueuedInput, RunStatus } from "../session/control";
-import type { MessageDelta, ProgressUpdate, RunCursor, Transition } from "./cursor";
+import type { ProgressUpdate, RunCursor, Transition } from "./cursor";
+import type { HookToolOutput } from "./hookOutputs";
 import type { RunEvent } from "./lifecycle/decisions";
 import type { StreamEvent, StreamEventDraft } from "./streamEvent";
-export interface HookQuota {
+import type { ScheduledResponse, StepStore } from "./workflow/steps";
+export interface HookPlanning {
+  schedule(modelId: string): ScheduledResponse;
+  outputs(ids: string[]): HookToolOutput[];
   consume(hookId: string, limit: number): boolean;
 }
 interface RunQueue {
@@ -26,22 +30,18 @@ interface RunStream {
   ): { messageId: string; partId: string } | null;
   toolCancellation(sessionId: string, callId: string): number | undefined;
 }
-export interface RunStore extends RunQueue, RunStream {
+export interface RunStore extends RunQueue, RunStream, StepStore {
   reclaimStorageIfPending(): boolean;
   history(sessionId: string): ConversationMessage[];
-  syncHistory(
-    sessionId: string,
-    messages: ConversationMessage[],
-    change: MessageDelta & ProgressUpdate,
-  ): void;
+  hasModelResult(runId: number, version: number): boolean;
+  commitTransition(sessionId: string, runId: number, version: number, transition: Transition): void;
   readProgress(
     runId: number,
   ): { action: RunCursor; version: number; transcriptRevision: number } | undefined;
-  saveProgress(sessionId: string, update: ProgressUpdate): void;
   planHooks(
     sessionId: string,
     runId: number,
     version: number,
-    plan: (quota: HookQuota) => Transition,
+    plan: (quota: HookPlanning) => Transition,
   ): Transition;
 }

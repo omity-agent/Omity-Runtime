@@ -16,10 +16,11 @@ export const fileLinkActionBody = z.strictObject({
   action: fileLinkActionSchema,
   path: z.string().min(1).max(32_767),
 });
-export const forkMaterializationBody = z.strictObject({
-  messageId: z.number().int().positive(),
-  side: z.enum(["before", "after"]),
-});
+const forkId = z.number().int().positive();
+export const forkMaterializationBody = z.union([
+  z.strictObject({ messageId: forkId, side: z.enum(["before", "after"]) }),
+  z.strictObject({ inputId: forkId, side: z.literal("before") }),
+]);
 export type ForkPoint = z.infer<typeof forkMaterializationBody>;
 export const reasoningTranslationBody = z.strictObject({
   messageId: z.string().min(1).max(1024),

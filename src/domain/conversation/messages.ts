@@ -56,7 +56,7 @@ export const assistantSchema = z.strictObject({
   role: z.literal("assistant"),
   usage: reportedUsageSchema.optional(),
 });
-const toolSchema = z.strictObject({
+export const toolSchema = z.strictObject({
   builtInTool: z.literal("update_title").optional(),
   content: toolContentSchema,
   largeOutputTokens: tokenCountSchema.optional(),

@@ -4,7 +4,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 
 import { streamEventSchema } from "../../../domain/execution/streamEvent";
 import { localize } from "../../../i18n/server";
-import { activeStreams, messages, transcriptLog } from "../schema";
+import { activeStreams, forkAnchors, messages, transcriptLog } from "../schema";
 import { sessionDatabase } from "../sqlite/connection";
 const statements = new WeakMap<Database, ReturnType<typeof prepareTranscriptRows>>();
 export function transcriptMessageRows(db: Database, sessionId: string, firstPosition = 0) {
@@ -45,6 +45,7 @@ function prepareTranscriptRows(db: Database) {
       .prepare(),
     messages: orm
       .select({
+        batchSize: sql<number | null>`${forkAnchors.end}-${messages.position}`,
         createdAt: messages.createdAt,
         id: messages.id,
         inputId: messages.inputId,
@@ -53,6 +54,7 @@ function prepareTranscriptRows(db: Database) {
         tokenCount: messages.tokenCount,
       })
       .from(messages)
+      .leftJoin(forkAnchors, eq(forkAnchors.messageId, messages.id))
       .where(
         and(
           eq(messages.sessionId, sessionId),

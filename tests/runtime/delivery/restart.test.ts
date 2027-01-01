@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 
 import { MockLanguageModelV4 } from "ai/test";
 
-import { cleanupDatabaseDirs } from "../../support/database";
+import { cleanupDatabaseDirs, makeDatabases, required } from "../../support/database";
 import { agentFixture, beforeHook, emptyTool, toolResponse } from "../support/agentFixture";
 afterEach(cleanupDatabaseDirs);
 test("host reconstruction combines committed messages with newly queued input", async () => {
@@ -20,8 +20,7 @@ test("host reconstruction combines committed messages with newly queued input", 
   first.executions.close();
   using resumed = agentFixture({ db });
   await resumed.resume();
-  const texts = ["first", "consumed before shutdown", "queued before restart"];
-  resumed.expectUserTurn(texts);
+  resumed.expectUserTurn(["first", "consumed before shutdown", "queued before restart"]);
 });
 test("a reserved hook resumes once and keeps the original sequential tool plan", async () => {
   const calls: string[] = [],
@@ -55,13 +54,46 @@ test("a reserved hook resumes once and keeps the original sequential tool plan",
   using second = agentFixture({ db, hooks, tools });
   await second.resume();
   expect(calls).toEqual(["prepare", "prepare", "one", "two"]);
-  expect(db.history("target").map((m) => m.role)).toEqual([
-    "user",
-    "assistant",
-    "tool",
-    "assistant",
-    "tool",
-    "assistant",
-  ]);
+  const roles = db.history("target").map((m) => m.role);
+  expect(roles).toEqual(["user", "assistant", "tool", "assistant", "tool", "assistant"]);
   expect(db.nextInput("target")).toBeNull();
+});
+test("out-of-order tool commits survive interruption and resume in model order", async () => {
+  const calls: string[] = [],
+    handles = makeDatabases(2),
+    gate = Promise.withResolvers<string>(),
+    echo = emptyTool("echo", ({ callId }) => {
+      calls.push(callId);
+      return calls.length === 1 ? gate.promise : callId;
+    });
+  using db = required(handles[0]),
+    reader = required(handles[1]),
+    first = agentFixture({
+      db,
+      tools: [echo],
+      model: new MockLanguageModelV4({
+        doStream: toolResponse(["slow", "fast"].map((id) => ({ id, name: "echo" }))),
+      }),
+    });
+  first.start("work");
+  db.observe({
+    stream: (_, event) => {
+      if (event.kind === "tool_finished") {
+        db.requestControl("target", "force_pause");
+        first.context.notifications.notify("force_pause");
+      }
+    },
+  });
+  try {
+    await first.runUntil(() => reader.nextInput("target")?.status === "paused");
+    expect(() => reader.requestToolCancellation("target", "fast")).toThrow();
+    using second = agentFixture({ db: reader, tools: [echo] });
+    await second.resume();
+    expect(calls).toEqual(["slow", "fast", "slow"]);
+    const outputs = reader.history("target").flatMap((m) => (m.role === "tool" ? [m.content] : []));
+    expect(outputs).toEqual(["slow", "fast"]);
+    expect(reader.nextInput("target")).toBeNull();
+  } finally {
+    gate.resolve("released");
+  }
 });

@@ -1,7 +1,7 @@
 import { isJSONObject } from "es-toolkit";
 
 import type { HookToolOutput } from "../domain/execution/hookOutputs";
-import type { HookQuota } from "../domain/execution/runStore";
+import type { HookPlanning } from "../domain/execution/runStore";
 import type { RunLogger } from "../domain/logging";
 import type { HookRule, HookWhen } from "../domain/settings/hookPolicy";
 import type { RuntimeTool } from "../domain/tools/contract";
@@ -47,7 +47,7 @@ export class HookRuntime {
     return this.rulesByTarget.get(target)?.[when][index];
   }
   reserve(
-    quota: HookQuota,
+    quota: HookPlanning,
     rule: HookRule,
     sourceId: string,
     runId: number,

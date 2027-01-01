@@ -22,6 +22,7 @@ export type DisplayToolOutput = ToolOutputSnapshot;
 export interface TimelineMessage {
   id: number;
   key: string;
+  queuedInputId?: number;
   optimistic?: true;
   pending?: true;
   role: DisplayRole;

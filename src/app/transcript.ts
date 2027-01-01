@@ -83,6 +83,7 @@ function toDisplayMessage(row: ReturnType<typeof transcriptMessageRows>[number])
     copyContent = message.role === "assistant" ? messageContentToText(message) : content;
   return {
     id: row.id,
+    ...(row.batchSize === null ? {} : { batchSize: row.batchSize }),
     ...(message.id ? { sourceId: message.id } : {}),
     content,
     ...(copyContent === content ? {} : { copyContent }),

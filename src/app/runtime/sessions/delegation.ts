@@ -4,10 +4,7 @@ import { inheritedControl } from "../../../domain/execution/lifecycle/playback";
 import type { ToolResult } from "../../../domain/tools/contract";
 import { localize } from "../../../i18n/server";
 import type { AgentDatabase } from "../../../infrastructure/database/agentDatabase";
-import {
-  readCompletedReply,
-  readTurnBoundary,
-} from "../../../infrastructure/database/projections/turnResult";
+import { completedTurn } from "../../../infrastructure/database/projections/turnResult";
 import { readDefinitionRecord } from "../../../infrastructure/database/records/session/metadata";
 import { writeSessionConfigurationRecord } from "../../../infrastructure/database/records/session/sessionConfiguration";
 import { runTransaction } from "../../../infrastructure/database/sqlite/connection";
@@ -87,17 +84,17 @@ export async function runSubagent(
   signal.throwIfAborted();
   const target = registry.require(sessionId),
     logicalId = target.logicalId!,
-    input = database.nextInput(sessionId),
-    reply = input
-      ? await calls.wait(target, input.runId, signal, () => {
-          database.requestControl(sessionId, inheritedControl(database.control(parentId)));
-          hosts.activate(sessionId, target.workspace);
-        })
-      : readCompletedReply(database.db, sessionId);
+    input = database.nextInput(sessionId);
+  if (input)
+    await calls.wait(target, input.runId, signal, () => {
+      database.requestControl(sessionId, inheritedControl(database.control(parentId)));
+      hosts.activate(sessionId, target.workspace);
+    });
+  const { reply, end, usage } = completedTurn(database.db, sessionId);
   return {
     content: `${logicalId}\n${reply}`,
     status: "success",
-    subagent: { logicalId, ...readTurnBoundary(database.db, sessionId) },
+    subagent: { logicalId, end, usage },
   };
 }
 function childDefinition(

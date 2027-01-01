@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import type { ForkPoint } from "../../../../contracts/commands";
-import { batchLengthAt } from "../../../../contracts/transcript/batchBoundary";
+import { buildTimeline } from "../../timeline";
 import { projectPersistedHistory } from "../../timeline/build/persisted";
 import { composerDraftKey, type ComposerDraftTarget } from "../composerDrafts";
 import type { TranscriptData } from "./buffer";
@@ -9,15 +9,26 @@ import { optimisticTimelineMessage } from "./optimistic";
 import { usePendingFork } from "./pendingFork";
 import { useSessionTranscript } from "./query";
 import { useUserMessageSubmissions } from "./submissions";
-function previewFork(
-  { messages, reasoningTranslations }: TranscriptData,
-  { messageId, side }: ForkPoint,
-) {
-  const index = messages.findIndex((message) => message.id === messageId),
-    message = messages[index],
+function previewFork(transcript: TranscriptData, point: ForkPoint) {
+  const { messages, queue, reasoningTranslations } = transcript,
+    { side } = point,
+    index = messages.findIndex((message) =>
+      "inputId" in point ? message.inputId === point.inputId : message.id === point.messageId,
+    );
+  if ("inputId" in point && index < 0) {
+    const position = queue.findIndex((input) => input.id === point.inputId);
+    if (position < 0) {
+      return { draft: undefined, view: [] };
+    }
+    return {
+      draft: queue[position]!.content,
+      view: buildTimeline({ ...transcript, events: [], queue: queue.slice(0, position) }),
+    };
+  }
+  const message = messages[index],
     length =
       side === "after"
-        ? batchLengthAt(messages, index)
+        ? message?.batchSize
         : message?.role === "user"
           ? 0
           : message?.toolCalls.some((call) => !call.providerExecuted)

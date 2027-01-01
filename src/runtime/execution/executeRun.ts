@@ -1,4 +1,3 @@
-import { type ConversationMessage } from "../../domain/conversation/messages";
 import { type RunCursor, type Transition } from "../../domain/execution/cursor";
 import { StepBoundary } from "../../domain/execution/lifecycle/boundaries";
 import type { QueuedInput } from "../../domain/session/control";
@@ -9,7 +8,6 @@ import { acceptInputs } from "../appends";
 import type { HostContext } from "../context";
 import { waitBeforeModelRetry } from "../retry";
 import { finishRun } from "../run";
-import { initialCursor } from "./actions";
 import { performOperation } from "./operations";
 import { pauseForStop, waitIfPaused } from "./pause";
 export async function executeRun(ctx: HostContext, input: QueuedInput) {
@@ -22,11 +20,7 @@ export async function executeRun(ctx: HostContext, input: QueuedInput) {
     db.discardStreamSegment(inputId, saved.transcriptRevision);
   }
   let version = saved?.version ?? 0,
-    cursor: RunCursor =
-      saved?.action ??
-      (input.userMessageId === null
-        ? { kind: "model" }
-        : initialCursor(messages, ctx.settings.toolExecution.parallel)),
+    cursor: RunCursor = saved?.action ?? { kind: "model" },
     retries = 0;
   for (;;) {
     if (pauseForStop(ctx, input)) {
@@ -48,10 +42,13 @@ export async function executeRun(ctx: HostContext, input: QueuedInput) {
       continue;
     }
     if (cursor.kind === "done") {
-      finishRun(ctx, input, messages, cursor.finalMessageId);
+      finishRun(ctx, input, cursor.reply);
       return;
     }
-    const accepted = acceptInputs(ctx, input.runId, version, cursor, messages);
+    const accepted =
+      cursor.kind === "model" && db.hasModelResult(input.runId, version)
+        ? undefined
+        : acceptInputs(ctx, input.runId, version, cursor, messages);
     if (accepted) {
       cursor = accepted;
       version += 1;
@@ -61,11 +58,18 @@ export async function executeRun(ctx: HostContext, input: QueuedInput) {
     let result: Transition;
     if (current.kind === "hooks") {
       result = db.planHooks(sessionId, input.runId, version, (quota) =>
-        advanceHooks(current, messages, ctx.agent.hooks, input.runId, quota),
+        advanceHooks(current, ctx.agent.hooks, input.runId, quota),
       );
     } else {
       try {
-        const completed = await performOperation(ctx, inputId, current, messages);
+        const completed = await performOperation(
+          ctx,
+          inputId,
+          input.runId,
+          version,
+          current,
+          messages,
+        );
         if (!completed) {
           step.reset();
           continue;
@@ -81,21 +85,10 @@ export async function executeRun(ctx: HostContext, input: QueuedInput) {
         await waitBeforeModelRetry(ctx, input, error, retries);
         continue;
       }
+      db.commitTransition(sessionId, input.runId, version, result);
     }
-    const progress = { next: result.next, runId: input.runId, version };
-    if (result.messages) {
-      const delta = applyMessages(messages, result.messages);
-      db.syncHistory(sessionId, messages, { ...progress, ...delta });
-    } else if (current.kind !== "hooks") {
-      db.saveProgress(sessionId, progress);
-    }
+    if (result.messages) messages.push(...result.messages);
     version += 1;
     cursor = result.next;
   }
-}
-function applyMessages(messages: ConversationMessage[], updates: ConversationMessage[]) {
-  const replace = updates[0]?.id && updates[0].id === messages.at(-1)?.id,
-    position = messages.length - (replace ? 1 : 0),
-    previous = messages.splice(position, messages.length - position, ...updates);
-  return { position, previous };
 }

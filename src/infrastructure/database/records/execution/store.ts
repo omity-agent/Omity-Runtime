@@ -2,14 +2,22 @@ import type { Database } from "bun:sqlite";
 
 import type { ProgressUpdate, Transition } from "../../../../domain/execution/cursor";
 import type { ExecutionEvent, RunEvent } from "../../../../domain/execution/lifecycle/decisions";
-import type { HookQuota } from "../../../../domain/execution/runStore";
+import type { HookPlanning } from "../../../../domain/execution/runStore";
+import type {
+  Outcome,
+  StepKey,
+  StepLease,
+  StepRequest,
+} from "../../../../domain/execution/workflow/steps";
 import type { ControlCommand } from "../../../../domain/session/control";
 import { afterCommit, reclaimDatabasePages, runTransaction } from "../../sqlite/connection";
 import { discardProvisionalInputs, findToolStreamIdentity } from "../transcript/toolStreamIdentity";
 import { applyExecution, recoverInterruptedRuns } from "./commit";
-import { consumeHookUsage } from "./hookUsage";
 import { nextInputRow, pendingInputRows } from "./queue/workItems";
 import { readProgress, saveProgress } from "./runs/progress";
+import { claimStep, completeStep } from "./workflow/ledger";
+import { planningContext } from "./workflow/planning";
+import { commitProjection } from "./workflow/projection";
 export class ExecutionStore {
   private storageReclaimPending = false;
   constructor(readonly db: Database) {}
@@ -21,25 +29,43 @@ export class ExecutionStore {
     this.storageReclaimPending = !reclaimed;
     return reclaimed;
   }
+  claimStep(key: StepKey, request: StepRequest) {
+    return claimStep(this.db, key, request);
+  }
+  completeStep(lease: StepLease, outcome: Outcome, visible: boolean) {
+    completeStep(this.db, lease, outcome, visible);
+  }
   readProgress(runId: number) {
     return readProgress(this.db, runId);
   }
   saveProgress(sessionId: string, update: ProgressUpdate) {
     saveProgress(this.db, sessionId, update);
   }
+  hasModelResult(runId: number, version: number) {
+    return Boolean(
+      this.db
+        .query(
+          `SELECT 1 FROM execution_steps WHERE run_id=? AND version=? AND slot='model' AND outcome_id IS NOT NULL`,
+        )
+        .get(runId, version),
+    );
+  }
+  commitTransition(sessionId: string, runId: number, version: number, transition: Transition) {
+    runTransaction(
+      this.db,
+      () => commitProjection(this.db, sessionId, runId, version, transition),
+      "immediate",
+    );
+  }
   planHooks(
     sessionId: string,
     runId: number,
     version: number,
-    plan: (quota: HookQuota) => Transition,
+    plan: (quota: HookPlanning) => Transition,
   ) {
     return runTransaction(this.db, () => {
-      const result = plan({
-        consume: (hookId, limit) => consumeHookUsage(this.db, sessionId, hookId, limit),
-      });
-      if (!result.messages) {
-        this.saveProgress(sessionId, { next: result.next, runId, version });
-      }
+      const result = plan(planningContext(this.db, sessionId));
+      commitProjection(this.db, sessionId, runId, version, result);
       return result;
     });
   }

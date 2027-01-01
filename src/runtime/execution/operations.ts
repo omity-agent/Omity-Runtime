@@ -1,7 +1,10 @@
-import { invokeToolBatch, pendingToolBatch } from "../../agent/toolBatch";
+import { invokeToolBatch } from "../../agent/toolBatch";
 import { type ConversationMessage } from "../../domain/conversation/messages";
 import { type RunCursor, type Transition } from "../../domain/execution/cursor";
+import { scheduleResponse } from "../../domain/execution/hookPlan";
+import type { StepKey } from "../../domain/execution/workflow/steps";
 import { hookResult } from "../../hooks/transitions";
+import { localize } from "../../i18n/server";
 import type { HostContext } from "../context";
 import { createStreamLogState, discardActiveStream } from "../stream";
 import { recordHookToolStarted, recordToolStarted } from "../stream/invocations";
@@ -12,6 +15,8 @@ type Operation = Extract<RunCursor, { kind: "model" | "hook" | "tools" }>;
 export async function performOperation(
   ctx: HostContext,
   inputId: number,
+  runId: number,
+  version: number,
   cursor: Operation,
   messages: ConversationMessage[],
 ): Promise<Transition | undefined> {
@@ -20,7 +25,11 @@ export async function performOperation(
     after = ctx.db.transcriptRevision(ctx.sessionId);
   try {
     signal.throwIfAborted();
-    const result = await invoke(ctx, inputId, cursor, messages, signal, after);
+    const result = await invoke(ctx, inputId, cursor, messages, signal, after, {
+      runId,
+      version,
+      sessionId: ctx.sessionId,
+    });
     signal.throwIfAborted();
     return result;
   } catch (error) {
@@ -38,9 +47,17 @@ async function invoke(
   messages: ConversationMessage[],
   signal: AbortSignal,
   after: number,
+  key: Omit<StepKey, "slot">,
 ) {
-  const { agent } = ctx;
+  const { agent, db } = ctx,
+    contextSize = messages.length;
   if (cursor.kind === "model") {
+    const lease = db.claimStep({ ...key, slot: "model" }, { kind: "model", contextSize });
+    if (lease.completed) {
+      if (!("response" in lease.completed))
+        throw new Error(localize("database:execution.progressConflict"));
+      return modelResult(lease.completed, cursor.outputs);
+    }
     const state = createStreamLogState();
     using writer = new TextStreamWriter(ctx, signal);
     const response = await agent.requestModel(
@@ -56,18 +73,44 @@ async function invoke(
       },
     );
     writer.flush();
-    return modelResult(response, ctx.settings.toolExecution.parallel, cursor.outputs);
+
+    signal.throwIfAborted();
+    const outcome = scheduleResponse(response, ctx.settings.toolExecution.parallel);
+    db.completeStep(lease, outcome, false);
+    return modelResult(outcome, cursor.outputs);
   }
   ctx.observer?.activity?.(ctx.sessionId, "tool");
-  if (cursor.kind === "hook") {
-    if (cursor.mode === "takeover") {
-      recordHookToolStarted(ctx, inputId, cursor.call);
+  const visible = cursor.kind === "tools" || cursor.mode === "takeover",
+    calls = cursor.kind === "tools" ? cursor.calls : [cursor.call],
+    leases = new Map(
+      calls.map((call) => [
+        call.toolCallId,
+        db.claimStep(
+          { ...key, slot: call.toolCallId },
+          {
+            kind: cursor.kind === "tools" ? "tool" : "hook",
+            call,
+            contextSize,
+            hookId: cursor.kind === "hook" ? cursor.hookId : undefined,
+          },
+        ),
+      ]),
+    ),
+    pending = calls.filter((call) => !leases.get(call.toolCallId)?.completed);
+  if (cursor.kind === "tools") recordToolStarted(ctx, inputId, pending);
+  else if (visible && pending.length) recordHookToolStarted(ctx, inputId, cursor.call);
+  const results = await invokeToolBatch(calls, signal, async (call, parent) => {
+    const lease = leases.get(call.toolCallId)!;
+    if (lease.completed) {
+      if (!("message" in lease.completed))
+        throw new Error(localize("database:execution.progressConflict"));
+      return lease.completed;
     }
-    const output = await agent.invokeTool(cursor.call, signal);
-    return hookResult(cursor, output, messages);
-  }
-  const batch = pendingToolBatch(messages);
-  recordToolStarted(ctx, inputId, batch);
-  const outputs = await invokeToolBatch(batch, signal, agent.invokeTool);
-  return toolResults(cursor, outputs, agent.hooks.enabled ? messages.length : undefined);
+    const output = await agent.invokeTool(call, parent);
+    db.completeStep(lease, output, visible);
+    return output;
+  });
+  return cursor.kind === "hook"
+    ? hookResult(cursor, results[0]!)
+    : toolResults(cursor, results, agent.hooks.enabled);
 }

@@ -6,7 +6,7 @@ const [
   incomingMessages,
   modelProvider,
   modelRequests,
-  historySync,
+  projection,
   streamEvents,
   invocations,
   largeOutput,
@@ -16,7 +16,7 @@ const [
   import("../../../src/infrastructure/model/messages/decode"),
   import("../../../src/infrastructure/model/provider"),
   import("../../../src/infrastructure/model/request"),
-  import("../../../src/infrastructure/database/records/transcript/messages/sync"),
+  import("../../../src/infrastructure/database/records/execution/workflow/projection"),
   import("../../../src/runtime/stream/model"),
   import("../../../src/runtime/stream/invocations"),
   import("../../../src/infrastructure/toolbox/largeOutput"),
@@ -33,7 +33,7 @@ export class FunctionTracing {
       output: largeOutput.redirectLargeToolOutput,
       request: modelRequests.streamAiModel,
       stream: streamEvents.recordModelStreamPart,
-      sync: historySync.applyMessageDelta,
+      sync: projection.commitProjection,
       toModel: outgoingMessages.toModelMessages,
       toolStarted: invocations.recordToolStarted,
     };
@@ -56,8 +56,8 @@ export class FunctionTracing {
             this.wrap(originals.toolStarted, "工具启动状态记录"),
           ),
         () =>
-          spyOn(historySync, "applyMessageDelta").mockImplementation(
-            this.wrap(originals.sync, "增量消息落库"),
+          spyOn(projection, "commitProjection").mockImplementation(
+            this.wrap(originals.sync, "提交执行进度及消息"),
           ),
         () =>
           spyOn(largeOutput, "redirectLargeToolOutput").mockImplementation(

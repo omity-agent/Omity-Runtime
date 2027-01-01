@@ -1,26 +1,21 @@
 import type { Database } from "bun:sqlite";
 
 import type { ConversationMessage } from "../../../../../domain/conversation/messages";
-import type { MessageDelta, ProgressUpdate } from "../../../../../domain/execution/cursor";
 import { transcriptMessageRows } from "../../../projections/transcriptRows";
-import { saveProgress } from "../../execution/runs/progress";
 import { clearCompletedCancellations } from "../../execution/toolCancellations";
 import { requireSessionRecord, touchSessionRecord } from "../../session/metadata";
 import { finishToolStreams } from "../toolCompletion";
-import { messageInputId, storeMessage, storePreparedMessage } from "./history";
+import { messageInputId, storePreparedMessage } from "./history";
 import { decodeMessage, messageTokenCount, serializeMessage } from "./serialization";
 import { messageMutations, pruneUnreferencedMessages } from "./writing";
 export function syncHistoryRecord(
   db: Database,
   sessionId: string,
   messages: ConversationMessage[],
-  change?: MessageDelta & ProgressUpdate,
 ) {
   requireSessionRecord(db, sessionId);
-  const history = change
-      ? applyMessageDelta(db, sessionId, messages, change)
-      : syncMessages(db, sessionId, messages),
-    completed = change ? history.updated : messages,
+  const history = syncMessages(db, sessionId, messages),
+    completed = messages,
     streamsChanged = finishToolStreams(db, sessionId, completed);
   clearCompletedCancellations(db, sessionId, completed);
   if (history.changed || streamsChanged) {
@@ -29,21 +24,6 @@ export function syncHistoryRecord(
       history.updated.some((message) => message.role === "user");
     touchSessionRecord(db, sessionId, history.changed ? history.position : undefined, usersChanged);
   }
-  if (change) {
-    saveProgress(db, sessionId, change);
-  }
-}
-export function applyMessageDelta(
-  db: Database,
-  sessionId: string,
-  messages: ConversationMessage[],
-  { position, previous }: MessageDelta,
-) {
-  const updated = messages.slice(position);
-  for (const [offset, message] of updated.entries()) {
-    storeMessage(db, sessionId, message, position + offset);
-  }
-  return { changed: true, position, previous, updated };
 }
 export function syncMessages(db: Database, sessionId: string, messages: ConversationMessage[]) {
   const items = messages.map((message) => ({ message, stored: serializeMessage(message) })),

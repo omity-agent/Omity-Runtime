@@ -1,4 +1,3 @@
-import { batchLengthAt } from "../../../../contracts/transcript/batchBoundary";
 import { groupAssistantMessages } from "../grouping";
 import type { DisplayEvent, DisplayMessage, ReasoningTranslation } from "../projection";
 import { ToolCallIndex } from "../tool/correlation";
@@ -22,10 +21,8 @@ function prepare(messages: DisplayMessage[]) {
       messages.flatMap(({ sourceId }) => (sourceId === undefined ? [] : [sourceId])),
     ),
     inputs = new Set(messages.map(({ inputId }) => inputId)),
-    visible = messages.flatMap((message, index) =>
-      message.role === "tool"
-        ? []
-        : [{ complete: batchLengthAt(messages, index) !== undefined, message }],
+    visible = messages.flatMap((message) =>
+      message.role === "tool" ? [] : [{ complete: message.batchSize !== undefined, message }],
     );
   for (const message of messages) {
     for (const call of message.toolCalls) {

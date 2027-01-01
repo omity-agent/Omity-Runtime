@@ -42,25 +42,20 @@ test("stale progress cannot publish messages over a competing commit", () => {
   db.consumeInputs("target", [item], { next: { kind: "model" }, runId, version: 0 });
   const { version } = required(db.readProgress(runId));
   other.saveProgress("target", {
-    next: { kind: "model", outputs: [{ output: "kept", structuredOutput: { value: 1 } }] },
+    next: { kind: "model", outputs: ["kept"] },
     runId,
     version,
   });
   expect(() =>
-    db.syncHistory("target", [...db.history("target"), assistantMessage("stale")], {
+    db.commitTransition("target", runId, version, {
+      messages: [assistantMessage("stale")],
       next: { kind: "model" },
-      position: 1,
-      previous: [],
-      runId,
-      version,
     }),
   ).toThrow();
   expect(db.history("target").map((m) => m.content)).toEqual(["hello"]);
   const saved = required(db.readProgress(runId));
   saved.action.outputs?.pop();
-  expect(db.readProgress(runId)?.action.outputs).toEqual([
-    { output: "kept", structuredOutput: { value: 1 } },
-  ]);
+  expect(db.readProgress(runId)?.action.outputs).toEqual(["kept"]);
 });
 test("a rejected hook checkpoint does not consume the session quota", () => {
   using db = makeDb();
@@ -69,9 +64,7 @@ test("a rejected hook checkpoint does not consume the session quota", () => {
   const { runId } = required(db.nextInput("target")),
     advance = (version: number) =>
       db.planHooks("target", runId, version, (quota) => ({
-        next: quota.consume("before", 1)
-          ? { kind: "model" }
-          : { finalMessageId: "exhausted", kind: "done" },
+        next: quota.consume("before", 1) ? { kind: "model" } : { reply: "exhausted", kind: "done" },
       }));
   expect(() => advance(1)).toThrow();
   expect(db.readProgress(runId)).toBeUndefined();

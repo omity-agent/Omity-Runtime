@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 
 import type { StreamEvent, StreamEventDraft } from "../../../../domain/execution/streamEvent";
 import { activeStreams } from "../../schema";
@@ -67,6 +67,11 @@ export function insertUserBoundaryEvent(db: Database, sessionId: string, inputId
 }
 export function deleteStreamSegment(db: Database, inputId: number, after: number) {
   const orm = sessionDatabase(db),
-    segment = and(eq(activeStreams.inputId, inputId), gt(activeStreams.id, after));
+    segment = and(
+      eq(activeStreams.inputId, inputId),
+      gt(activeStreams.id, after),
+      sql`NOT EXISTS (SELECT 1 FROM execution_steps s JOIN inputs i ON i.run_id=s.run_id
+ WHERE i.id=${activeStreams.inputId} AND s.finished_event=${activeStreams.id})`,
+    );
   return orm.delete(activeStreams).where(segment).run().changes;
 }

@@ -1,19 +1,8 @@
-import { messageContentToText } from "../domain/conversation/content";
-import { type ConversationMessage } from "../domain/conversation/messages";
 import type { QueuedInput } from "../domain/session/control";
 import type { ErrorDetails } from "../failures/details";
 import { localize } from "../i18n/server";
 import type { HostContext } from "./context";
-export function finishRun(
-  ctx: HostContext,
-  input: QueuedInput,
-  messages: ConversationMessage[],
-  finalMessageId: string,
-) {
-  const last = messages.findLast(
-      (message) => message.role === "assistant" && message.id === finalMessageId,
-    ),
-    content = last ? messageContentToText(last) : "";
+export function finishRun(ctx: HostContext, input: QueuedInput, content: string) {
   if (!content) {
     throw new Error(localize("runtime:run.finalTextMissing"));
   }

@@ -35,7 +35,10 @@ export function buildTimeline({
           (item) =>
             [
               item.id,
-              syntheticMessage("user", item.content, `queue-${item.id.toString()}`),
+              {
+                ...syntheticMessage("user", item.content, `queue-${item.id.toString()}`),
+                queuedInputId: item.id,
+              },
             ] as const,
         ),
     ),

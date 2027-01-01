@@ -24,6 +24,7 @@ const integer = z.number().int(),
     outputTokens: integer.nonnegative().optional(),
   }),
   messageSchema = z.object({
+    batchSize: integer.positive().optional(),
     content: z.string(),
     contentParts: z.array(z.string()).optional(),
     copyContent: z.string().optional(),

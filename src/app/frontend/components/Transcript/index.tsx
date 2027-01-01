@@ -48,7 +48,7 @@ export function Transcript({
     scrollRef = useRef<HTMLElement>(null),
     contentRef = useRef<HTMLDivElement>(null),
     handleRef = useRef<VirtualizerHandle>(null),
-    firstUserMessageId = messages.find((item) => item.role === "user")?.id,
+    firstUserKey = messages.find((item) => item.role === "user")?.key,
     latestDetails = findLatestDetails(messages),
     { onResize, registerDetail } = useTranscriptScroll({
       contentRef,
@@ -79,7 +79,7 @@ export function Transcript({
             >
               {({ emphasized, key, message: item, partIndex }) => (
                 <Message
-                  canFork={item.role === "user" && item.id > 0 && item.id !== firstUserMessageId}
+                  canFork={item.role === "user" && item.key !== firstUserKey}
                   emphasized={emphasized}
                   item={item}
                   key={key}
