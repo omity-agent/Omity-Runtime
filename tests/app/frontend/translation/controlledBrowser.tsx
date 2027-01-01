@@ -1,31 +1,25 @@
-// eslint-disable-next-line import/no-unassigned-import -- The browser fixture needs the application's global stylesheet.
-import "styled-system/styles.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 import { Conversation } from "../../../../src/app/frontend/components/Chat/Conversation";
 import { i18nReady } from "../../../../src/app/frontend/i18n";
+import {
+  emptyTranscriptData,
+  type TranscriptData,
+} from "../../../../src/app/frontend/services/transcript/buffer";
+import { transcriptKey } from "../../../../src/app/frontend/services/transcript/query";
 import type { TimelineMessage } from "../../../../src/app/frontend/timeline";
 import { translationFixture } from "../../../support/browserOptions";
-interface PendingTranslation {
-  resolve: (translated: string) => void;
-  source: string;
-}
+
 declare global {
   interface Window {
-    translationScenario: {
-      calls: string[];
-      complete: (source: string, translated: string) => void;
-      pending: PendingTranslation[];
-      render: (messages: TimelineMessage[], sessionId?: string) => void;
-      reversions: string[];
-      watch: (source: string) => void;
-    };
+    translationScenario: typeof scenario;
   }
 }
-const pending: PendingTranslation[] = [],
+const pending: { resolve: (translated: string) => void; source: string }[] = [],
+  disabled = { ...translationFixture, enabled: false },
+  container = document.querySelector("#root")!,
   calls: string[] = [],
   reversions: string[] = [],
   client = new QueryClient();
@@ -46,6 +40,7 @@ Object.defineProperty(globalThis, "Translator", {
     availability: () => Promise.resolve("available"),
     create: () =>
       Promise.resolve({
+        destroy() {},
         translate(source: string, options?: { signal?: AbortSignal }) {
           calls.push(source);
           const { promise, reject, resolve } = Promise.withResolvers<string>(),
@@ -67,54 +62,59 @@ Object.defineProperty(globalThis, "Translator", {
       }),
   },
 });
-function ControlledChat() {
-  const [view, setView] = useState<TimelineMessage[]>([]),
-    [sessionId, setSessionId] = useState("translation");
-  useLayoutEffect(() => {
-    globalThis.window.translationScenario = {
-      calls,
-      complete(source, translated) {
-        const index = pending.findIndex((item) => item.source === source);
-        if (index === -1) {
-          throw new Error(`No pending translation for ${source}`);
-        }
-        pending.splice(index, 1)[0]!.resolve(translated);
-      },
-      pending,
-      render(messages, id = "translation") {
-        flushSync(() => {
-          setSessionId(id);
-          setView(messages);
-        });
-      },
-      reversions,
-      watch(source) {
-        const observer = new MutationObserver((records) => {
-          for (const record of records) {
-            if (record.oldValue?.startsWith(source)) {
-              reversions.push(record.oldValue);
-            }
-          }
-          if (document.querySelector("section")?.textContent.includes(source)) {
-            reversions.push(source);
-          }
-        });
-        observer.observe(document.querySelector("#root")!, {
-          characterData: true,
-          characterDataOldValue: true,
-          childList: true,
-          subtree: true,
-        });
-      },
-    };
-  });
-  return (
-    <Conversation sessionId={sessionId} messages={view} translationSettings={translationFixture} />
-  );
-}
+
 await i18nReady;
-createRoot(document.querySelector("#root")!).render(
-  <QueryClientProvider client={client}>
-    <ControlledChat />
-  </QueryClientProvider>,
-);
+const root = createRoot(container);
+let sessionId = "translation";
+const scenario = {
+  calls,
+  pending,
+  reversions,
+  complete(source: string, translated: string) {
+    const index = pending.findIndex((item) => item.source === source);
+    if (index === -1) {
+      throw new Error(`No pending translation for ${source}`);
+    }
+    pending.splice(index, 1)[0]!.resolve(translated);
+  },
+  render(messages: TimelineMessage[], id = "translation", enabled = true) {
+    sessionId = id;
+    flushSync(() => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <Conversation
+            sessionId={id}
+            messages={messages}
+            translationSettings={enabled ? translationFixture : disabled}
+          />
+        </QueryClientProvider>,
+      );
+    });
+  },
+  restore(reasoningTranslations: TranscriptData["reasoningTranslations"]) {
+    client.setQueryData<TranscriptData>(transcriptKey(sessionId), {
+      ...emptyTranscriptData,
+      reasoningTranslations,
+    });
+  },
+  watch(source: string) {
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.oldValue?.startsWith(source)) {
+          reversions.push(record.oldValue);
+        }
+      }
+      if (document.querySelector("section")?.textContent.includes(source)) {
+        reversions.push(source);
+      }
+    });
+    observer.observe(container, {
+      characterData: true,
+      characterDataOldValue: true,
+      childList: true,
+      subtree: true,
+    });
+  },
+};
+scenario.render([]);
+globalThis.window.translationScenario = scenario;

@@ -42,14 +42,9 @@ const container = document.createElement("div"),
   root = createRoot(container);
 container.id = "linked-rendering";
 document.body.append(container);
-globalThis.window.renderLinkedFrame = ({ code, tokens, language, matches }) => {
-  flushSync(() => {
-    root.render(
-      <LinkedRendering code={code} tokens={tokens} language={language} matches={matches} />,
-    );
-  });
+globalThis.window.renderLinkedFrame = (frame) => {
+  flushSync(() => root.render(<LinkedRendering {...frame} />));
 };
-
 globalThis.window.renderMarkdown = (content, streaming) => {
   flushSync(() =>
     root.render(

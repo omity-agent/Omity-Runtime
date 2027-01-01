@@ -1,7 +1,14 @@
-import type { TimelineMessage } from "../../timeline";
+import { memo } from "react";
+
+import type { TimelineMessage, TimelinePart } from "../../timeline";
 import { Reasoning } from "../Details/Reasoning";
 import { ToolCall } from "../Details/ToolCall";
 import { MarkdownView } from "../Markdown";
+
+const Content = memo(MarkdownView),
+  ReasoningDetail = memo(Reasoning),
+  ToolDetail = memo(ToolCall);
+
 export function Body({
   item,
   latestReasoningIndex,
@@ -15,12 +22,10 @@ export function Body({
   onCancelTool?: (toolCallId: string) => Promise<void>;
   partIndex?: number;
 }) {
-  const parts = partIndex === undefined ? item.parts : item.parts.slice(partIndex, partIndex + 1);
-  return parts.map((part, offset) => {
-    const index = partIndex ?? offset;
+  function renderPart(part: TimelinePart, index: number) {
     if (part.type === "content") {
       return (
-        <MarkdownView
+        <Content
           content={part.content}
           streaming={part.streaming}
           key={`content-${index.toString()}`}
@@ -28,24 +33,22 @@ export function Body({
         />
       );
     }
-    const latest = index === (part.type === "reasoning" ? latestReasoningIndex : latestToolIndex);
+    const latest = index === (part.type === "reasoning" ? latestReasoningIndex : latestToolIndex),
+      state = latest ? "latest" : "settled";
     if (part.type === "reasoning") {
-      return (
-        <Reasoning
-          detailKey={`${item.key}:reasoning:${index.toString()}:${latest ? "latest" : "settled"}`}
-          key={`reasoning-${index.toString()}-${latest ? "latest" : "settled"}`}
-          latest={latest}
-          part={part}
-        />
-      );
+      const key = `${item.key}:reasoning:${index.toString()}:${state}`;
+      return <ReasoningDetail detailKey={key} key={key} latest={latest} part={part} />;
     }
     return (
-      <ToolCall
-        part={part}
-        key={`${part.key}-${latest ? "latest" : "settled"}`}
+      <ToolDetail
+        key={`${part.key}-${state}`}
         latest={latest}
+        part={part}
         onCancel={onCancelTool}
       />
     );
-  });
+  }
+  if (partIndex === undefined) return item.parts.map(renderPart);
+  const part = item.parts[partIndex];
+  return part ? renderPart(part, partIndex) : null;
 }

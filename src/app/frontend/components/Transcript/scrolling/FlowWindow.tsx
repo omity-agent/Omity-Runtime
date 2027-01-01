@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useMemo } from "react";
 import { css } from "styled-system/css";
 import type { CustomContainerComponentProps, CustomItemComponentProps } from "virtua";
 
@@ -8,28 +8,29 @@ const row = css({
   "&:first-child": { marginBlockStart: "var(--window-offset)" },
   flexShrink: 0,
 });
-function flowStyle(style: CSSProperties): CSSProperties {
-  return { ...style, display: "flex", flexDirection: "column", pointerEvents: "auto" };
-}
-function rowStyle(
-  style: CSSProperties,
-  top: number,
-): CSSProperties & { "--window-offset": string } {
-  return { ...style, "--window-offset": `${top.toString()}px`, position: "relative" };
-}
 export function FlowWindow({ children, ref, style }: CustomContainerComponentProps) {
+  const layout = useMemo<CSSProperties>(
+    () => ({ ...style, display: "flex", flexDirection: "column", pointerEvents: "auto" }),
+    [style],
+  );
   return (
-    <div ref={ref} style={flowStyle(style)}>
+    <div ref={ref} style={layout}>
       {children}
     </div>
   );
 }
 export function FlowItem({ children, index, ref, style }: CustomItemComponentProps) {
-  const { top, ...geometry } = style;
-  if (typeof top !== "number") {
-    throw new TypeError(localize("diagnostics:transcript.virtualOffsetMissing"));
-  }
-  const placement = rowStyle(geometry, top);
+  const placement = useMemo(() => {
+    const { top, ...geometry } = style;
+    if (typeof top !== "number") {
+      throw new TypeError(localize("diagnostics:transcript.virtualOffsetMissing"));
+    }
+    return {
+      ...geometry,
+      "--window-offset": `${top.toString()}px`,
+      position: "relative",
+    } as const;
+  }, [style]);
   return (
     <div className={row} data-transcript-index={index} ref={ref} style={placement}>
       {children}

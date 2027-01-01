@@ -1,111 +1,73 @@
-import { type RefObject, useCallback, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import type { VirtualizerHandle } from "virtua";
 
 import { localize } from "../../../i18n";
-import { onNextFrame } from "../../../services/scheduling/onNextFrame";
 import { updateOverflowCues } from "./cues";
+import { observeLayout } from "./observeLayout";
 import { ReadingAnchor } from "./ReadingAnchor";
-export function useTranscriptScroll({
-  contentRef,
-  handleRef,
-  onLayout,
-  scrollRef,
-}: {
-  contentRef: RefObject<HTMLDivElement | null>;
-  handleRef: RefObject<VirtualizerHandle | null>;
-  onLayout: (handle: VirtualizerHandle) => void;
-  scrollRef: RefObject<HTMLElement | null>;
-}) {
-  const details = useRef(new Set<HTMLDivElement>()),
-    observerRef = useRef<ResizeObserver | null>(null),
-    scheduleRef = useRef<(() => void) | null>(null),
-    notify = useEffectEvent(onLayout);
+export function useTranscriptScroll() {
+  const scrollRef = useRef<HTMLElement>(null),
+    contentRef = useRef<HTMLDivElement>(null),
+    handleRef = useRef<VirtualizerHandle>(null),
+    copies = useRef<() => void>(null),
+    details = useRef(new Set<HTMLDivElement>()),
+    tracking = useRef<ReturnType<typeof observeLayout>>(null);
   useLayoutEffect(() => {
     const element = scrollRef.current,
       content = contentRef.current,
-      handle = handleRef.current;
-    if (!element || !content || !handle) {
+      handle = handleRef.current,
+      windowElement = content?.firstElementChild;
+    if (!element || !content || !handle || !windowElement) {
       throw new Error(localize("diagnostics:transcript.scrollContainerMissing"));
     }
-    let disposed = false;
-    const layout = new ReadingAnchor(
-        element,
-        content,
-        handle,
-        details.current,
-        () => notify(handle),
-        () =>
-          queueMicrotask(() => {
-            if (!disposed && handle.scrollOffset !== element.scrollTop) {
-              flushSync(() => element.dispatchEvent(new Event("scroll")));
-            }
-          }),
-      ),
-      resize = () => {
-        notify(handle);
-        layout.stabilize();
-        updateOverflowCues(element);
-      },
-      { schedule, cancel } = onNextFrame(resize),
-      scroll = () => {
-        schedule();
-        const { changed, userIntent } = layout.scroll();
-        if (!changed || !userIntent) {
-          return;
-        }
+    const afterScroll = (action: () => void) =>
         queueMicrotask(() => {
-          if (!disposed) {
-            layout.capture();
-            notify(handle);
+          if (tracking.current === layout) action();
+        }),
+      anchor = new ReadingAnchor(element, content, handle, details.current, () =>
+        afterScroll(() => {
+          if (handle.scrollOffset !== element.scrollTop) {
+            flushSync(() => element.dispatchEvent(new Event("scroll")));
           }
-        });
+        }),
+      ),
+      refresh = () => {
+        anchor.stabilize();
+        updateOverflowCues(element);
+        copies.current?.();
       },
-      observer = new ResizeObserver(() => {
-        resize();
-        schedule();
-      }),
-      mutations = new MutationObserver((records) => {
-        if (records.some((record) => record.target !== content)) {
-          layout.stabilize();
-          schedule();
+      layout = observeLayout(element, content, refresh, windowElement),
+      scroll = () => {
+        layout.schedule();
+        if (anchor.scroll()) {
+          afterScroll(() => {
+            anchor.capture();
+            copies.current?.();
+          });
         }
-      }),
-      stopFollowing = layout.observe();
-    observerRef.current = observer;
-    scheduleRef.current = schedule;
-    for (const detail of details.current) {
-      observer.observe(detail);
-    }
-    observer.observe(content);
-    observer.observe(element);
-    mutations.observe(content, {
-      attributeFilter: ["style", "hidden"],
-      childList: true,
-      subtree: true,
-    });
+      },
+      stop = anchor.observe();
+    tracking.current = layout;
+    for (const detail of details.current) layout.observer.observe(detail);
     element.addEventListener("scroll", scroll, { passive: true });
-    resize();
+    refresh();
     return () => {
-      disposed = true;
-      cancel();
-      observer.disconnect();
-      mutations.disconnect();
-      stopFollowing();
-      layout.release();
-      observerRef.current = null;
-      scheduleRef.current = null;
+      tracking.current = null;
+      layout.disconnect();
+      stop();
+      anchor.release();
       element.removeEventListener("scroll", scroll);
     };
-  }, [contentRef, handleRef, scrollRef]);
+  }, []);
   const registerDetail = useCallback((element: HTMLDivElement) => {
       details.current.add(element);
-      observerRef.current?.observe(element);
+      tracking.current?.observer.observe(element);
       return () => {
         details.current.delete(element);
-        observerRef.current?.unobserve(element);
+        tracking.current?.observer.unobserve(element);
       };
     }, []),
-    onResize = useCallback(() => scheduleRef.current?.(), []);
-  return { onResize, registerDetail };
+    onResize = useCallback(() => tracking.current?.schedule(), []);
+  return { contentRef, copies, handleRef, onResize, registerDetail, scrollRef };
 }

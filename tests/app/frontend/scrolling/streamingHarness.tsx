@@ -7,7 +7,8 @@ import { createRoot } from "react-dom/client";
 import { HighlightedCode } from "../../../../src/app/frontend/components/HighlightedCode";
 import { Transcript } from "../../../../src/app/frontend/components/Transcript";
 import { i18nReady } from "../../../../src/app/frontend/i18n";
-import type { TimelineMessage } from "../../../../src/app/frontend/timeline";
+import type { TimelineMessage, TimelinePart } from "../../../../src/app/frontend/timeline";
+import type { ToolOutputSnapshot } from "../../../../src/domain/conversation/toolContent";
 declare global {
   interface Window {
     scrolling: { advance: () => void; revision: number };
@@ -22,33 +23,7 @@ const mode = new URL(location.href).searchParams.get("mode"),
   }),
   tallImage = sampleImage(600, 3000),
   gallery = [sampleImage(32, 24), tallImage, sampleImage(320, 480)],
-  historicalTool: TimelineMessage = {
-    content: "",
-    createdAt: 99,
-    id: 99,
-    key: "historical-tool",
-    parts: [
-      {
-        call: {
-          id: "historical-tool",
-          index: 0,
-          input: {},
-          inputTokens: 1,
-          name: "historical",
-          providerExecuted: true,
-          rawInput: "{}",
-        },
-        key: "historical-tool",
-        output: {
-          outputTokens: 1,
-          parts: [{ text: "Before", type: "text" }, tallImage, { text: "After", type: "text" }],
-        },
-        phase: "completed",
-        type: "tool",
-      },
-    ],
-    role: "assistant",
-  },
+  text = (value: string) => ({ text: value, type: "text" as const }),
   history: TimelineMessage[] = Array.from({ length: 30 }, (_, index) => {
     const content = `History ${index.toString()}\n\n${"Some example history. ".repeat(10)}`;
     return {
@@ -60,70 +35,65 @@ const mode = new URL(location.href).searchParams.get("mode"),
       role: index % 2 ? "assistant" : "user",
     };
   });
-function liveMessage(revision: number): TimelineMessage {
+function toolMessage(
+  name: "historical" | "stream",
+  tokens: number,
+  rawInput: string,
+  parts: ToolOutputSnapshot["parts"],
+  ...prefix: TimelinePart[]
+): TimelineMessage {
+  const live = name === "stream",
+    id = live ? 100 : 99,
+    key = live ? "tool-1" : "historical-tool",
+    call = {
+      id: key,
+      index: 0,
+      input: {},
+      inputTokens: tokens,
+      name,
+      providerExecuted: true as const,
+      rawInput,
+    },
+    output = { outputTokens: tokens, parts };
+  return {
+    content: "",
+    createdAt: id,
+    id,
+    key: live ? "live" : key,
+    parts: [...prefix, { call, key, output, phase: live ? "running" : "completed", type: "tool" }],
+    role: "assistant",
+  };
+}
+if (mode === "expand") {
+  history.push(toolMessage("historical", 1, "{}", [text("Before"), tallImage, text("After")]));
+}
+function streamFrame(revision: number) {
   const remeasure = mode !== "append" && revision % 7 === 0,
     code = Array.from(
       { length: revision },
       (_, index) => `${index.toString()}: ${index % 5 === 0 && !remeasure ? longLine : "short"}`,
     ).join("\n"),
-    message: TimelineMessage = {
-      content: "",
-      createdAt: 100,
-      id: 100,
-      key: "live",
-      parts: [
-        {
-          content: "New streaming paragraph. ".repeat(
-            mode === "timeline" && remeasure ? 2 : revision * 4,
-          ),
-          type: "content",
-        },
-        {
-          call: {
-            id: "tool-1",
-            index: 0,
-            input: {},
-            inputTokens: revision,
-            name: "stream",
-            providerExecuted: true,
-            rawInput: code,
-          },
-          key: "tool-1",
-          output: {
-            outputTokens: revision,
-            parts: [
-              ...(mode === "images" ? [sampleImage(2400, 900)] : []),
-              { text: code, type: "text" },
-              ...(mode === "expand" ? [tallImage] : []),
-              ...(mode === "images" ? gallery : []),
-            ],
-          },
-          phase: "running",
-          type: "tool",
-        },
-      ],
-      role: "assistant",
-    };
-  return message;
+    parts: ToolOutputSnapshot["parts"] = [text(code)],
+    content = "New streaming paragraph. ".repeat(
+      mode === "timeline" && remeasure ? 2 : revision * 4,
+    );
+  if (mode === "images") {
+    parts.unshift(sampleImage(2400, 900));
+    parts.push(...gallery);
+  }
+  if (mode === "expand") parts.push(tallImage);
+  const live = toolMessage("stream", revision, code, parts, { content, type: "content" });
+  return { code, messages: [...history, live] };
 }
 function StreamingHarness() {
   const [revision, setRevision] = useState(8),
-    messages = useMemo(
-      () => [...history, ...(mode === "expand" ? [historicalTool] : []), liveMessage(revision)],
-      [revision],
-    ),
-    code = messages.at(-1)?.parts.find((part) => part.type === "tool")?.call.rawInput;
+    { code, messages } = useMemo(() => streamFrame(revision), [revision]);
   useLayoutEffect(() => {
     globalThis.window.scrolling = {
-      advance: () => {
-        flushSync(() => setRevision((current) => current + 1));
-      },
+      advance: () => flushSync(() => setRevision((current) => current + 1)),
       revision,
     };
   }, [revision]);
-  if (code === undefined) {
-    throw new Error("Scrolling fixture tool input is missing");
-  }
   return (
     <>
       <Transcript messages={messages} />

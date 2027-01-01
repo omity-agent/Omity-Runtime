@@ -24,7 +24,6 @@ const profileValues = z.record(z.string(), z.string()).optional(),
     workspace: z.string().optional(),
   });
 export type SessionPreparation = z.infer<typeof sessionPreparationSchema>;
-export type EditablePair = SessionPreparation["pairs"][number];
 export function emptyPreparation(preferences?: SessionPreparation): SessionPreparation {
   const disabledPrompts = preferences?.promptSelection?.disabledPrompts;
   return {

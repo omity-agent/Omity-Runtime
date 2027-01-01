@@ -1,16 +1,19 @@
-import type { Page } from "playwright";
+import { expect } from "bun:test";
+
+import type { Page, Request } from "playwright";
+import { z } from "zod";
 
 import { compactViewport } from "../../../../src/app/frontend/presentation/preferences";
 import { composerDraftBody } from "../../../../src/contracts/commands";
 import type { SessionInfo } from "../../../../src/contracts/events";
 import type { TranscriptResponse } from "../../../../src/contracts/transcript/records";
 import { testSettings } from "../../../support/configuration";
-import type { BrowserSession } from "../scrolling/browserSession";
+import { browserFixture, type BrowserSession } from "../scrolling/browserSession";
 const epoch = crypto.randomUUID();
 let sequence = 0;
 export const nextStateId = () => `${epoch}:${(++sequence).toString()}`;
-export const projectPaths = ["/projects/atlas", "/projects/beacon"];
-const working: SessionInfo = {
+export const projectPaths = ["/projects/atlas", "/projects/beacon"] as const;
+export const working: SessionInfo = {
   createdAt: 1,
   error: null,
   id: "working",
@@ -18,12 +21,13 @@ const working: SessionInfo = {
   stepAvailable: false,
   title: "Working",
   updatedAt: 3,
-  workspace: projectPaths[0]!,
+  workspace: projectPaths[0],
 };
+export const history: SessionInfo = { ...working, id: "history", status: "idle", title: "History" };
 export const fixtureSessions: SessionInfo[] = [
   working,
-  { ...working, id: "history", status: "idle", title: "History" },
-  { ...working, id: "other", title: "Other", workspace: projectPaths[1]! },
+  history,
+  { ...working, id: "other", title: "Other", workspace: projectPaths[1] },
 ];
 export const emptyTranscript: TranscriptResponse = {
   control: "running",
@@ -35,7 +39,7 @@ export const emptyTranscript: TranscriptResponse = {
   transcriptRevision: 0,
 };
 export function message(id: number, role: "user" | "assistant", content: string) {
-  return { content, createdAt: 1, id, inputId: null, reasoning: "", role, toolCalls: [] };
+  return { content, createdAt: 1, id, inputId: null, role };
 }
 export async function setPreparationLayout(page: Page, layout: "compact" | "wide") {
   const compact = layout === "compact",
@@ -54,12 +58,10 @@ export async function emitState(
   value: SessionInfo | { sessions: SessionInfo[] } | { sessionId: string },
   id = nextStateId(),
 ) {
-  await page.evaluate(
-    ({ data, type, lastEventId }) => {
-      globalThis.dispatchEvent(new MessageEvent(type, { data, lastEventId }));
-    },
-    { data: JSON.stringify(value), lastEventId: id, type: name },
-  );
+  await page.evaluate(({ type, init }) => globalThis.dispatchEvent(new MessageEvent(type, init)), {
+    type: name,
+    init: { data: JSON.stringify(value), lastEventId: id },
+  });
 }
 export async function openPreparation(
   browser: BrowserSession,
@@ -67,8 +69,10 @@ export async function openPreparation(
 ) {
   const { attachments, frontend } = testSettings(),
     stateId = nextStateId();
-  let draft: { content: string | null; revision: number } = { content: null, revision: 0 },
-    composer: typeof draft = { content: null, revision: 0 };
+  const drafts: Record<string, { content: string | null; revision: number }> = {
+    "/api/session-preparation": { content: null, revision: 0 },
+    "/api/sessions/:id/composer-draft": { content: null, revision: 0 },
+  };
   const errors: string[] = [],
     page = await browser.openFixture("/", async (fixture) => {
       await setPreparationLayout(fixture, "wide");
@@ -87,11 +91,23 @@ export async function openPreparation(
         });
       });
       await fixture.route("**/api/**", (route) => {
-        const url = new URL(route.request().url()),
+        const request = route.request(),
+          url = new URL(request.url()),
           path = url.pathname
             .slice(url.pathname.indexOf("/api/"))
             .replace(/\/sessions\/[^/]+/u, "/sessions/:id"),
-          alternate = url.searchParams.has("profile"),
+          draft = drafts[path];
+        if (draft) {
+          if (request.method() === "GET") return route.fulfill({ json: draft });
+          const next = composerDraftBody.parse(request.postDataJSON());
+          if (path !== "/api/session-preparation" || next.revision > draft.revision)
+            drafts[path] = next;
+          return route.fulfill({ json: { revision: drafts[path]!.revision } });
+        }
+        const profile = url.searchParams.get("profile"),
+          alternate = profile !== null,
+          userMessages =
+            suggestions.messages?.map((content, createdAt) => ({ content, createdAt })) ?? [],
           responses: Record<string, unknown> = {
             "/api/access": {
               authenticated: true,
@@ -116,9 +132,7 @@ export async function openPreparation(
               builtInTools: [{ enable: true, id: "choice", name: "ask_choices" }],
               hooks: [
                 { enable: !alternate, id: "shared-hook" },
-                ...(url.searchParams.get("profile") === "limited"
-                  ? []
-                  : [{ enable: false, id: "optional-hook" }]),
+                ...(profile === "limited" ? [] : [{ enable: false, id: "optional-hook" }]),
               ],
               mcpServers: [{ enable: !alternate, id: "shared-server" }],
               model: alternate ? "alternate-model" : "default-model",
@@ -127,30 +141,13 @@ export async function openPreparation(
               skills: [{ description: "Review a draft", enable: false, id: "review-draft" }],
               verbosity: alternate ? "low" : "medium",
             },
-            "/api/session-preparation": draft,
-            "/api/sessions/:id/composer-draft": composer,
             "/api/sessions/:id/file-links/probe": [],
             "/api/sessions/:id/predictions": { predictions: suggestions.predictions ?? [] },
             "/api/sessions/:id/transcript": emptyTranscript,
-            "/api/user-messages": {
-              messages: (suggestions.messages ?? []).map((content, createdAt) => ({
-                content,
-                createdAt,
-              })),
-            },
+            "/api/user-messages": { messages: userMessages },
           },
           json = responses[path];
-        if (path === "/api/session-preparation" && route.request().method() !== "GET") {
-          const next = composerDraftBody.parse(route.request().postDataJSON());
-          if (next.revision > draft.revision) {
-            draft = next;
-          }
-          return route.fulfill({ json: { revision: draft.revision } });
-        }
-        if (path.endsWith("/composer-draft") && route.request().method() !== "GET") {
-          composer = composerDraftBody.parse(route.request().postDataJSON());
-          return route.fulfill({ json: { revision: composer.revision } });
-        }
+
         if (json === undefined) {
           errors.push(`Unexpected API request: ${path}`);
           return route.fulfill({ body: path, status: 500 });
@@ -160,5 +157,40 @@ export async function openPreparation(
     });
   await page.locator('input[name="model"]').waitFor();
   await emitState(page, "restore", { sessions: fixtureSessions });
-  return { errors, page };
+  const sessions = page.getByRole("region", { name: "项目会话" });
+  return {
+    errors,
+    page,
+    sessions,
+    link: (name: string) => sessions.getByRole("link", { name }),
+    projects: page.getByRole("region", { exact: true, name: "项目" }),
+    sessionList: page.getByRole("button", { exact: true, name: "会话列表" }),
+    forks: page.getByRole("button", { exact: true, name: "Fork" }),
+    workspace: page.getByRole("textbox", { name: "工作目录" }),
+    editors: page.locator(".cm-content"),
+    addPair: page.getByRole("button", { name: "增加消息对" }),
+    transcript: (id: string, data: Partial<TranscriptResponse>) =>
+      page.route(`**/api/sessions/${id}/transcript`, (route) =>
+        route.fulfill({ json: { ...emptyTranscript, ...data } }),
+      ),
+    async [Symbol.asyncDispose]() {
+      await page[Symbol.asyncDispose]();
+      expect(errors).toEqual([]);
+    },
+  };
 }
+
+export function preparationFixture(options?: Parameters<typeof browserFixture>[0]) {
+  const browser = browserFixture(options);
+  return openPreparation.bind(undefined, browser);
+}
+
+export async function readSubmission(request: Request) {
+  const form = await new Response(new Uint8Array(request.postDataBuffer() ?? []), {
+    headers: request.headers(),
+  }).formData();
+  const value: unknown = JSON.parse(z.string().parse(form.get("submission")));
+  return { form, value };
+}
+
+export const createdSession = () => ({ session: history, stateId: nextStateId() });

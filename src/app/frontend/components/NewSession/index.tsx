@@ -1,13 +1,11 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
 import type { Navigation } from "../../route";
 import { pickWorkspacePath, type SessionInfo } from "../../services/client";
 import type { useNewSessionDraft } from "../../services/preparation/editorState";
-import { useCreateSession } from "../../services/preparation/newSession";
-import { type AppSettings, useUserMessages } from "../../services/queries";
+import type { AppSettings } from "../../services/queries";
 import { recentWorkspaces } from "../../services/recentWorkspaces";
 import { chatPage } from "../Chat/layout";
-import { usePreparationCandidates } from "../Chat/MarkdownEditor/candidateBrowsing";
 import { useSessionCreation } from "./editor/submission";
 import { MessageStack } from "./MessageStack";
 import { ModelFields } from "./ModelFields";
@@ -26,23 +24,16 @@ export function NewSessionPage({
   sessions: SessionInfo[];
   settings: AppSettings;
 }) {
-  const userMessages = useUserMessages(),
-    onCreate = useCreateSession(preparation, navigation),
-    selection = useSessionPreferences(preparation),
-    {
-      appendPair,
-      attachmentsRef,
-      changePair,
-      draft: { message, pairs },
-      loading: draftLoading,
-      pasteFiles,
-      pendingPairId,
-      removePair,
-      revision: draftRevision,
+  const {
+      draft: { pairs, profile },
       update,
-      updateMessage,
       workspace,
     } = preparation,
+    selection = useSessionPreferences(preparation),
+    { inputs, handleFormSubmit } = useSessionCreation(preparation, selection, navigation),
+    disabled = preparation.loading || inputs.submitting,
+    changeWorkspace = useCallback((value: string) => update({ workspace: value }), [update]),
+    changeProfile = useCallback((value?: string) => update({ profile: value }), [update]),
     scrollRef = useRef<HTMLDivElement>(null),
     previousPairCountRef = useRef(pairs.length);
   useLayoutEffect(() => {
@@ -59,56 +50,6 @@ export function NewSessionPage({
     const frame = requestAnimationFrame(followTail);
     return () => cancelAnimationFrame(frame);
   }, [pairs.length]);
-  const { bind, reset } = usePreparationCandidates(userMessages),
-    latest = bind(pendingPairId, message, updateMessage),
-    { content: input } = latest,
-    editors = useMemo(
-      () =>
-        pairs.map(({ assistant, id, user }) => ({
-          assistant: bind(`${id}:assistant`, assistant, (content) =>
-            changePair(id, { assistant: content }),
-          ),
-          id,
-          user: bind(id, user, (content) => changePair(id, { user: content })),
-        })),
-      [bind, changePair, pairs],
-    ),
-    handleAppend = useCallback(() => {
-      appendPair(input);
-      reset(pendingPairId);
-    }, [appendPair, input, pendingPairId, reset]),
-    handleRemove = useCallback(
-      (id: string) => {
-        removePair(id);
-        reset(id);
-        reset(`${id}:assistant`);
-      },
-      [removePair, reset],
-    ),
-    { handleFormSubmit, handleSubmit, submitDisabled, submitting } = useSessionCreation({
-      attachmentsRef,
-      onCreate,
-      optionsReady: !draftLoading && selection.valid,
-      state: {
-        builtInOverrides: selection.builtInOverrides,
-        draftRevision,
-        history: editors.map(({ assistant, user }) => ({
-          assistant: assistant.content,
-          user: user.content,
-        })),
-        hookOverrides: selection.hookOverrides,
-        mcpOverrides: selection.mcpOverrides,
-        message: input,
-        model: selection.model.value,
-        promptSelection: selection.promptSelection,
-        reasoningEffort: selection.reasoningEffort.value,
-        verbosity: selection.verbosity.value,
-      },
-      workspace,
-    }),
-    changeWorkspace = useCallback((value: string) => update({ workspace: value }), [update]),
-    changeProfile = useCallback((profile?: string) => update({ profile }), [update]),
-    disabled = draftLoading || submitting;
   return (
     <form className={chatPage} onSubmit={handleFormSubmit}>
       <div className={scroll} ref={scrollRef}>
@@ -125,7 +66,7 @@ export function NewSessionPage({
                 availableProfiles={settings.profiles.available}
                 disabled={disabled}
                 onProfileChange={changeProfile}
-                profile={preparation.draft.profile}
+                profile={profile}
                 selection={selection}
               />
               <RecentWorkspaces
@@ -137,17 +78,7 @@ export function NewSessionPage({
             </div>
             <CapabilityPanels disabled={disabled} selection={selection} />
           </div>
-          <MessageStack
-            disabled={disabled}
-            latest={latest}
-            onAppend={handleAppend}
-            onPasteFiles={pasteFiles}
-            onRemove={handleRemove}
-            onSubmit={handleSubmit}
-            pairs={editors}
-            submitDisabled={submitDisabled}
-            submitting={submitting}
-          />
+          <MessageStack disabled={disabled} {...inputs} />
         </div>
       </div>
     </form>

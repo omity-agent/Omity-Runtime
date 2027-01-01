@@ -60,8 +60,20 @@ export const transcript: TranscriptResponse = {
     message(1, 1, "user", "检查这批导星帧有无曝光饱和。"),
     {
       ...message(2, 1, "assistant", ""),
-      toolCalls: [
-        { id: callId, index: 0, input: { frames: counts.length }, inputTokens: 6, name: toolName },
+      role: "assistant",
+      content: [
+        {
+          type: "tool",
+          key: callId,
+          batch: { messageId: 2, complete: true },
+          call: {
+            id: callId,
+            index: 0,
+            input: { frames: counts.length },
+            inputTokens: 6,
+            name: toolName,
+          },
+        },
       ],
       toolOutputs: {
         [callId]: {
@@ -87,15 +99,7 @@ function message(
   role: "user" | "assistant",
   content: string,
 ): DisplayMessage {
-  return {
-    content,
-    createdAt: observedAt + id,
-    id,
-    inputId,
-    reasoning: "",
-    role,
-    toolCalls: [],
-  };
+  return { content, createdAt: observedAt + id, id, inputId, role };
 }
 export async function waitForAlertContent(page: Page, withFlowchart: boolean) {
   const diagram = (language: string) =>

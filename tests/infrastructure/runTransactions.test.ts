@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
 
+import { TranscriptBuffer } from "../../src/app/frontend/services/transcript/buffer";
 import { loadTranscript, resumeTranscript } from "../../src/app/transcript";
+import { transcriptResponseSchema } from "../../src/contracts/transcript/records";
 import { assistantMessage } from "../../src/domain/conversation/messages";
 import { acceptInputs } from "../../src/domain/execution/workflow/transitions";
 import { runTransaction } from "../../src/infrastructure/database/sqlite/connection";
@@ -130,4 +132,52 @@ test("nested changes publish only after the outer transaction commits", () => {
   });
   expect(revisions).toEqual([db.transcriptRevision("target")]);
   expect(db.control("target")).toBe("pause");
+});
+test("a partial transcript and reordered tool deltas converge on the freshly loaded view", () => {
+  using db = makeDb();
+  const session = "compact",
+    buffer = new TranscriptBuffer();
+  db.createSession(session, workspace);
+  const inputId = db.appendUser(session, "go"),
+    base = { inputId, messageId: "answer", partId: "call" },
+    read = () =>
+      transcriptResponseSchema.parse(JSON.parse(JSON.stringify(loadTranscript(db.db, session))));
+  const item = required(db.nextInput(session));
+  db.transition(session, { kind: "begin", runId: item.runId });
+  db.checkpoint({ sessionId: session, runId: item.runId, version: 0 }, () =>
+    acceptInputs(session, [item]),
+  );
+  for (const value of ["one", " two"])
+    db.appendStream(session, { ...base, partId: "text", kind: "assistant_text_delta", value });
+  db.appendStream(session, {
+    ...base,
+    kind: "tool_call_delta",
+    value: { idDelta: "ech", nameDelta: "ec", index: 0, argumentsDelta: '{"text":"' },
+  });
+  const initial = required(buffer.reconcile(undefined, read())),
+    suffix = db.appendStream(session, {
+      ...base,
+      kind: "tool_call_delta",
+      value: { idDelta: "o", nameDelta: "ho", index: 0, argumentsDelta: 'hello"}' },
+    }),
+    start = db.appendStream(session, { ...base, kind: "tool_started", value: "echo" });
+  buffer.receive(start);
+  expect(buffer.reconcile(initial)).toBe(initial);
+  buffer.receive(suffix);
+  const live = required(buffer.reconcile(initial)),
+    snapshot = read();
+  expect(live.view.at(-1)?.parts).toMatchObject([
+    { type: "content", content: "one two" },
+    {
+      type: "tool",
+      phase: "running",
+      call: { id: "echo", name: "echo", input: { text: "hello" } },
+    },
+  ]);
+  expect(snapshot.events.filter((event) => event.messageId === base.messageId)).toHaveLength(3);
+  expect(live.view).toEqual(required(new TranscriptBuffer().reconcile(undefined, snapshot)).view);
+  expect(initial.view.at(-1)?.parts.at(-1)).toMatchObject({
+    phase: "streaming",
+    call: { name: "ec" },
+  });
 });

@@ -1,8 +1,5 @@
 import { localize } from "../../i18n";
 import { encodeTranslationLineBreaks } from "./markers";
-interface BrowserTranslator {
-  translate: (text: string, signal?: AbortSignal) => Promise<string | null>;
-}
 export class UnsupportedLanguagePairError extends Error {
   constructor(
     readonly sourceLanguage: string,
@@ -23,32 +20,29 @@ export function preferredTranslationLanguage() {
   }
   return Intl.getCanonicalLocales(language)[0] ?? language;
 }
-export async function createBrowserTranslator(
+export async function translateReasoning(
   targetLanguage: string,
   text: string,
   signal?: AbortSignal,
-): Promise<BrowserTranslator> {
+) {
   const { detectedLanguage: sourceLanguage, confidence } = await detectReasoningLanguage(
     text,
     signal,
   );
   if (sameBaseLanguage(sourceLanguage, targetLanguage)) {
-    return { translate: () => Promise.resolve(null) };
+    return null;
   }
   const availability = await Translator.availability({ sourceLanguage, targetLanguage });
   if (availability === "unavailable") {
     throw new UnsupportedLanguagePairError(sourceLanguage, targetLanguage, confidence);
   }
   const translator = await Translator.create({ signal, sourceLanguage, targetLanguage });
-  return {
-    async translate(input, translationSignal) {
-      const protectedInput = encodeTranslationLineBreaks(input),
-        translated = await translator.translate(protectedInput.encoded, {
-          signal: translationSignal,
-        });
-      return protectedInput.restore(translated);
-    },
-  };
+  try {
+    const input = encodeTranslationLineBreaks(text);
+    return input.restore(await translator.translate(input.encoded, { signal }));
+  } finally {
+    translator.destroy();
+  }
 }
 async function detectReasoningLanguage(text: string, signal?: AbortSignal) {
   const detector = await LanguageDetector.create({ signal });

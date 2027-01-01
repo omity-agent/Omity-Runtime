@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import type { PendingAttachment } from "../../../../contracts/composition/submission";
 import { sendMessage } from "../client";
 import type { TranscriptData } from "./buffer";
-import { optimisticTimelineMessage, type OptimisticUser } from "./optimistic";
+import type { OptimisticUser } from "./optimistic";
 import { transcriptKey } from "./query";
 
 export interface Submission {
@@ -56,8 +56,5 @@ export function useOptimisticView(sessionId: string, { queue, view }: Transcript
       );
     }
   }, [client, sessionId, staged, pending]);
-  return useMemo(
-    () => (pending.length ? [...view, ...pending.map(optimisticTimelineMessage)] : view),
-    [pending, view],
-  );
+  return useMemo(() => (pending.length ? [...view, ...pending] : view), [pending, view]);
 }

@@ -1,35 +1,5 @@
 import { localize } from "../../i18n";
-import type { DisplayEvent, DisplayToolCall } from "../projection";
-import { streamCallKey } from "../stream/callAssembly";
-import type { StreamMessage } from "../stream/message";
-export function reconcileToolStreams(
-  byMessage: Map<string, StreamMessage>,
-  events: DisplayEvent[],
-) {
-  for (const event of events) {
-    if (event.kind === "tool_started") {
-      const part = byMessage.get(event.messageId)?.parts.get(event.partId);
-      if (part?.kind !== "tool_call_delta") {
-        throw new Error(
-          localize("diagnostics:transcript.toolStartStreamIdentityMissing", {
-            streamId: streamCallKey(event.messageId, event.partId),
-          }),
-        );
-      }
-      if (part.id && !event.value.startsWith(part.id)) {
-        throw new Error(
-          localize("diagnostics:transcript.toolStreamCallIdMismatch", {
-            previousCallId: part.id,
-            receivedCallId: event.value,
-          }),
-        );
-      }
-      part.id = event.value;
-      part.formal = true;
-    }
-  }
-  validateFormalCallIds(byMessage.values());
-}
+import type { DisplayToolCall } from "../projection";
 export class ToolCallIndex {
   private readonly positions = new Map<string, DisplayToolCall>();
   private readonly identities = new Map<string, DisplayToolCall>();
@@ -81,24 +51,7 @@ function sameToolCall(a: DisplayToolCall, b: DisplayToolCall) {
   }
   return samePosition;
 }
-function validateFormalCallIds(messages: Iterable<StreamMessage>) {
-  const owners = new Map<string, string>();
-  for (const message of messages) {
-    for (const [partId, part] of message.parts) {
-      if (part.kind === "tool_call_delta" && part.formal && part.id) {
-        const owner = streamCallKey(message.messageId, partId),
-          existing = owners.get(part.id);
-        if (existing && existing !== owner) {
-          throw new Error(
-            localize("diagnostics:transcript.formalCallMultipleStreamParts", { callId: part.id }),
-          );
-        }
-        owners.set(part.id, owner);
-      }
-    }
-  }
-}
-export function displayToolCallKey(call: DisplayToolCall) {
+function displayToolCallKey(call: DisplayToolCall) {
   return call.messageId
     ? `message:${call.messageId}:index:${call.index.toString()}`
     : `call:${call.id}`;

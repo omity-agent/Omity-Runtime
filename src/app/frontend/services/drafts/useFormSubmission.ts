@@ -1,26 +1,34 @@
-import { type SubmitEvent, useRef, useState } from "react";
+import type { SubmitEvent } from "react";
 
 import { reportPromiseErrors } from "../errors";
+import { useLiveState } from "./liveState";
+
+export function usePendingAction(action: () => Promise<void>) {
+  const [pending, state] = useLiveState(() => false);
+  async function run() {
+    if (state.read()) return;
+    state.set(true);
+    try {
+      await action();
+    } finally {
+      state.set(false);
+    }
+  }
+  return { pending, start: () => reportPromiseErrors(run()) };
+}
+
 export function useFormSubmission(ready: boolean, send: () => Promise<void>) {
-  const [submitting, setSubmitting] = useState(false),
-    inFlight = useRef(false),
-    submit = async () => {
-      if (!ready || inFlight.current) {
-        return;
-      }
-      inFlight.current = true;
-      setSubmitting(true);
-      try {
-        await send();
-      } finally {
-        inFlight.current = false;
-        setSubmitting(false);
-      }
-    },
-    handleSubmit = () => reportPromiseErrors(submit()),
-    handleFormSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+  const { pending: submitting, start } = usePendingAction(send),
+    handleSubmit = () => {
+      if (ready) start();
+    };
+  return {
+    handleSubmit,
+    handleFormSubmit: (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
       handleSubmit();
-    };
-  return { handleFormSubmit, handleSubmit, submitDisabled: submitting || !ready, submitting };
+    },
+    submitDisabled: submitting || !ready,
+    submitting,
+  };
 }

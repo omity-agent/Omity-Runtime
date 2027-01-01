@@ -1,7 +1,6 @@
 import type {
   DisplayMessage,
   DisplayToolCall,
-  ReasoningTranslation,
   TokenUsage,
 } from "../../../contracts/transcript/records";
 import type { ToolOutputSnapshot } from "../../../domain/conversation/toolContent";
@@ -23,7 +22,6 @@ export interface TimelineMessage {
   id: number;
   key: string;
   queuedInputId?: number;
-  optimistic?: true;
   pending?: true;
   role: DisplayRole;
   content: string;
@@ -39,7 +37,6 @@ export type TimelinePart =
       content: string;
       messageId?: string;
       streaming?: true;
-      translations?: ReasoningTranslation[];
     }
   | ({
       type: "tool";

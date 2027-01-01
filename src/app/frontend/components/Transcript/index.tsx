@@ -1,20 +1,19 @@
-import { type ComponentProps, useDeferredValue, useMemo, useRef } from "react";
+import { type ComponentProps, useDeferredValue, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
-import { Virtualizer, type VirtualizerHandle } from "virtua";
+import { Virtualizer } from "virtua";
 
 import { transcriptWindow } from "../../presentation/preferences";
 import type { TimelineMessage } from "../../timeline";
 import { stableScrollbar } from "../Chat/layout";
-import { findLatestDetails } from "../Chat/messages/detailFocus";
 import { type ForkActions, ForkContext } from "../Chat/messages/ForkButton";
 import { Message } from "../Chat/messages/Message";
-import { MessageCopies, useMessageCopies } from "./actions/PinnedCopy";
 import { DisclosureProvider } from "./disclosures";
+import { MessageCopies } from "./MessageCopies";
 import { endShade, startShade } from "./scrolling/cues";
 import { FlowItem, FlowWindow } from "./scrolling/FlowWindow";
 import { useTranscriptScroll } from "./scrolling/viewportTracking";
-import { segmentTranscript } from "./segments";
+import { rowKey, segmentTranscript } from "./segments";
 const viewport = css(stableScrollbar, {
     "&[data-overflow-end]": { "--transcript-end": 1 },
     "&[data-overflow-start]": { "--transcript-start": 1 },
@@ -38,18 +37,7 @@ export function Transcript({
   const { t } = useTranslation("conversation"),
     messages = useDeferredValue(incomingMessages),
     segments = useMemo(() => segmentTranscript(messages), [messages]),
-    copies = useMessageCopies(segments),
-    scrollRef = useRef<HTMLElement>(null),
-    contentRef = useRef<HTMLDivElement>(null),
-    handleRef = useRef<VirtualizerHandle>(null),
-    firstUserKey = messages.find((item) => item.role === "user")?.key,
-    latestDetails = findLatestDetails(messages),
-    { onResize, registerDetail } = useTranscriptScroll({
-      contentRef,
-      handleRef,
-      onLayout: copies.update,
-      scrollRef,
-    });
+    { contentRef, copies, handleRef, onResize, registerDetail, scrollRef } = useTranscriptScroll();
   return (
     <ForkContext.Provider value={fork}>
       <DisclosureProvider registerDetail={registerDetail}>
@@ -71,28 +59,19 @@ export function Transcript({
               ref={handleRef}
               scrollRef={scrollRef}
             >
-              {({ emphasized, key, message: item, partIndex }) => (
-                <Message
-                  canFork={item.role === "user" && item.key !== firstUserKey}
-                  emphasized={emphasized}
-                  item={item}
-                  key={key}
-                  latestReasoningIndex={
-                    item.key === latestDetails.reasoning?.messageKey
-                      ? latestDetails.reasoning.partIndex
-                      : undefined
-                  }
-                  latestToolIndex={
-                    item.key === latestDetails.tool?.messageKey
-                      ? latestDetails.tool.partIndex
-                      : undefined
-                  }
-                  onCancelTool={onCancelTool}
-                  partIndex={partIndex}
-                />
-              )}
+              {({ first, props, split }, index) => {
+                const partIndex = split ? index - first : undefined;
+                return (
+                  <Message
+                    key={rowKey(props.item, partIndex)}
+                    {...props}
+                    onCancelTool={onCancelTool}
+                    partIndex={partIndex}
+                  />
+                );
+              }}
             </Virtualizer>
-            <MessageCopies handleRef={handleRef} registry={copies} />
+            <MessageCopies handleRef={handleRef} ref={copies} rows={segments} />
           </div>
           <div aria-hidden className={endShade} />
         </section>

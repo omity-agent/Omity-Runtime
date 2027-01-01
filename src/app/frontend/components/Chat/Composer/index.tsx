@@ -1,50 +1,28 @@
 import { useTranslation } from "react-i18next";
 
-import { usePredictions, useUserMessages } from "../../../services/queries";
 import { MarkdownEditor } from "../MarkdownEditor";
-import { useMessageCandidates } from "../MarkdownEditor/candidateBrowsing";
 import { composerDock, composerInput, composerLayout } from "./arrangement";
 import { AskUserPrompt } from "./AskUser/Prompt";
-import { useQuestionAnswerState } from "./AskUser/state";
 import { Actions } from "./controls";
 import { useComposerActions } from "./hooks/commands";
-import { useComposerDraft } from "./hooks/editing";
 import type { ComposerProps } from "./props";
-const emptyPredictions: readonly string[] = [];
-export function Composer({ settings, actions, target, usage }: ComposerProps) {
+
+export function Composer(props: ComposerProps) {
   const { t } = useTranslation("conversation"),
-    session = target.kind === "session" ? target.session : undefined,
-    { busy } = actions,
-    askUser = session?.askUser,
-    userMessages = useUserMessages(),
-    predictions =
-      usePredictions(session?.status === "idle" ? session.id : undefined) ?? emptyPredictions,
-    answerState = useQuestionAnswerState(askUser?.callId),
-    editor = useComposerDraft({
-      draft: target.kind === "fork" ? target.draft : undefined,
-      draftSaveDelayMs: settings.frontend.draftSaveDelayMs,
-      draftTarget:
-        target.kind === "fork" ? target.page : { kind: "session", sessionId: target.session.id },
-    }),
-    candidates = useMessageCandidates(editor.content, editor.change, userMessages, predictions),
-    { handleChange: handleContentChange, content: input, handleNavigate: navigate } = candidates,
+    { settings, usage, actions } = props,
     {
-      submitting,
-      submitDisabled,
-      handleFormSubmit,
+      session,
+      answerState,
+      candidates,
+      disabled,
       handleSubmit,
+      handleFormSubmit,
       handleControl,
       handleDelete,
       pasteFiles,
-    } = useComposerActions({
-      answerState,
-      attachments: settings.attachments,
-      candidates,
-      editor,
-      session,
-      actions,
-    }),
-    editorDisabled = busy || editor.loading || submitting;
+      submitDisabled,
+    } = useComposerActions(props),
+    askUser = session?.askUser;
   return (
     <form className={composerDock} onSubmit={handleFormSubmit}>
       <div className={composerLayout}>
@@ -60,21 +38,21 @@ export function Composer({ settings, actions, target, usage }: ComposerProps) {
             />
           ) : (
             <MarkdownEditor
-              disabled={editorDisabled}
-              onChange={handleContentChange}
-              onNavigate={navigate}
+              disabled={disabled}
+              onChange={candidates.handleChange}
+              onNavigate={candidates.handleNavigate}
               onPasteFiles={pasteFiles}
               onSubmit={handleSubmit}
               placeholder={t("messagePlaceholder")}
-              value={input}
+              value={candidates.content}
             />
           )}
         </div>
         <Actions
           settings={settings}
           session={session}
-          disabled={editorDisabled}
-          busy={busy}
+          disabled={disabled}
+          busy={actions.busy}
           submitLabel={askUser ? t("answer") : t("send")}
           submitDisabled={submitDisabled}
           usage={usage}

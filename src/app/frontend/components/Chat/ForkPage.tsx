@@ -4,7 +4,6 @@ import type { ForkPage as ForkRoute, Navigation } from "../../route";
 import type { AppSettings } from "../../services/queries";
 import type { TranscriptData } from "../../services/transcript/buffer";
 import { previewFork } from "../../services/transcript/fork";
-import { optimisticTimelineMessage } from "../../services/transcript/optimistic";
 import { usePendingFork } from "../../services/transcript/pendingFork";
 import { latestUsage, useSessionTranscript } from "../../services/transcript/query";
 import { Composer } from "./Composer";
@@ -33,7 +32,7 @@ export function ForkPage({
     { actions, pendingMessage } = usePendingFork(page, navigation),
     target = useMemo(() => ({ kind: "fork" as const, page, draft }), [page, draft]),
     messages = useMemo(
-      () => (pendingMessage ? [...view, optimisticTimelineMessage(pendingMessage)] : view),
+      () => (pendingMessage ? [...view, pendingMessage] : view),
       [pendingMessage, view],
     );
   return (

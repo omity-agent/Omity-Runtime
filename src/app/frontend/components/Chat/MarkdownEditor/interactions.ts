@@ -1,21 +1,16 @@
 import { Prec } from "@codemirror/state";
 import { EditorView, type KeyBinding, keymap } from "@codemirror/view";
+import { ExternalChange } from "@uiw/react-codemirror";
 
 import type { InputDirection } from "./candidateBrowsing";
-interface EditorHandlers {
+export interface EditorHandlers {
+  onChange: (value: string) => void;
   disabled: boolean;
   onNavigate?: (direction: InputDirection) => string | undefined;
   onPasteFiles?: (files: File[]) => string | undefined;
   onSubmit: () => void;
 }
 type ReadHandlers = () => EditorHandlers;
-export class EditorHandlerStore {
-  constructor(private handlers: EditorHandlers) {}
-  read = () => this.handlers;
-  update(handlers: EditorHandlers) {
-    this.handlers = handlers;
-  }
-}
 export function editorInteractions(readHandlers: ReadHandlers) {
   return [
     EditorView.domEventHandlers({
@@ -67,6 +62,7 @@ function candidateBinding(
         return false;
       }
       view.dispatch({
+        annotations: ExternalChange.of(true),
         changes: {
           from: 0,
           insert: nextValue,
@@ -97,20 +93,15 @@ function pasteFiles(event: ClipboardEvent, view: EditorView, readHandlers: ReadH
   if (!insert) {
     return true;
   }
-  const selection = view.state.selection.main,
-    before = view.state.doc.sliceString(0, selection.from),
-    after = view.state.doc.sliceString(selection.to),
+  const { doc, selection } = view.state,
+    { from, to } = selection.main,
     text =
-      (before && !before.endsWith("\n") ? "\n" : "") +
+      (doc.lineAt(from).from !== from ? "\n" : "") +
       insert +
-      (after && !after.startsWith("\n") ? "\n" : "");
+      (doc.lineAt(to).to !== to ? "\n" : "");
   view.dispatch({
-    changes: {
-      from: selection.from,
-      insert: text,
-      to: selection.to,
-    },
-    selection: { anchor: selection.from + text.length },
+    changes: { from, insert: text, to },
+    selection: { anchor: from + text.length },
   });
   return true;
 }

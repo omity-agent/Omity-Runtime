@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 
-import { browserFixture, settleLayout } from "../scrolling/browserSession";
-import { openPreparation } from "./preparationBrowser";
-const browser = browserFixture();
+import { settleLayout } from "../scrolling/browserSession";
+import { preparationFixture } from "./preparationBrowser";
+
+const open = preparationFixture();
 test("message selections remain visible through the active line background", async () => {
-  const { errors, page: openedPage } = await openPreparation(browser);
-  await using page = openedPage;
-  const editor = page.locator(".cm-content").first(),
+  await using fixture = await open();
+  const { page } = fixture,
+    editor = fixture.editors.first(),
     text = "Select this message without hiding its highlight.";
   await editor.fill(text);
   await editor.press("ControlOrMeta+A");
@@ -48,5 +49,4 @@ test("message selections remain visible through the active line background", asy
   expect(selection.selectionAlpha).toBeGreaterThan(0);
   expect(selection.activeAlpha).toBeLessThan(1);
   expect(selection.selectionColor).toBe(selection.expectedColor);
-  expect(errors).toEqual([]);
 }, 30_000);

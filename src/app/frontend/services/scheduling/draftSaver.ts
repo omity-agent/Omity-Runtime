@@ -2,17 +2,14 @@ import { Debouncer } from "@tanstack/pacer/debouncer";
 import { limitAsync } from "es-toolkit";
 
 import { type ComposerDraftTarget, writeComposerDraft } from "../composerDrafts";
-interface DraftSnapshot {
-  content: string;
-  revision: number;
-}
+
 type PersistDraft = (
   target: ComposerDraftTarget,
   content: string,
   revision: number,
 ) => Promise<unknown>;
 export class DraftSaver {
-  private readonly debouncer: Debouncer<(snapshot: DraftSnapshot) => void>;
+  private readonly debouncer: Debouncer<(content: string, revision: number) => void>;
   private latest: Promise<unknown> = Promise.resolve();
   constructor(
     target: ComposerDraftTarget,
@@ -22,7 +19,7 @@ export class DraftSaver {
   ) {
     const save = limitAsync(persist, 1);
     this.debouncer = new Debouncer(
-      ({ content, revision }: DraftSnapshot) => {
+      (content: string, revision: number) => {
         this.latest = save(target, content, revision);
         this.latest.catch(onError);
       },
@@ -30,7 +27,7 @@ export class DraftSaver {
     );
   }
   schedule(content: string, revision: number) {
-    this.debouncer.maybeExecute({ content, revision });
+    this.debouncer.maybeExecute(content, revision);
   }
   discardPending() {
     this.debouncer.cancel();

@@ -18,7 +18,6 @@
     "disclosureContextMissing": "详情组件缺少会话展开状态上下文",
     "virtualRowMissing": "详情卡片缺少虚拟行",
     "scrollContainerMissing": "对话列表缺少滚动容器",
-    "copyAnchorMissing": "消息复制按钮缺少定位容器",
     "virtualOffsetMissing": "对话虚拟行缺少垂直偏移量",
     "toolStartStreamIdentityMissing": "工具开始事件缺少流身份：{{streamId}}",
     "toolStreamCallIdMismatch": "工具流身份绑定了不同的正式调用 ID：{{previousCallId}}、{{receivedCallId}}",

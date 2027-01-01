@@ -1,9 +1,20 @@
 import { expect, test } from "bun:test";
-import { resolve } from "node:path";
 
-import { browserFixture, readScrollPositions, settleLayout } from "./browserSession";
-import { collapseLatestTool, expandOffscreenTool, expandTallTool } from "./disclosureScenarios";
-const session = browserFixture({ entrypoint: resolve(import.meta.dir, "streamingPage.html") });
+import type { Locator, Page } from "playwright";
+
+import * as scrolling from "./browserSession";
+import { disclosureScenarios } from "./disclosureScenarios";
+const session = scrolling.streamingFixture(),
+  scrollTop = (locator: Locator) => locator.evaluate((element) => element.scrollTop);
+async function resize(page: Page, width: number) {
+  await page.setViewportSize({ height: 900, width });
+  await scrolling.settleLayout(page);
+}
+async function resumeFollowing(page: Page) {
+  await scrolling.wheel(page, 100_000);
+  await scrolling.advance(page);
+  await scrolling.expectFollowing(page);
+}
 test.each(["tools", "timeline"])(
   "virtual %s keep following through streaming remeasurement without user input",
   async (mode) => {
@@ -11,11 +22,8 @@ test.each(["tools", "timeline"])(
     const errors: Error[] = [];
     page.on("pageerror", (error) => errors.push(error));
     for (let revision = 9; revision <= 58; revision += 1) {
-      await page.evaluate(() => globalThis.window.scrolling.advance());
-      await settleLayout(page);
-      const positions = await readScrollPositions(page, 4);
-      expect(positions.filter(({ gap }) => gap > 1)).toEqual([]);
-      expect(positions).toHaveLength(4);
+      await scrolling.advance(page);
+      await scrolling.expectFollowing(page, 4);
     }
     expect(errors).toEqual([]);
   },
@@ -25,34 +33,21 @@ test("scrolling up a tool pauses only that panel and returning to the bottom res
   await using page = await session.open("append");
   const panel = page.locator("pre").first();
   await panel.hover();
-  await page.mouse.wheel(0, -160);
-  await settleLayout(page);
-  const top = await panel.evaluate((element) => element.scrollTop);
-  for (let update = 0; update < 5; update += 1) {
-    await page.evaluate(() => globalThis.window.scrolling.advance());
-    await settleLayout(page);
-  }
-  expect(await panel.evaluate((element) => element.scrollTop)).toBeCloseTo(top, 0);
-  const pausedPositions = await readScrollPositions(page);
-  expect(pausedPositions[0]?.gap).toBeLessThanOrEqual(1);
+  await scrolling.wheel(page, -160);
+  const top = await scrollTop(panel);
+  await scrolling.advance(page, 5);
+  expect(await scrollTop(panel)).toBeCloseTo(top, 0);
+  expect((await scrolling.scrollGaps(page))[0]).toBeLessThanOrEqual(1);
   await panel.hover();
-  await page.mouse.wheel(0, 100_000);
-  await settleLayout(page);
-  await page.evaluate(() => globalThis.window.scrolling.advance());
-  await settleLayout(page);
-  const resumedPositions = await readScrollPositions(page);
-  expect(resumedPositions.every(({ gap }) => gap <= 1)).toBe(true);
+  await resumeFollowing(page);
 }, 30_000);
 test.each(["wheel", "keyboard", "scrollbar"])(
   "intentional timeline scrolling with %s remains paused until returning to the bottom",
   async (input) => {
     await using page = await session.open("append");
     const viewport = page.locator("#root > section"),
-      bounds = await viewport.boundingBox();
-    if (!bounds) {
-      throw new Error("Timeline viewport is not visible");
-    }
-    const x = bounds.x + bounds.width - 35,
+      bounds = await scrolling.visibleBounds(viewport),
+      x = bounds.x + bounds.width - 35,
       y = bounds.y + bounds.height / 2;
     if (input === "wheel") {
       await page.mouse.move(x, y);
@@ -66,63 +61,35 @@ test.each(["wheel", "keyboard", "scrollbar"])(
       await page.mouse.move(scrollbarX, bounds.y + bounds.height - 35);
       await page.mouse.down();
       await page.mouse.move(scrollbarX, bounds.y + bounds.height - 200, { steps: 10 });
-      const escaped = await viewport.evaluate((element) => ({
-        maximum: element.scrollHeight - element.clientHeight,
-        top: element.scrollTop,
-      }));
-      expect(escaped.top).toBeLessThan(escaped.maximum - 1);
+      const gap = await viewport.evaluate(
+        (node) => node.scrollHeight - node.clientHeight - node.scrollTop,
+      );
+      expect(gap).toBeGreaterThan(1);
       await page.mouse.up();
     }
-    await settleLayout(page);
-    await settleLayout(page);
-    const initial = await readScrollPositions(page);
-    expect(initial[0]?.gap).toBeGreaterThan(1);
-    for (let update = 0; update < 3; update += 1) {
-      await page.evaluate(() => globalThis.window.scrolling.advance());
-      await settleLayout(page);
-    }
-    const paused = await readScrollPositions(page);
-    expect(paused[0]?.gap).toBeGreaterThan(1);
+    await scrolling.settleLayout(page);
+    await scrolling.settleLayout(page);
+    expect((await scrolling.scrollGaps(page))[0]).toBeGreaterThan(1);
+    await scrolling.advance(page, 3);
+    expect((await scrolling.scrollGaps(page))[0]).toBeGreaterThan(1);
     await page.mouse.move(x, y);
-    await page.mouse.wheel(0, 100_000);
-    await settleLayout(page);
-    await page.evaluate(() => globalThis.window.scrolling.advance());
-    await settleLayout(page);
-    const resumed = await readScrollPositions(page);
-    expect(resumed.filter(({ gap }) => gap > 1)).toEqual([]);
+    await resumeFollowing(page);
   },
   30_000,
 );
 test("wrapping code after viewport resizes preserves bottom following", async () => {
   await using page = await session.open("append");
   for (const width of [900, 1680, 1200, 1440]) {
-    await page.setViewportSize({ height: 900, width });
-    await settleLayout(page);
-    const positions = await readScrollPositions(page);
-    expect(positions.filter(({ gap }) => gap > 1)).toEqual([]);
+    await resize(page, width);
+    await scrolling.expectFollowing(page);
   }
 }, 30_000);
-test(
-  "collapsing and expanding the latest tool keeps the timeline and panels at the bottom",
-  () => collapseLatestTool(session),
-  30_000,
-);
-test(
-  "expanding a tool whose top is above the viewport keeps its output mounted",
-  () => expandOffscreenTool(session),
-  30_000,
-);
-test(
-  "expanding a tall tool at the bottom keeps the visible part mounted",
-  () => expandTallTool(session),
-  30_000,
-);
+disclosureScenarios(session);
 test("tool images fit the transcript and open at natural size without moving it", async () => {
   await using page = await session.open("images");
   const images = page.locator("button img");
   for (const viewportWidth of [1440, 820]) {
-    await page.setViewportSize({ height: 900, width: viewportWidth });
-    await settleLayout(page);
+    await resize(page, viewportWidth);
     const [wide, small, tall, portrait] = await page.evaluate(async () =>
       Promise.all(
         [...document.querySelectorAll<HTMLImageElement>("button img")].map(async (image) => {
@@ -141,7 +108,7 @@ test("tool images fit the transcript and open at natural size without moving it"
     expect(portrait!.width).toBeLessThanOrEqual(portrait!.panel);
   }
   const timeline = page.locator("#root > section"),
-    position = await timeline.evaluate((node) => node.scrollTop),
+    position = await scrollTop(timeline),
     dialog = page.getByRole("dialog");
   await images.nth(2).click();
   const preview = dialog.locator("img");
@@ -151,5 +118,5 @@ test("tool images fit the transcript and open at natural size without moving it"
   expect(await preview.boundingBox()).toMatchObject({ height: 3000, width: 600 });
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
-  expect(await timeline.evaluate((node) => node.scrollTop)).toBeCloseTo(position, 0);
+  expect(await scrollTop(timeline)).toBeCloseTo(position, 0);
 }, 30_000);

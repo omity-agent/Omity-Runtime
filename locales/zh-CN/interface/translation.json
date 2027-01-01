@@ -1,5 +1,4 @@
 {
-  "markerGenerationFailed": "无法生成思维链翻译换行标记",
   "duplicateMarker": "思维链翻译重复换行标记：{{marker}}",
   "markerMissing": "思维链翻译丢失换行标记",
   "markerOrderInvalid": "思维链翻译换行标记顺序错误：{{marker}}",

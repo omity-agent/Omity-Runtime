@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 
 import {
   attachmentIds,
@@ -33,13 +33,8 @@ class PendingAttachments {
     validateAttachmentBatch([...retained, ...files], this.settings, t);
     return files
       .map((file) => {
-        const id = claimShortId((candidate) => {
-          if (this.entries.has(candidate)) {
-            return false;
-          }
-          this.entries.set(candidate, { file, id: candidate });
-          return true;
-        });
+        const id = claimShortId((candidate) => !this.entries.has(candidate));
+        this.entries.set(id, { file, id });
         return attachmentPlaceholder(id, file.name);
       })
       .join("\n");
@@ -59,9 +54,9 @@ class PendingAttachments {
   }
 }
 export function usePendingAttachments(settings?: AttachmentSettings) {
-  const attachmentsRef = useRef(new PendingAttachments(settings));
+  const [attachmentsRef] = useState(() => ({ current: new PendingAttachments(settings) }));
   useEffect(() => {
     attachmentsRef.current.configure(settings);
-  }, [settings]);
+  }, [attachmentsRef, settings]);
   return attachmentsRef;
 }

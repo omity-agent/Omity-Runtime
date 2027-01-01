@@ -1,34 +1,64 @@
 import { initialAttachmentTexts } from "../../../../../contracts/composition/attachments";
-import type {
-  InitialSessionState,
-  PendingAttachment,
-} from "../../../../../contracts/composition/submission";
-import type { usePendingAttachments } from "../../../services/drafts/pendingAttachments";
+import type { Navigation } from "../../../route";
 import { useFormSubmission } from "../../../services/drafts/useFormSubmission";
-export function useSessionCreation({
-  attachmentsRef,
-  onCreate,
-  optionsReady,
-  state,
-  workspace,
-}: {
-  attachmentsRef: ReturnType<typeof usePendingAttachments>;
-  onCreate: (state: InitialSessionState, attachments: PendingAttachment[]) => Promise<void>;
-  optionsReady: boolean;
-  state: InitialSessionState;
-  workspace: string;
-}) {
-  "use no memo";
-  const { history, message, model } = state,
-    complete =
-      optionsReady &&
-      workspace.trim().length > 0 &&
-      message.trim().length > 0 &&
-      history.every(({ user, assistant }) => user.trim().length > 0 && assistant.trim().length > 0);
-  return useFormSubmission(complete, () =>
-    onCreate(
-      { ...state, model: model?.trim() },
-      attachmentsRef.current.values(initialAttachmentTexts(history, message)),
-    ),
-  );
+import type { useNewSessionDraft } from "../../../services/preparation/editorState";
+import { useCreateSession } from "../../../services/preparation/newSession";
+import { useUserMessages } from "../../../services/queries";
+import { usePreparationCandidates } from "../../Chat/MarkdownEditor/candidateBrowsing";
+import type { useSessionPreferences } from "../options/preferences";
+
+export function useSessionCreation(
+  preparation: ReturnType<typeof useNewSessionDraft>,
+  selection: ReturnType<typeof useSessionPreferences>,
+  navigation: Navigation,
+) {
+  const { attachmentsRef, changePair, draft, pendingPairId, revision, workspace } = preparation,
+    create = useCreateSession(preparation, navigation),
+    { bind, reset } = usePreparationCandidates(useUserMessages()),
+    latest = bind(pendingPairId, draft.message, preparation.updateMessage),
+    pairs = draft.pairs.map(({ assistant, id, user }) => ({
+      assistant: bind(`${id}:assistant`, assistant, (content) =>
+        changePair(id, { assistant: content }),
+      ),
+      id,
+      user: bind(id, user, (content) => changePair(id, { user: content })),
+    })),
+    history = pairs.map(({ assistant, user }) => ({
+      assistant: assistant.content,
+      user: user.content,
+    })),
+    message = latest.content,
+    texts = initialAttachmentTexts(history, message),
+    ready = selection.valid && Boolean(workspace.trim()) && texts.every((text) => text.trim()),
+    form = useFormSubmission(ready, () =>
+      create(
+        {
+          ...selection.submission(),
+          draftRevision: revision > 0 ? revision : undefined,
+          history,
+          message,
+        },
+        attachmentsRef.current.values(texts),
+      ),
+    );
+  return {
+    handleFormSubmit: form.handleFormSubmit,
+    inputs: {
+      latest,
+      pairs,
+      onAppend() {
+        preparation.appendPair(message);
+        reset(pendingPairId);
+      },
+      onRemove(id: string) {
+        preparation.removePair(id);
+        reset(id);
+        reset(`${id}:assistant`);
+      },
+      onPasteFiles: preparation.pasteFiles,
+      onSubmit: form.handleSubmit,
+      submitDisabled: form.submitDisabled,
+      submitting: form.submitting,
+    },
+  };
 }

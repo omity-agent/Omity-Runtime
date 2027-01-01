@@ -1,24 +1,19 @@
 import { AsyncQueuer } from "@tanstack/pacer/async-queuer";
 
+import type { ReasoningTranslation } from "../../../../contracts/transcript/records";
 import { localize } from "../../i18n";
-import type { ReasoningTranslation } from "../../timeline";
-import { createBrowserTranslator, UnsupportedLanguagePairError } from "./browser";
-interface TranslationCandidate {
-  content: string;
-  messageId: string;
-  streaming?: true;
-  translations?: ReasoningTranslation[];
-}
-type PendingTranslationCandidate = Omit<TranslationCandidate, "messageId"> & {
-  messageId?: string;
-};
+import type { TimelineMessage } from "../../timeline";
+import { translateReasoning, UnsupportedLanguagePairError } from "./browser";
+import { ReasoningTail } from "./candidates";
+import type { ReasoningPart, TranslationIndex } from "./lookup";
+
+type TranslationCandidate = ReasoningPart & { messageId: string };
 interface TranslationCoordinatorOptions {
-  createTranslator?: typeof createBrowserTranslator;
   highConfidenceThreshold: number;
   minimumIntervalMs: number;
-  onTranslation?: (translation: ReasoningTranslation) => void;
+  onTranslation: (translation: ReasoningTranslation) => void;
   persist: (translation: ReasoningTranslation) => Promise<unknown>;
-  reportError?: (error: unknown) => void;
+  reportError: (error: unknown) => void;
   targetLanguage: string;
 }
 interface TranslationJob {
@@ -31,6 +26,7 @@ interface TranslationJob {
 }
 export class ReasoningTranslationCoordinator {
   private closed = false;
+  private readonly tail = new ReasoningTail();
   private readonly jobs = new Map<string, TranslationJob>();
   private readonly queue: AsyncQueuer<TranslationJob>;
   constructor(private readonly options: TranslationCoordinatorOptions) {
@@ -52,19 +48,25 @@ export class ReasoningTranslationCoordinator {
       },
     );
   }
-  update(candidates: readonly PendingTranslationCandidate[]) {
+  update(messages: readonly TimelineMessage[], translations: TranslationIndex) {
     if (this.closed) {
       return;
     }
-    for (const candidate of candidates) {
-      if (
-        candidate.messageId &&
-        (candidate.streaming ||
-          this.jobs.has(candidate.messageId) ||
-          candidate === candidates.at(-1))
-      ) {
-        this.updateCandidate({ ...candidate, messageId: candidate.messageId });
+    for (const [messageId, part] of this.tail.read(messages, this.jobs)) {
+      const candidate = { ...part, messageId },
+        job = this.jobs.getOrInsertComputed(messageId, (): TranslationJob => ({
+          candidate,
+          queued: false,
+          skipped: false,
+        })),
+        persisted = translations.persisted(messageId, part.content, this.options.targetLanguage);
+      job.candidate = candidate;
+      if (persisted) {
+        job.translation = persisted;
+        job.persistedSource = persisted.source;
+        job.processedSource = persisted.source;
       }
+      this.enqueue(job);
     }
   }
   close() {
@@ -72,27 +74,6 @@ export class ReasoningTranslationCoordinator {
     this.queue.stop();
     this.queue.clear();
     this.queue.abort();
-  }
-  private updateCandidate(candidate: TranslationCandidate) {
-    const job = this.jobs.get(candidate.messageId) ?? {
-        candidate,
-        queued: false,
-        skipped: false,
-      },
-      persisted = candidate.translations?.find(
-        (translation) =>
-          translation.messageId === candidate.messageId &&
-          translation.source === candidate.content &&
-          translation.targetLanguage === this.options.targetLanguage,
-      );
-    job.candidate = candidate;
-    if (persisted) {
-      job.translation = persisted;
-      job.persistedSource = persisted.source;
-      job.processedSource = persisted.source;
-    }
-    this.jobs.set(candidate.messageId, job);
-    this.enqueue(job);
   }
   private enqueue(job: TranslationJob) {
     if (
@@ -113,23 +94,25 @@ export class ReasoningTranslationCoordinator {
     const { candidate } = job;
     if (job.processedSource !== candidate.content) {
       job.processedSource = candidate.content;
-      const translator = await (this.options.createTranslator ?? createBrowserTranslator)(
-          this.options.targetLanguage,
-          candidate.content,
-          signal,
-        ),
-        translated = await translator.translate(candidate.content, signal);
+      const translated = await translateReasoning(
+        this.options.targetLanguage,
+        candidate.content,
+        signal,
+      );
       if (translated === null || signal.aborted || this.closed) {
         return;
       }
-      if (job.candidate.content.startsWith(candidate.content)) {
+      if (
+        job.persistedSource !== job.candidate.content &&
+        job.candidate.content.startsWith(candidate.content)
+      ) {
         job.translation = {
           messageId: candidate.messageId,
           source: candidate.content,
           targetLanguage: this.options.targetLanguage,
           translated,
         };
-        this.options.onTranslation?.(job.translation);
+        this.options.onTranslation(job.translation);
       }
     }
     const result = job.translation;
@@ -162,7 +145,7 @@ export class ReasoningTranslationCoordinator {
         return;
       }
     } else {
-      this.options.reportError?.(error);
+      this.options.reportError(error);
     }
     job.skipped = true;
   }

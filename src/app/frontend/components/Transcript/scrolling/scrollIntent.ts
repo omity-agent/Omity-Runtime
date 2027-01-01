@@ -1,24 +1,24 @@
 import { transcriptWindow } from "../../../presentation/preferences";
+function consumesScroll(element: HTMLElement, delta: number) {
+  const maximum = element.scrollHeight - element.clientHeight;
+  if (maximum <= 0) return false;
+  const { overflowY, overscrollBehaviorY } = getComputedStyle(element);
+  if (overflowY !== "auto" && overflowY !== "scroll") return false;
+  return (
+    overscrollBehaviorY !== "auto" ||
+    (delta < 0 ? element.scrollTop > 0 : element.scrollTop < maximum)
+  );
+}
 function ownsScroll(viewport: HTMLElement, target: EventTarget | null, delta: number) {
-  const canScroll = (element: HTMLElement) =>
-    delta < 0
-      ? element.scrollTop > 0
-      : element.scrollTop < element.scrollHeight - element.clientHeight;
+  if (viewport.scrollHeight <= viewport.clientHeight) return false;
   let element = target instanceof Element ? target : null;
   while (element && element !== viewport) {
-    if (element instanceof HTMLElement && element.scrollHeight > element.clientHeight) {
-      const style = getComputedStyle(element);
-      if (style.overflowY === "auto" || style.overflowY === "scroll") {
-        if (canScroll(element) || style.overscrollBehaviorY !== "auto") {
-          return false;
-        }
-      }
-    }
+    if (element instanceof HTMLElement && consumesScroll(element, delta)) return false;
     element = element.parentElement;
   }
-  return element === viewport && viewport.scrollHeight > viewport.clientHeight;
+  return element === viewport;
 }
-function isScrollbarPointer(viewport: HTMLElement, event: PointerEvent | MouseEvent) {
+function isScrollbarPointer(viewport: HTMLElement, event: MouseEvent) {
   if (event.target !== viewport) {
     return false;
   }
@@ -78,7 +78,7 @@ export function observeScrollIntent(
         input(event, event.key === " " && event.shiftKey ? -1 : 1);
       }
     },
-    beginDrag = (event: PointerEvent | MouseEvent) => {
+    beginDrag = (event: MouseEvent) => {
       if (
         !dragging &&
         viewport.scrollHeight > viewport.clientHeight &&
@@ -94,24 +94,16 @@ export function observeScrollIntent(
         onDrag(false);
       }
     };
-  viewport.addEventListener("wheel", wheel, { passive: true });
-  viewport.addEventListener("touchstart", touchStart, { passive: true });
-  viewport.addEventListener("touchmove", touchMove, { passive: true });
-  viewport.addEventListener("keydown", keyDown);
-  viewport.addEventListener("mousedown", beginDrag);
-  viewport.addEventListener("pointerdown", beginDrag);
-  document.addEventListener("pointerup", pointerUp);
-  document.addEventListener("pointercancel", pointerUp);
-  document.addEventListener("mouseup", pointerUp);
-  return () => {
-    viewport.removeEventListener("wheel", wheel);
-    viewport.removeEventListener("touchstart", touchStart);
-    viewport.removeEventListener("touchmove", touchMove);
-    viewport.removeEventListener("keydown", keyDown);
-    viewport.removeEventListener("mousedown", beginDrag);
-    viewport.removeEventListener("pointerdown", beginDrag);
-    document.removeEventListener("pointerup", pointerUp);
-    document.removeEventListener("pointercancel", pointerUp);
-    document.removeEventListener("mouseup", pointerUp);
-  };
+  const controller = new AbortController(),
+    options = { passive: true, signal: controller.signal };
+  viewport.addEventListener("wheel", wheel, options);
+  viewport.addEventListener("touchstart", touchStart, options);
+  viewport.addEventListener("touchmove", touchMove, options);
+  viewport.addEventListener("keydown", keyDown, options);
+  viewport.addEventListener("mousedown", beginDrag, options);
+  viewport.addEventListener("pointerdown", beginDrag, options);
+  document.addEventListener("pointerup", pointerUp, options);
+  document.addEventListener("pointercancel", pointerUp, options);
+  document.addEventListener("mouseup", pointerUp, options);
+  return () => controller.abort();
 }

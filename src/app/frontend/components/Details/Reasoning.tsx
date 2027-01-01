@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
 import { normalizeLineBreaks } from "../../lineBreaks";
-import type { ReasoningTranslation, TimelinePart } from "../../timeline";
+import { useTranslatedReasoning } from "../../services/translation";
+import type { TimelinePart } from "../../timeline";
 import { MarkdownInline, MarkdownView } from "../Markdown";
 import { Frame } from "./Frame";
 const content = css({
@@ -37,7 +38,7 @@ export function Reasoning({
   part: Extract<TimelinePart, { type: "reasoning" }>;
 }) {
   const { t } = useTranslation("conversation"),
-    reasoning = translatedReasoning(part, navigator.languages),
+    reasoning = useTranslatedReasoning(part),
     title = createElement(ReasoningTitle, { label: t("reasoning"), reasoning });
   return (
     <Frame
@@ -65,36 +66,4 @@ function ReasoningTitle({ label, reasoning }: { label: string; reasoning: string
       </span>
     </span>
   );
-}
-function preferredTranslation(
-  part: Extract<TimelinePart, { type: "reasoning" }>,
-  preferredLanguages: readonly string[],
-) {
-  for (const language of preferredLanguages) {
-    let match: ReasoningTranslation | undefined;
-    for (const translation of part.translations ?? []) {
-      if (
-        translation.messageId === part.messageId &&
-        part.content.startsWith(translation.source) &&
-        new Intl.Locale(translation.targetLanguage).language ===
-          new Intl.Locale(language).language &&
-        (!match || translation.source.length > match.source.length)
-      ) {
-        match = translation;
-      }
-    }
-    if (match) {
-      return match;
-    }
-  }
-  return undefined;
-}
-function translatedReasoning(
-  part: Extract<TimelinePart, { type: "reasoning" }>,
-  preferredLanguages: readonly string[],
-) {
-  const translation = preferredTranslation(part, preferredLanguages);
-  return translation
-    ? translation.translated + part.content.slice(translation.source.length)
-    : part.content;
 }

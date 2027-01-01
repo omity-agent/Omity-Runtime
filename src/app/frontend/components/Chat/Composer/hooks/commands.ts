@@ -1,33 +1,28 @@
-import { answerTool, type SessionInfo } from "../../../../services/client";
+import { answerTool } from "../../../../services/client";
 import { usePendingAttachments } from "../../../../services/drafts/pendingAttachments";
 import { useFormSubmission } from "../../../../services/drafts/useFormSubmission";
+import { usePredictions, useUserMessages } from "../../../../services/queries";
 import { createOptimisticUser } from "../../../../services/transcript/optimistic";
-import type { useMessageCandidates } from "../../MarkdownEditor/candidateBrowsing";
-import type { useQuestionAnswerState } from "../AskUser/state";
+import { useMessageCandidates } from "../../MarkdownEditor/candidateBrowsing";
+import { useQuestionAnswerState } from "../AskUser/state";
 import type { ComposerProps } from "../props";
-import type { useComposerDraft } from "./editing";
-export function useComposerActions({
-  answerState,
-  session,
-  attachments,
-  candidates,
-  editor,
-  actions,
-}: {
-  session?: SessionInfo;
-  attachments: ComposerProps["settings"]["attachments"];
-  actions: ComposerProps["actions"];
-  answerState: ReturnType<typeof useQuestionAnswerState>;
-  candidates: ReturnType<typeof useMessageCandidates>;
-  editor: ReturnType<typeof useComposerDraft>;
-}) {
-  const { note, options } = answerState,
-    attachmentsRef = usePendingAttachments(attachments),
+import { useComposerDraft } from "./editing";
+
+export function useComposerActions({ settings, actions, target }: ComposerProps) {
+  const session = target.kind === "session" ? target.session : undefined,
     askUser = session?.askUser,
+    answerState = useQuestionAnswerState(askUser?.callId),
+    { note, options } = answerState,
+    editor = useComposerDraft(target, settings.frontend.draftSaveDelayMs),
+    messages = useUserMessages(),
+    predictions = usePredictions(session?.status === "idle" ? session.id : undefined),
+    candidates = useMessageCandidates(editor.value, editor.change, messages, predictions),
+    attachmentsRef = usePendingAttachments(settings.attachments),
+    blocked = actions.busy || editor.loading,
     ready = askUser
       ? askUser.kind !== "choice" || options.length > 0 || Boolean(note.trim())
       : Boolean(candidates.content.trim());
-  const form = useFormSubmission(!actions.busy && !editor.loading && ready, async () => {
+  const form = useFormSubmission(!blocked && ready, async () => {
     if (session && askUser) {
       await answerTool(
         session.id,
@@ -39,38 +34,40 @@ export function useComposerActions({
       answerState.clear();
       return;
     }
-    const { revisionRef, saverRef } = editor,
-      content = candidates.contentRef.current;
+    const { value, revision } = editor.read(),
+      content = candidates.read(value);
     if (!content.trim()) {
       return;
     }
     const sending = actions.send({
       optimistic: createOptimisticUser(content),
-      draftRevision: revisionRef.current,
+      draftRevision: revision,
       attachments: attachmentsRef.current.values([content]),
     });
-    saverRef.current?.discardPending();
     editor.replace("");
-    candidates.reset("");
+    candidates.reset();
     try {
       await sending;
     } catch (error) {
       editor.change(content);
-      candidates.reset(content);
       throw error;
     }
     attachmentsRef.current.clear();
   });
   return {
     ...form,
+    answerState,
+    candidates,
+    disabled: blocked || form.submitting,
+    session,
     pasteFiles: (files: File[]) =>
-      attachmentsRef.current.paste(files, [candidates.contentRef.current]),
+      attachmentsRef.current.paste(files, [candidates.read(editor.read().value)]),
     handleControl: async (command: Parameters<typeof actions.control>[0]) => {
       if (command !== "force_pause") await editor.flush();
       await actions.control(command);
     },
     handleDelete: async () => {
-      editor.saverRef.current?.discardPending();
+      editor.discardPending();
       await actions.remove();
     },
   };

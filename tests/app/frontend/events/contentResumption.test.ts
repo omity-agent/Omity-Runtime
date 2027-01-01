@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { expect as browserExpect } from "playwright/test";
 
-import { emptyTranscript, openPreparation } from "../composition/preparationBrowser";
+import { emptyTranscript, message, openPreparation } from "../composition/preparationBrowser";
 import { browserFixture, settleLayout } from "../scrolling/browserSession";
 const browser = browserFixture();
 test("reconnection waits for missed tool input before replaying a live start", async () => {
@@ -35,17 +35,7 @@ test("reconnection waits for missed tool input before replaying a live start", a
       json: {
         ...emptyTranscript,
         events: request < 3 ? [] : [input],
-        messages: [
-          {
-            content: "run",
-            createdAt: 1,
-            id: 1,
-            inputId: 1,
-            reasoning: "",
-            role: "user",
-            toolCalls: [],
-          },
-        ],
+        messages: [{ ...message(1, "user", "run"), inputId: 1 }],
         queue,
         transcriptRevision: request - 1,
       },

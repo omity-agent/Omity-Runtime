@@ -29,16 +29,23 @@ export function ChoiceOptions({
     );
   if (question.multiple) {
     return (
-      <div className={optionList}>
+      <Checkbox.Group
+        className={optionList}
+        value={selectedOptions}
+        onValueChange={onOptionsChange}
+      >
         {question.options.map((option) => (
-          <MultipleOption
-            key={option}
-            option={option}
-            selectedOptions={selectedOptions}
-            onOptionsChange={onOptionsChange}
-          />
+          <Checkbox.Root className={checkboxClasses.root} key={option} value={option}>
+            <Checkbox.HiddenInput />
+            <Checkbox.Control className={checkboxClasses.control}>
+              <Checkbox.Indicator className={checkboxClasses.indicator}>
+                <Check size={14} />
+              </Checkbox.Indicator>
+            </Checkbox.Control>
+            <Checkbox.Label className={checkboxClasses.label}>{option}</Checkbox.Label>
+          </Checkbox.Root>
         ))}
-      </div>
+      </Checkbox.Group>
     );
   }
   return (
@@ -58,42 +65,5 @@ export function ChoiceOptions({
         ))}
       </div>
     </RadioGroup.Root>
-  );
-}
-function MultipleOption({
-  option,
-  selectedOptions,
-  onOptionsChange,
-}: {
-  option: string;
-  selectedOptions: string[];
-  onOptionsChange: (options: string[]) => void;
-}) {
-  const handleCheckedChange = useCallback(
-    ({ checked }: { checked: boolean | "indeterminate" }) => {
-      const next = new Set(selectedOptions);
-      if (checked === true) {
-        next.add(option);
-      } else {
-        next.delete(option);
-      }
-      onOptionsChange([...next]);
-    },
-    [onOptionsChange, option, selectedOptions],
-  );
-  return (
-    <Checkbox.Root
-      checked={selectedOptions.includes(option)}
-      className={checkboxClasses.root}
-      onCheckedChange={handleCheckedChange}
-    >
-      <Checkbox.HiddenInput />
-      <Checkbox.Control className={checkboxClasses.control}>
-        <Checkbox.Indicator className={checkboxClasses.indicator}>
-          <Check size={14} />
-        </Checkbox.Indicator>
-      </Checkbox.Control>
-      <Checkbox.Label className={checkboxClasses.label}>{option}</Checkbox.Label>
-    </Checkbox.Root>
   );
 }

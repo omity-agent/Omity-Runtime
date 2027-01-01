@@ -1,15 +1,11 @@
 import type { Database } from "bun:sqlite";
 
-import type { DisplayMessage } from "../contracts/transcript/records";
-import {
-  contentToText,
-  messageContentParts,
-  messageContentToText,
-  toolPartText,
-} from "../domain/conversation/content";
+import { compactStream } from "../contracts/transcript/compactStream";
+import type { DisplayMessage, TranscriptResponse } from "../contracts/transcript/records";
+import { toolPartText } from "../domain/conversation/content";
 import { type ConversationMessage } from "../domain/conversation/messages";
-import { messageReasoning } from "../domain/conversation/reasoning";
 import { toolOutputSnapshot } from "../domain/tools/snapshots";
+import { serverI18n } from "../i18n/server";
 import { resolvePromptTemp } from "../infrastructure/configuration/prompts/compose";
 import { tempDirectory } from "../infrastructure/configuration/storagePaths";
 import {
@@ -30,8 +26,8 @@ import { decodeMessage } from "../infrastructure/database/records/transcript/mes
 import { loadReasoningTranslations } from "../infrastructure/database/records/transcript/reasoningTranslations";
 import { readTempKey } from "../infrastructure/database/session/folders";
 import { runTransaction } from "../infrastructure/database/sqlite/connection";
+import { assistantParts } from "./transcript/assistantParts";
 import { prependInstructions } from "./transcript/instructions";
-import { extractToolActivity } from "./transcript/toolActivity";
 export function resumeTranscript(db: Database, sessionId: string, base?: number) {
   return runTransaction(db, () => {
     const transcriptRevision = readTranscriptRevisionRecord(db, sessionId);
@@ -41,14 +37,17 @@ export function resumeTranscript(db: Database, sessionId: string, base?: number)
     };
   });
 }
-export function loadTranscript(db: Database, sessionId: string, base?: number) {
+export function loadTranscript(db: Database, sessionId: string, base?: number): TranscriptResponse {
   return runTransaction(db, () => {
     const transcriptRevision = readTranscriptRevisionRecord(db, sessionId),
       position = firstChangedPosition(db, sessionId, base, transcriptRevision),
       { messages, offset } = readMessages(db, sessionId, position);
     return {
       control: readControlRecord(db, sessionId),
-      events: transcriptEvents(db, sessionId),
+      events: compactStream(
+        transcriptEvents(db, sessionId),
+        serverI18n.getFixedT(null, "diagnostics"),
+      ),
       messageOffset: offset,
       messages,
       queue: transcriptInputRows(db, sessionId),
@@ -71,36 +70,25 @@ function readMessages(db: Database, sessionId: string, position: number | null) 
 }
 function toDisplayMessage(row: ReturnType<typeof transcriptMessageRows>[number]): DisplayMessage {
   const message = decodeMessage(row.messageJson, row.sourceId),
-    { role } = message,
-    contentParts = message.role === "assistant" ? messageContentParts(message) : undefined,
-    tool =
-      message?.role === "tool"
-        ? { callId: message.toolCallId, output: toolOutputSnapshot(message) }
-        : undefined,
-    content = tool
-      ? tool.output.parts.map(toolPartText).join("")
-      : (contentParts?.join("") ?? contentToText(message.content)),
-    copyContent = message.role === "assistant" ? messageContentToText(message) : content;
+    common = {
+      id: row.id,
+      ...(row.batchSize === null ? {} : { batchSize: row.batchSize }),
+      sourceId: message.id,
+      inputId: row.inputId,
+      createdAt: row.createdAt,
+      tokenCount: row.tokenCount,
+      usage: modelTokenUsage(message),
+    };
+  if (message.role === "assistant")
+    return { ...common, ...assistantParts(message, row.id, row.batchSize !== null) };
+  if (message.role === "user") return { ...common, role: message.role, content: message.content };
+  const output = toolOutputSnapshot(message);
   return {
-    id: row.id,
-    ...(row.batchSize === null ? {} : { batchSize: row.batchSize }),
-    ...(message.id ? { sourceId: message.id } : {}),
-    content,
-    ...(copyContent === content ? {} : { copyContent }),
-    ...(contentParts && contentParts.length > 0 ? { contentParts } : {}),
-    ...(tool
-      ? {
-          toolCallId: tool.callId,
-          toolOutputs: { [tool.callId]: tool.output },
-        }
-      : {}),
-    inputId: row.inputId,
-    reasoning: messageReasoning(message),
-    role,
-    ...extractToolActivity(message),
-    createdAt: row.createdAt,
-    tokenCount: row.tokenCount,
-    usage: modelTokenUsage(message),
+    ...common,
+    role: message.role,
+    content: output.parts.map(toolPartText).join(""),
+    toolCallId: message.toolCallId,
+    toolOutputs: { [message.toolCallId]: output },
   };
 }
 export function modelTokenUsage(message: ConversationMessage): DisplayMessage["usage"] {

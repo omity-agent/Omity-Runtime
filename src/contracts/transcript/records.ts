@@ -23,23 +23,38 @@ const integer = z.number().int(),
     inputTokens: integer.nonnegative().optional(),
     outputTokens: integer.nonnegative().optional(),
   }),
-  messageSchema = z.object({
-    batchSize: integer.positive().optional(),
-    content: z.string(),
-    contentParts: z.array(z.string()).optional(),
-    copyContent: z.string().optional(),
+  displayPartSchema = z.discriminatedUnion("type", [
+    z.object({ type: z.literal("content"), content: z.string() }),
+    z.object({ type: z.literal("reasoning"), content: z.string(), messageId: z.string() }),
+    z.object({
+      type: z.literal("tool"),
+      call: toolCallSchema,
+      key: z.string(),
+      batch: z.object({ messageId: integer.positive(), complete: z.boolean() }),
+    }),
+  ]),
+  recordSchema = z.object({
     createdAt: integer,
     id: integer.nonnegative(),
     inputId: integer.positive().nullable(),
-    reasoning: z.string(),
-    role: z.enum(["user", "system", "assistant", "tool"]),
     sourceId: z.string().optional(),
     tokenCount: integer.nonnegative().nullable().optional(),
     toolCallId: z.string().optional(),
-    toolCalls: z.array(toolCallSchema),
     toolOutputs: z.record(z.string(), toolOutputSnapshotSchema).optional(),
     usage: tokenUsageSchema.optional(),
+    batchSize: integer.positive().optional(),
   }),
+  textRecord = recordSchema.extend({ content: z.string() }),
+  messageSchema = z.discriminatedUnion("role", [
+    recordSchema.extend({
+      role: z.literal("assistant"),
+      content: z.union([z.string(), z.array(displayPartSchema)]),
+      copyContent: z.string().optional(),
+    }),
+    textRecord.extend({ role: z.literal("user") }),
+    textRecord.extend({ role: z.literal("system") }),
+    textRecord.extend({ role: z.literal("tool") }),
+  ]),
   queueSchema = z.object({
     content: z.string(),
     error: errorDetailsSchema.nullable(),
@@ -65,6 +80,7 @@ export const transcriptResponseSchema = z.object({
   reasoningTranslations: z.array(reasoningTranslationSchema),
   transcriptRevision: integer.nonnegative(),
 });
+export type DisplayPart = z.infer<typeof displayPartSchema>;
 export type DisplayMessage = z.infer<typeof messageSchema>;
 export type DisplayToolCall = z.infer<typeof toolCallSchema>;
 export type ReasoningTranslation = z.infer<typeof reasoningTranslationSchema>;

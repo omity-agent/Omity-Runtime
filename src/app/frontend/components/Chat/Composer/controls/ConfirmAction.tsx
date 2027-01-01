@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
 import { uiBehavior } from "../../../../presentation/preferences";
-import { reportPromiseErrors } from "../../../../services/errors";
+import { usePendingAction } from "../../../../services/drafts/useFormSubmission";
 import { IconButton } from "../../../ui";
 const armed = css({
     _enabled: {
@@ -31,7 +31,7 @@ export function ConfirmAction({
 }) {
   const { t } = useTranslation("conversation"),
     [confirming, setConfirming] = useState(false),
-    [busy, setBusy] = useState(false);
+    { pending: busy, start } = usePendingAction(onConfirm);
   useEffect(() => {
     if (!confirming) {
       return undefined;
@@ -52,8 +52,8 @@ export function ConfirmAction({
         return;
       }
       setConfirming(false);
-      reportPromiseErrors(runConfirmedAction(onConfirm, setBusy));
-    }, [busy, confirming, onConfirm]),
+      start();
+    }, [busy, confirming, start]),
     resetConfirmation = useCallback(() => setConfirming(false), []),
     description = busy ? t("working") : confirming ? confirmation : label;
   return (
@@ -71,12 +71,4 @@ export function ConfirmAction({
       {busy ? <LoaderCircle aria-hidden className={busyIcon} size={16} /> : children}
     </IconButton>
   );
-}
-async function runConfirmedAction(action: () => Promise<void>, setBusy: (busy: boolean) => void) {
-  setBusy(true);
-  try {
-    await action();
-  } finally {
-    setBusy(false);
-  }
 }

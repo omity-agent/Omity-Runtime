@@ -1,8 +1,9 @@
+import { compactStream } from "../../../../contracts/transcript/compactStream";
 import type {
   TranscriptResponse,
   TranscriptSnapshot,
 } from "../../../../contracts/transcript/records";
-import { localize } from "../../i18n";
+import { browserI18n, localize } from "../../i18n";
 import { buildTimeline, type DisplayEvent, type TimelineMessage } from "../../timeline";
 export interface TranscriptData extends TranscriptSnapshot {
   view: TimelineMessage[];
@@ -29,7 +30,7 @@ export class TranscriptBuffer {
   needsSnapshot(current?: TranscriptData) {
     return !current || current.transcriptRevision < this.target;
   }
-  apply(current?: TranscriptData, response?: TranscriptResponse): TranscriptData | undefined {
+  reconcile(current?: TranscriptData, response?: TranscriptResponse): TranscriptData | undefined {
     const snapshot =
       response && (!current || response.transcriptRevision > current.transcriptRevision)
         ? restore(response, current)
@@ -49,7 +50,10 @@ export class TranscriptBuffer {
     }
     const updated = {
         ...snapshot,
-        events: accepted.length > 0 ? [...snapshot.events, ...accepted] : snapshot.events,
+        events:
+          accepted.length > 0
+            ? compactStream(accepted, browserI18n.getFixedT(null, "diagnostics"), snapshot.events)
+            : snapshot.events,
         transcriptRevision: revision,
       },
       view = buildTimeline(updated);

@@ -9,9 +9,7 @@ export function prependInstructions(messages: DisplayMessage[], instructions?: s
       createdAt: 0,
       id: 0,
       inputId: null,
-      reasoning: "",
       role: "system" as const,
-      toolCalls: [],
     },
     ...messages,
   ];

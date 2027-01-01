@@ -59,7 +59,7 @@ function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: n
         const response = await loadTranscript(sessionId, signal, read()?.transcriptRevision);
         if (!signal.aborted) {
           queryClient.setQueryData<TranscriptData>(key, (current) =>
-            buffer.apply(current, response),
+            buffer.reconcile(current, response),
           );
         }
       },
@@ -87,7 +87,7 @@ function followTranscript(queryClient: QueryClient, sessionId: string, waitMs: n
     },
     frame = onNextFrame(() => {
       const current = read(),
-        next = buffer.apply(current);
+        next = buffer.reconcile(current);
       if (next !== current) {
         queryClient.setQueryData(key, next);
       }

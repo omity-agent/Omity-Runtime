@@ -21,9 +21,11 @@ export function toolTimelinePart(
   key: string,
   initial: "pending" | "streaming",
   lifecycle: ToolStates,
+  batch?: Extract<TimelinePart, { type: "tool" }>["batch"],
 ): Extract<TimelinePart, { type: "tool" }> {
   const state = lifecycle.get(call.id),
     part = {
+      batch,
       call,
       key,
       type: "tool" as const,

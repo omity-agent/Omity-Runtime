@@ -1,26 +1,17 @@
-import type { TimelineMessage } from "../../../timeline";
+import { type ComponentProps, memo } from "react";
+
 import { Body } from "../../Transcript/Body";
 import { CopyButton } from "./CopyButton";
 import { ForkButton } from "./ForkButton";
 import { messageRow } from "./messageRow";
-export function Message({
+function MessageRow({
   canFork,
   emphasized,
   item,
-  latestReasoningIndex,
-  latestToolIndex,
-  onCancelTool,
-  partIndex,
-}: {
-  canFork: boolean;
-  emphasized: boolean;
-  item: TimelineMessage;
-  latestReasoningIndex?: number;
-  latestToolIndex?: number;
-  onCancelTool?: (toolCallId: string) => Promise<void>;
-  partIndex?: number;
-}) {
+  ...body
+}: ComponentProps<typeof Body> & { canFork: boolean; emphasized: boolean }) {
   const { role } = item,
+    { partIndex } = body,
     first = partIndex === undefined || partIndex === 0,
     last = partIndex === undefined || partIndex === item.parts.length - 1,
     copyable = role === "user" || role === "system",
@@ -29,13 +20,7 @@ export function Message({
     <article className={classes.root}>
       <div className={classes.inner} data-last={last}>
         <div className={classes.content} data-first={first}>
-          <Body
-            item={item}
-            latestReasoningIndex={latestReasoningIndex}
-            latestToolIndex={latestToolIndex}
-            onCancelTool={onCancelTool}
-            partIndex={partIndex}
-          />
+          <Body item={item} {...body} />
         </div>
         {first && (canFork || copyable) ? (
           <div className={classes.actions}>
@@ -56,3 +41,4 @@ export function Message({
     </article>
   );
 }
+export const Message = memo(MessageRow);

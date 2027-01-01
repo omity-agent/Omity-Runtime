@@ -4,11 +4,10 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 import CodeMirror from "@uiw/react-codemirror";
-import { useLayoutEffect, useMemo, useReducer } from "react";
+import { useLayoutEffect, useState } from "react";
 import { token } from "styled-system/tokens";
 
-import type { InputDirection } from "./candidateBrowsing";
-import { EditorHandlerStore, editorInteractions } from "./interactions";
+import { type EditorHandlers, editorInteractions } from "./interactions";
 import { editorFrame, editorTheme } from "./presentation";
 import { markdownSyntax } from "./syntax";
 const basicSetup = {
@@ -18,46 +17,19 @@ const basicSetup = {
   highlightActiveLineGutter: true,
   lineNumbers: true,
 };
-export function MarkdownEditor({
-  disabled,
-  label,
-  onChange,
-  onPasteFiles,
-  onNavigate,
-  onSubmit,
-  placeholder,
-  value,
-}: {
-  disabled: boolean;
+interface EditorProps extends EditorHandlers {
   label?: string;
-  onChange: (value: string) => void;
-  onPasteFiles?: (files: File[]) => string | undefined;
-  onNavigate?: (direction: InputDirection) => string | undefined;
-  onSubmit: () => void;
   placeholder: string;
   value: string;
-}) {
-  const [handlers] = useReducer(
-    (current: EditorHandlerStore) => current,
-    undefined,
-    () =>
-      new EditorHandlerStore({
-        disabled,
-        onNavigate,
-        onPasteFiles,
-        onSubmit,
-      }),
-  );
-  useLayoutEffect(() => {
-    handlers.update({
-      disabled,
-      onNavigate,
-      onPasteFiles,
-      onSubmit,
-    });
-  }, [disabled, handlers, onNavigate, onPasteFiles, onSubmit]);
-  const extensions = useMemo(
-    () => [
+}
+
+function createEditorBindings(handlers: EditorHandlers) {
+  return {
+    update(next: EditorHandlers) {
+      handlers = next;
+    },
+    onChange: (text: string) => handlers.onChange(text),
+    extensions: [
       markdown(),
       EditorState.tabSize.of(2),
       indentUnit.of("  "),
@@ -72,19 +44,26 @@ export function MarkdownEditor({
       }),
       markdownSyntax,
       editorTheme,
-      ...editorInteractions(handlers.read),
+      ...editorInteractions(() => handlers),
     ],
-    [handlers],
-  );
+  };
+}
+
+export function MarkdownEditor(props: EditorProps) {
+  const { disabled, label, placeholder, value } = props,
+    [bindings] = useState(() => createEditorBindings(props));
+  useLayoutEffect(() => {
+    bindings.update(props);
+  }, [bindings, props]);
   return (
     <div className={editorFrame} data-disabled={disabled ? "" : undefined}>
       <CodeMirror
         aria-label={label ?? placeholder}
         basicSetup={basicSetup}
         editable={!disabled}
-        extensions={extensions}
+        extensions={bindings.extensions}
         indentWithTab
-        onChange={onChange}
+        onChange={bindings.onChange}
         placeholder={placeholder}
         readOnly={disabled}
         theme="none"

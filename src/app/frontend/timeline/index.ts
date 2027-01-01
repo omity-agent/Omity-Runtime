@@ -2,10 +2,8 @@ import type { TranscriptSnapshot } from "../../../contracts/transcript/records";
 import { projectPersistedHistory } from "./build/persisted";
 import { syntheticMessage } from "./build/synthetic";
 import { joinTimeline } from "./grouping";
-import type { DisplayEvent, ReasoningTranslation, TimelineMessage } from "./projection";
+import type { DisplayEvent, TimelineMessage } from "./projection";
 import { streamTimelineMessages } from "./streamEvents";
-import type { ToolCallIndex } from "./tool/correlation";
-import type { ToolStates } from "./tool/lifecycle";
 export type {
   DisplayEvent,
   TokenUsage,
@@ -15,85 +13,42 @@ export type {
   ToolCallPhase,
 } from "./projection";
 export { canCancelToolCall } from "./projection";
-export function buildTimeline({
-  events,
-  messages,
-  queue,
-  reasoningTranslations,
-}: TranscriptSnapshot): TimelineMessage[] {
-  const { calls, history, inputs, lifecycle, sources } = projectPersistedHistory(
-      messages,
-      events,
-      reasoningTranslations,
-    ),
-    queuedUsers = new Map(
-      queue
-        .filter(
-          (item) => item.content.length > 0 && item.userMessageId == null && !inputs.has(item.id),
-        )
-        .map(
-          (item) =>
-            [
-              item.id,
-              {
-                ...syntheticMessage("user", item.content, `queue-${item.id.toString()}`),
-                queuedInputId: item.id,
-              },
-            ] as const,
-        ),
-    ),
-    activeQueueIds = new Set(
-      queue
-        .filter(
-          (item) =>
-            item.userMessageId !== null && (item.status === "running" || item.status === "paused"),
-        )
-        .map((item) => item.id),
-    ),
-    liveEvents = events.filter(
-      (event) =>
-        (event.kind === "user_appended" && queuedUsers.has(event.inputId)) ||
-        (activeQueueIds.has(event.inputId) &&
-          (event.kind === "tool_call_delta" || !sources.has(event.messageId))),
-    ),
-    live = timelineTail(liveEvents, queuedUsers, lifecycle, calls, reasoningTranslations);
-  return joinTimeline(history, live);
-}
-function timelineTail(
-  events: DisplayEvent[],
-  pending: Map<number, TimelineMessage>,
-  lifecycle: ToolStates,
-  persistedToolCalls: ToolCallIndex,
-  reasoningTranslations: ReasoningTranslation[],
-) {
-  const result: TimelineMessage[] = [];
+export function buildTimeline({ events, messages, queue }: TranscriptSnapshot): TimelineMessage[] {
+  const { calls, history, inputs, lifecycle, sources } = projectPersistedHistory(messages, events),
+    pending = new Map<number, TimelineMessage>(),
+    active = new Set<number>();
+  for (const { id, content, userMessageId, status } of queue) {
+    if (content && userMessageId == null && !inputs.has(id)) {
+      pending.set(id, {
+        ...syntheticMessage("user", content, `queue-${id.toString()}`),
+        queuedInputId: id,
+      });
+    }
+    if (userMessageId !== null && (status === "running" || status === "paused")) active.add(id);
+  }
+  const tail: TimelineMessage[] = [];
   let stream: DisplayEvent[] = [];
-  const flushStream = () => {
-    result.push(
-      ...streamTimelineMessages(stream, lifecycle, reasoningTranslations).flatMap((message) => {
-        const parts = message.parts.filter(
-          (part) => part.type !== "tool" || !persistedToolCalls.has(part.call),
-        );
-        return parts.length > 0 ? [{ ...message, parts }] : [];
-      }),
-    );
+  function flush() {
+    if (!stream.length) return;
+    tail.push(...streamTimelineMessages(stream, lifecycle, calls));
     stream = [];
-  };
+  }
   for (const event of events) {
     if (event.kind === "user_appended") {
-      const message = pending.get(event.inputId);
-      if (message) {
-        flushStream();
-        result.push(message);
+      const user = pending.get(event.inputId);
+      if (user) {
+        flush();
+        tail.push(user);
         pending.delete(event.inputId);
       }
-    } else {
+    } else if (
+      active.has(event.inputId) &&
+      (event.kind === "tool_call_delta" || !sources.has(event.messageId))
+    ) {
       stream.push(event);
     }
   }
-  flushStream();
-  for (const message of pending.values()) {
-    result.push({ ...message, pending: true });
-  }
-  return result;
+  flush();
+  for (const user of pending.values()) tail.push({ ...user, pending: true });
+  return joinTimeline(history, tail);
 }

@@ -11,15 +11,14 @@ interface FooterSnapshot {
 type Geometry = Pick<VirtualizerHandle, "getItemSize" | "scrollSize" | "viewportSize">;
 export class ReadingAnchor {
   private readonly following = new BottomFollower();
-  private footers: FooterSnapshot[] = [];
+  private footers = new Map<HTMLElement, FooterSnapshot>();
   private pending?: FooterSnapshot;
   private previousTop: number;
   constructor(
     private readonly viewport: HTMLElement,
     private readonly content: HTMLElement,
     private readonly geometry: Geometry,
-    private readonly details: Iterable<HTMLElement>,
-    private readonly onLayout: () => void,
+    private readonly details: ReadonlySet<HTMLElement>,
     private readonly onJump: () => void,
   ) {
     this.previousTop = viewport.scrollTop;
@@ -27,48 +26,55 @@ export class ReadingAnchor {
   observe() {
     return this.following.observe(this.viewport);
   }
-  capture() {
+  capture(detectResize = false) {
+    if (this.details.size === 0) {
+      this.previousTop = this.viewport.scrollTop;
+      this.footers.clear();
+      return;
+    }
     const bounds = this.viewport.getBoundingClientRect(),
-      footers: FooterSnapshot[] = [];
+      footers = new Map<HTMLElement, FooterSnapshot>();
     for (const element of this.details) {
-      const { bottom, height, top } = element.getBoundingClientRect();
+      const { bottom, height, top } = element.getBoundingClientRect(),
+        previous = detectResize && this.footers.get(element);
+      if (
+        previous &&
+        previous.height !== height &&
+        (!this.pending || previous.bottom > this.pending.bottom)
+      ) {
+        this.pending = previous;
+      }
       if (top < bounds.bottom && bottom > bounds.top) {
-        footers.push({ bottom: bottom - bounds.top, element, height });
+        footers.set(element, { bottom: bottom - bounds.top, element, height });
       }
     }
-    this.previousTop = this.viewport.scrollTop;
-    this.footers = footers.toSorted((left, right) => left.bottom - right.bottom);
+    if (!this.pending) {
+      this.previousTop = this.viewport.scrollTop;
+      this.footers = footers;
+    }
   }
   stabilize() {
     const { content, viewport } = this;
     content.style.translate = "";
-    this.pending ??= this.footers.findLast(
-      ({ element, height }) =>
-        element.isConnected && element.getBoundingClientRect().height !== height,
-    );
+    if (!this.pending) this.capture(true);
     if (this.pending?.element.isConnected) {
       const { element, bottom } = this.pending,
         row = element.closest<HTMLElement>("[data-transcript-index]");
       if (!row) {
         throw new Error(localize("diagnostics:transcript.virtualRowMissing"));
       }
-      const measureDelta = () =>
+      const delta =
         element.getBoundingClientRect().bottom - viewport.getBoundingClientRect().top - bottom;
       if (!this.isMeasured(row)) {
-        content.style.translate = `0 ${(-measureDelta()).toString()}px`;
+        content.style.translate = `0 ${(-delta).toString()}px`;
         return;
       }
-      this.onLayout();
-      const delta = measureDelta();
-      if (delta !== 0) {
-        viewport.scrollTop += delta;
-      }
+      if (delta !== 0) viewport.scrollTop += delta;
     } else {
       const top = viewport.scrollTop;
       this.following.align(viewport);
-      if (viewport.scrollTop - top > transcriptWindow.bufferSize) {
-        this.onJump();
-      }
+      if (viewport.scrollTop - top > transcriptWindow.bufferSize) this.onJump();
+      if (!this.pending && top === viewport.scrollTop) return;
     }
     this.pending = undefined;
     this.capture();
@@ -76,13 +82,9 @@ export class ReadingAnchor {
   scroll() {
     const userIntent = this.following.consumeUserIntent();
     this.following.update(this.viewport);
-    if (this.viewport.scrollTop === this.previousTop) {
-      return { changed: false, userIntent };
-    }
-    if (userIntent) {
-      this.release();
-    }
-    return { changed: true, userIntent };
+    if (!userIntent || this.viewport.scrollTop === this.previousTop) return false;
+    this.release();
+    return true;
   }
   release() {
     this.pending = undefined;

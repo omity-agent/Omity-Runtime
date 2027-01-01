@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { css, cx } from "styled-system/css";
 
@@ -10,32 +10,22 @@ const button = css({
   borderWidth: "0",
   flexShrink: 0,
 });
-export function CopyButton({ className, value }: { className?: string; value: string }) {
+function CopyAction({ className, value }: { className?: string; value: string }) {
   const { t } = useTranslation("conversation"),
-    [copied, setCopied] = useState(false),
-    resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      if (resetTimer.current) {
-        clearTimeout(resetTimer.current);
-      }
-    },
-    [],
-  );
-  const handleCopy = useCallback(() => {
-      const copy = async () => {
+    [copied, setCopied] = useState(0),
+    label = t(copied ? "copied" : "copy"),
+    handleCopy = useCallback(() => {
+      async function copy() {
         await navigator.clipboard.writeText(value);
-        setCopied(true);
-        if (resetTimer.current) {
-          clearTimeout(resetTimer.current);
-        }
-        resetTimer.current = setTimeout(() => {
-          setCopied(false);
-        }, uiBehavior.copyFeedbackMs);
-      };
+        setCopied((count) => count + 1);
+      }
       reportPromiseErrors(copy());
-    }, [setCopied, value]),
-    label = t(copied ? "copied" : "copy");
+    }, [setCopied, value]);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timeout = setTimeout(() => setCopied(0), uiBehavior.copyFeedbackMs);
+    return () => clearTimeout(timeout);
+  }, [copied]);
   return (
     <IconButton
       aria-label={label}
@@ -50,3 +40,4 @@ export function CopyButton({ className, value }: { className?: string; value: st
     </IconButton>
   );
 }
+export const CopyButton = memo(CopyAction);

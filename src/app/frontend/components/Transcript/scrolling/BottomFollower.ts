@@ -7,9 +7,6 @@ export class BottomFollower {
   private following = true;
   private previousTop = 0;
   private userIntent = false;
-  get isFollowing() {
-    return this.following;
-  }
   consumeUserIntent() {
     const intent = this.userIntent;
     this.userIntent = false;
@@ -26,7 +23,7 @@ export class BottomFollower {
     this.previousTop = element.scrollTop;
   }
   update(element: ScrollViewport) {
-    const { scrollTop, scrollHeight, clientHeight } = element;
+    const { scrollTop } = element;
     if (this.dragging && scrollTop !== this.previousTop) {
       this.direction = Math.sign(scrollTop - this.previousTop);
       this.following = false;
@@ -34,7 +31,7 @@ export class BottomFollower {
     if (
       !this.dragging &&
       this.direction > 0 &&
-      scrollHeight - clientHeight - scrollTop <= transcriptWindow.followThreshold
+      element.scrollHeight - element.clientHeight - scrollTop <= transcriptWindow.followThreshold
     ) {
       this.following = true;
     }

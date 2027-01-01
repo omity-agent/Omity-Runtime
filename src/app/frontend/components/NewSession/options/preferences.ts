@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
-import type { SessionPreparation } from "../../../../../contracts/composition/preparation";
 import { type CapabilityOption, sessionOptionsSchema } from "../../../../../contracts/results";
 import {
   changePromptSelection,
@@ -8,96 +8,109 @@ import {
 } from "../../../../../domain/settings/promptSelection";
 import { request } from "../../../services/httpTransport";
 import type { useNewSessionDraft } from "../../../services/preparation/editorState";
+
 export type { CapabilityOption } from "../../../../../contracts/results";
-async function readSessionOptions(profile?: string, signal?: AbortSignal) {
-  return request("/api/session-options", sessionOptionsSchema, {
-    method: "GET",
-    query: profile === undefined ? undefined : new URLSearchParams({ profile }),
-    signal,
-  });
+
+type Preferences = Pick<ReturnType<typeof useNewSessionDraft>, "draft" | "loading" | "update">;
+
+function withEnabled(option: CapabilityOption, enable = option.enable) {
+  return enable === option.enable ? option : { ...option, enable };
 }
-function resolveCapabilities(options: CapabilityOption[], overrides?: Record<string, boolean>) {
-  return options.map((option) => ({
-    ...option,
-    enable: overrides?.[option.id] ?? option.enable,
-  }));
-}
-function resolveSelectedOptions(
-  options: CapabilityOption[],
-  ids: string[] | undefined,
-  enable: boolean,
+
+function useCapabilityGroup(
+  { draft, update }: Preferences,
+  key: "builtInOverrides" | "hookOverrides" | "mcpOverrides",
+  available?: CapabilityOption[],
 ) {
-  const selected = new Set(ids);
-  return options.map((option) => (selected.has(option.id) ? { ...option, enable } : option));
+  const values = draft[key],
+    options = useMemo(
+      () => (available ?? []).map((option) => withEnabled(option, values?.[option.id])),
+      [available, values],
+    );
+  return {
+    options,
+    onChange: (id: string, enable: boolean) =>
+      update((current) => ({ [key]: { ...current[key], [id]: enable } })),
+    overrides: () => Object.fromEntries(options.map(({ id, enable }) => [id, enable])),
+  };
 }
-export function useSessionPreferences({
-  draft,
-  loading,
-  update,
-}: Pick<ReturnType<typeof useNewSessionDraft>, "draft" | "loading" | "update">) {
-  const { profile, promptSelection } = draft,
-    query = useQuery({
+
+function usePromptGroup(
+  { draft, update }: Preferences,
+  key: keyof PromptSelection,
+  available?: CapabilityOption[],
+) {
+  const ids = draft.promptSelection?.[key],
+    active = key === "enabledSkills",
+    options = useMemo(() => {
+      const selected = new Set(ids);
+      return (available ?? []).map((option) =>
+        selected.has(option.id) ? withEnabled(option, active) : option,
+      );
+    }, [active, available, ids]);
+  return {
+    options,
+    onChange: (id: string, enable: boolean) =>
+      update((current) => ({
+        promptSelection: changePromptSelection(current.promptSelection, key, id, enable === active),
+      })),
+    selected: () => options.filter(({ enable }) => enable === active).map(({ id }) => id),
+  };
+}
+
+export function useSessionPreferences(preparation: Preferences) {
+  const { draft, loading, update } = preparation,
+    { profile } = draft,
+    { data, error, isSuccess, isFetching, refetch } = useQuery({
       enabled: !loading,
-      queryFn: ({ signal }) => readSessionOptions(profile, signal),
+      queryFn: ({ signal }) =>
+        request("/api/session-options", sessionOptionsSchema, {
+          method: "GET",
+          query: profile === undefined ? undefined : new URLSearchParams({ profile }),
+          signal,
+        }),
       queryKey: ["sessionOptions", profile ?? null],
     }),
-    builtInTools = resolveCapabilities(query.data?.builtInTools ?? [], draft.builtInOverrides),
-    hooks = resolveCapabilities(query.data?.hooks ?? [], draft.hookOverrides),
-    mcpServers = resolveCapabilities(query.data?.mcpServers ?? [], draft.mcpOverrides),
-    prompts = resolveSelectedOptions(
-      query.data?.prompts ?? [],
-      promptSelection?.disabledPrompts,
-      false,
-    ),
-    skills = resolveSelectedOptions(query.data?.skills ?? [], promptSelection?.enabledSkills, true),
+    ready = !loading && isSuccess && !isFetching,
     modelInput = (key: "models" | "reasoningEfforts" | "verbosities", configured?: string) => ({
       onChange: (value: string) =>
         update((current) => ({ [key]: { ...current[key], [profile ?? ""]: value } })),
       value: draft[key]?.[profile ?? ""] ?? configured ?? "",
     }),
-    model = modelInput("models", query.data?.model),
-    ready = !loading && query.isSuccess && !query.isFetching,
-    changeCapability = (
-      kind: keyof Pick<SessionPreparation, "builtInOverrides" | "hookOverrides" | "mcpOverrides">,
-      id: string,
-      enable: boolean,
-    ) => update((current) => ({ [kind]: { ...current[kind], [id]: enable } })),
-    changeSelection = (key: keyof PromptSelection, id: string, selected: boolean) =>
-      update((current) => ({
-        promptSelection: changePromptSelection(current.promptSelection, key, id, selected),
-      })),
-    handleBuiltInChange = (id: string, enable: boolean) =>
-      changeCapability("builtInOverrides", id, enable),
-    handleHookChange = (id: string, enable: boolean) =>
-      changeCapability("hookOverrides", id, enable),
-    handleServerChange = (id: string, enable: boolean) =>
-      changeCapability("mcpOverrides", id, enable);
+    model = modelInput("models", data?.model),
+    reasoningEffort = modelInput("reasoningEfforts", data?.reasoningEffort),
+    verbosity = modelInput("verbosities", data?.verbosity),
+    builtInTools = useCapabilityGroup(preparation, "builtInOverrides", data?.builtInTools),
+    hooks = useCapabilityGroup(preparation, "hookOverrides", data?.hooks),
+    mcpServers = useCapabilityGroup(preparation, "mcpOverrides", data?.mcpServers),
+    prompts = usePromptGroup(preparation, "disabledPrompts", data?.prompts),
+    skills = usePromptGroup(preparation, "enabledSkills", data?.skills);
   return {
-    builtInOverrides: Object.fromEntries(builtInTools.map(({ id, enable }) => [id, enable])),
     builtInTools,
-    error: query.error,
-    handleBuiltInChange,
-    handleHookChange,
-    handlePromptChange: (id: string, enable: boolean) =>
-      changeSelection("disabledPrompts", id, !enable),
-    handleServerChange,
-    handleSkillChange: (id: string, enable: boolean) =>
-      changeSelection("enabledSkills", id, enable),
-    hookOverrides: Object.fromEntries(hooks.map(({ id, enable }) => [id, enable])),
     hooks,
-    mcpOverrides: Object.fromEntries(mcpServers.map(({ id, enable }) => [id, enable])),
     mcpServers,
-    model,
-    promptSelection: {
-      disabledPrompts: prompts.filter(({ enable }) => !enable).map(({ id }) => id),
-      enabledSkills: skills.filter(({ enable }) => enable).map(({ id }) => id),
-    },
     prompts,
-    ready,
-    reasoningEffort: modelInput("reasoningEfforts", query.data?.reasoningEffort),
-    reload: () => query.refetch(),
     skills,
+    model,
+    reasoningEffort,
+    verbosity,
+    error,
+    ready,
+    reload: refetch,
     valid: ready && model.value.trim().length > 0,
-    verbosity: modelInput("verbosities", query.data?.verbosity),
+    submission() {
+      return {
+        builtInOverrides: builtInTools.overrides(),
+        hookOverrides: hooks.overrides(),
+        mcpOverrides: mcpServers.overrides(),
+        model: model.value.trim(),
+        promptSelection: {
+          disabledPrompts: prompts.selected(),
+          enabledSkills: skills.selected(),
+        },
+        reasoningEffort: reasoningEffort.value,
+        verbosity: verbosity.value,
+      };
+    },
   };
 }

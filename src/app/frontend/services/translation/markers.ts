@@ -2,96 +2,44 @@ import { localize } from "../../i18n";
 import { lineBreakPattern } from "../../lineBreaks";
 const markerPattern =
   /(?:[{[<(@%]+[\t\p{Zs}]*)?lnbrk[\t\p{Zs}]*[-_:./\\]*[\t\p{Zs}]*(?<index>\d+)(?:[\t\p{Zs}]*[}\]>)@%]+)?/giu;
-interface LineBreakMarker {
-  index: number;
-  token: string;
+function marker(index: number) {
+  return ` {{lnbrk_${index.toString()}}} `;
 }
-interface MarkerMatch {
-  end: number;
-  index: number;
-  start: number;
+function markerId(match: RegExpExecArray) {
+  return Number(match.groups?.["index"]);
 }
 export function encodeTranslationLineBreaks(source: string) {
-  const lineBreakCount = source.match(lineBreakPattern)?.length ?? 0,
-    firstIndex = availableMarkerIndex(source, lineBreakCount),
-    markers: LineBreakMarker[] = [],
-    encoded = source.replaceAll(lineBreakPattern, () => {
-      const index = firstIndex + markers.length,
-        token = ` {{lnbrk_${index.toString()}}} `;
-      markers.push({ index, token });
-      return token;
-    });
-  return {
-    encoded,
-    restore: (translated: string) => restoreLineBreaks(translated, markers),
-  };
-}
-function availableMarkerIndex(source: string, markerCount: number) {
-  const occupied = new Set(markerMatches(source).map((marker) => marker.index));
-  for (let firstIndex = 0; Number.isSafeInteger(firstIndex + markerCount - 1); firstIndex += 1) {
-    let available = true;
-    for (let offset = 0; offset < markerCount; offset += 1) {
-      if (occupied.has(firstIndex + offset)) {
-        available = false;
-        break;
-      }
-    }
-    if (available) {
-      return firstIndex;
-    }
-  }
-  throw new Error(localize("translation:markerGenerationFailed"));
-}
-function markerMatches(value: string): MarkerMatch[] {
-  return [...value.matchAll(markerPattern)].flatMap((match) => {
-    const index = Number(match.groups?.["index"]);
-    if (!Number.isSafeInteger(index)) {
-      return [];
-    }
-    return [{ end: match.index + match[0].length, index, start: match.index }];
+  const occupied = new Set([...source.matchAll(markerPattern)].map(markerId)),
+    generated = new Set<number>();
+  let next = 0;
+  const encoded = source.replaceAll(lineBreakPattern, () => {
+    while (occupied.has(next)) next += 1;
+    generated.add(next);
+    return marker(next++);
   });
+  return { encoded, restore: (translated: string) => restoreLineBreaks(translated, generated) };
 }
-function restoreLineBreaks(translated: string, markers: LineBreakMarker[]) {
-  const matchesByIndex = Map.groupBy(markerMatches(translated), (match) => match.index),
-    missing: LineBreakMarker[] = [],
-    matches = markers.flatMap((marker) => {
-      const found = matchesByIndex.get(marker.index) ?? [];
-      if (found.length === 0) {
-        missing.push(marker);
-        return [];
-      }
-      if (found.length > 1) {
-        throw new Error(
-          localize("translation:duplicateMarker", {
-            marker: marker.token,
-          }),
-        );
-      }
-      return { marker, match: found[0]! };
-    });
-  if (missing.length > 0) {
-    console.warn(localize("translation:markerMissing"), {
-      markers: missing.map((marker) => marker.token),
-    });
-  }
-  for (let index = 1; index < matches.length; index += 1) {
-    if (matches[index]!.match.start < matches[index - 1]!.match.end) {
-      throw new Error(
-        localize("translation:markerOrderInvalid", {
-          marker: matches[index]!.marker.token,
-        }),
-      );
-    }
-  }
+function restoreLineBreaks(text: string, generated: ReadonlySet<number>) {
+  const missing = new Set(generated);
   let cursor = 0,
-    restored = "";
-  for (const { match } of matches) {
-    const start = isHorizontalSpace(translated[match.start - 1]) ? match.start - 1 : match.start,
-      end = isHorizontalSpace(translated[match.end]) ? match.end + 1 : match.end;
-    restored += `${translated.slice(cursor, Math.max(cursor, start))}\n`;
-    cursor = end;
+    previous = -1,
+    result = "";
+  for (const match of text.matchAll(markerPattern)) {
+    const index = markerId(match);
+    if (!generated.has(index)) continue;
+    if (!missing.delete(index))
+      throw new Error(localize("translation:duplicateMarker", { marker: marker(index) }));
+    if (index < previous)
+      throw new Error(localize("translation:markerOrderInvalid", { marker: marker(index) }));
+    previous = index;
+    const start = match.index - Number(isHorizontalSpace(text[match.index - 1])),
+      end = match.index + match[0].length;
+    result += text.slice(cursor, Math.max(cursor, start)) + "\n";
+    cursor = end + Number(isHorizontalSpace(text[end]));
   }
-  return restored + translated.slice(cursor);
+  if (missing.size)
+    console.warn(localize("translation:markerMissing"), { markers: [...missing].map(marker) });
+  return result + text.slice(cursor);
 }
 function isHorizontalSpace(value: string | undefined) {
   return value !== undefined && /[\t\p{Zs}]/u.test(value);

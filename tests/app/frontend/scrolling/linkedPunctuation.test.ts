@@ -1,13 +1,12 @@
 import { afterAll, expect, test } from "bun:test";
-import { resolve } from "node:path";
 
-import { expect as browserExpect } from "playwright/test";
+import { expect as browserExpect, type Page } from "playwright/test";
 
 import { createCodeHighlighter } from "../../../../src/app/frontend/components/HighlightedCode/background/tokenization";
 import { fileLinkProbeBody } from "../../../../src/contracts/commands";
 import type { FilePathMatch } from "../../../../src/contracts/fileLinks";
-import { browserFixture, settleLayout } from "./browserSession";
-const session = browserFixture({ entrypoint: resolve(import.meta.dir, "streamingPage.html") }),
+import { settleLayout, streamingFixture } from "./browserSession";
+const session = streamingFixture(),
   paths = [
     String.raw`crates\protocol\src\archive\measure.rs`,
     String.raw`crates\frontend\build_support\emission.rs`,
@@ -17,6 +16,13 @@ const session = browserFixture({ entrypoint: resolve(import.meta.dir, "streaming
   command = `command: Get-Content -LiteralPath ${paths.join(", ")} -Raw`,
   highlighter = createCodeHighlighter();
 afterAll(() => highlighter.release("linked-punctuation"));
+function fileMatch(path: string, start = 0): FilePathMatch {
+  return { kind: "file", path, position: { end: start + path.length, start } };
+}
+async function renderLinked(page: Page, frame: Parameters<Window["renderLinkedFrame"]>[0]) {
+  await page.evaluate((value) => globalThis.window.renderLinkedFrame(value), frame);
+  await settleLayout(page);
+}
 test("linked code preserves punctuation through streaming and syntax retokenization", async () => {
   await using page = await session.open("append");
   const diagnostics: string[] = [];
@@ -29,27 +35,10 @@ test("linked code preserves punctuation through streaming and syntax retokenizat
   for (let revision = 0; revision < 12; revision += 1) {
     const code = command + " ".repeat(revision),
       language = revision % 2 === 0 ? "yaml" : "powershell",
-      matches: FilePathMatch[] = paths.map((path) => {
-        const start = code.indexOf(path);
-        return {
-          kind: "file",
-          path,
-          position: { end: start + path.length, start },
-        };
-      }),
-      result = await highlighter.highlight({
-        code,
-        language,
-        streamId: "linked-punctuation",
-      });
+      matches = paths.map((path) => fileMatch(path, code.indexOf(path))),
+      result = await highlighter.highlight({ code, language, streamId: "linked-punctuation" });
     for (const tokens of [undefined, result.lines[0]]) {
-      await page.evaluate((frame) => globalThis.window.renderLinkedFrame(frame), {
-        code,
-        language,
-        matches,
-        tokens,
-      });
-      await settleLayout(page);
+      await renderLinked(page, { code, language, matches, tokens });
       for (const selector of ["[data-controlled-line]", "[data-streamed-code] code"]) {
         const rendered = page.locator(selector);
         expect(await rendered.textContent()).toBe(code);
@@ -66,13 +55,12 @@ test("file path underlines follow each syntax fragment's text color", async () =
       { style: { color: "var(--colors-syntax-string)" }, text: "src/" },
       { style: { color: "var(--colors-syntax-keyword)" }, text: "feature.ts" },
     ];
-  await page.evaluate((frame) => globalThis.window.renderLinkedFrame(frame), {
+  await renderLinked(page, {
     code: path,
     language: "plaintext",
-    matches: [{ kind: "file" as const, path, position: { end: path.length, start: 0 } }],
+    matches: [fileMatch(path)],
     tokens,
   });
-  await settleLayout(page);
   const fragments = await page.locator("[data-controlled-line] button").evaluate((button) =>
     [...button.querySelectorAll("span")]
       .filter((element) => element.children.length === 0 && element.textContent)
@@ -109,9 +97,7 @@ test("link probes follow complete lines, not obsolete or unfinished text", async
     if (path === "old.ts") {
       await release.promise;
     }
-    await route.fulfill({
-      json: [{ kind: "file", path, position: { end: path.length, start: 0 } }],
-    });
+    await route.fulfill({ json: [fileMatch(path)] });
   });
   try {
     await render("old.ts\n");

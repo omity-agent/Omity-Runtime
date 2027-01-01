@@ -1,6 +1,7 @@
-import { afterAll, beforeAll } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
+import { resolve } from "node:path";
 
-import { type Browser, chromium, type Page } from "playwright";
+import { type Browser, chromium, type Locator, type Page } from "playwright";
 
 import { serveFrontend } from "../../../../scripts/frontend/bundle";
 import { regressionViewport, scrollingBrowser } from "../../../support/browserOptions";
@@ -53,35 +54,37 @@ export function browserFixture(options?: FixtureOptions) {
 }
 export async function settleLayout(page: Page) {
   await page.evaluate(async () => {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    let remaining = 4;
-    const frame = () => {
-      remaining -= 1;
-      if (remaining === 0) {
-        resolve();
-      } else {
-        requestAnimationFrame(frame);
-      }
-    };
-    requestAnimationFrame(frame);
-    await promise;
+    for (let frame = 0; frame < 4; frame += 1) await new Promise(requestAnimationFrame);
   });
 }
-export async function readScrollPositions(page: Page, expectedCount?: number) {
-  const snapshot = await page.waitForFunction((count) => {
-    const elements = [...document.querySelectorAll("#root > section, pre")];
-    if (count !== undefined && elements.length !== count) {
-      return undefined;
-    }
-    return elements.map((element) => ({
-      gap: element.scrollHeight - element.clientHeight - element.scrollTop,
-      tag: element.tagName,
-      top: element.scrollTop,
-    }));
-  }, expectedCount);
-  try {
-    return (await snapshot.jsonValue())!;
-  } finally {
-    await snapshot.dispose();
+export async function advance(page: Page, count = 1) {
+  for (let i = 0; i < count; i += 1) {
+    await page.evaluate(() => globalThis.window.scrolling.advance());
+    await settleLayout(page);
   }
+}
+export function streamingFixture() {
+  return browserFixture({ entrypoint: resolve(import.meta.dir, "streamingPage.html") });
+}
+export async function scrollGaps(page: Page, expectedCount?: number) {
+  await using snapshot = await page.waitForFunction((count) => {
+    const elements = [...document.querySelectorAll("#root > section, pre")];
+    if (count !== undefined && elements.length !== count) return undefined;
+    return elements.map((node) => node.scrollHeight - node.clientHeight - node.scrollTop);
+  }, expectedCount);
+  return (await snapshot.jsonValue())!;
+}
+export async function expectFollowing(page: Page, count?: number) {
+  const gaps = await scrollGaps(page, count);
+  expect(gaps.filter((gap) => !(gap <= 1))).toEqual([]);
+  if (count !== undefined) expect(gaps).toHaveLength(count);
+}
+export async function wheel(page: Page, delta: number) {
+  await page.mouse.wheel(0, delta);
+  await settleLayout(page);
+}
+export async function visibleBounds(locator: Locator) {
+  const bounds = await locator.boundingBox();
+  if (!bounds) throw new Error(`${locator.toString()} is not visible`);
+  return bounds;
 }

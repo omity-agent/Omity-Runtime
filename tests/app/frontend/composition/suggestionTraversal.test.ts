@@ -1,81 +1,72 @@
-import { expect, test } from "bun:test";
+import { test } from "bun:test";
 
-import { expect as browserExpect } from "playwright/test";
-import { z } from "zod";
+import type { Locator } from "playwright";
+import { expect } from "playwright/test";
 
 import {
   messageSubmissionSchema,
   sessionSubmissionSchema,
 } from "../../../../src/contracts/composition/submission";
-import { browserFixture } from "../scrolling/browserSession";
-import { emitState, fixtureSessions, nextStateId, openPreparation } from "./preparationBrowser";
-const browser = browserFixture(),
-  messages = ["earlier question", "recent question"],
-  predictions = ["next question", "another question"],
+import * as setup from "./preparationBrowser";
+
+const open = setup.preparationFixture(),
+  messages: [string, string] = ["earlier question", "recent question"],
+  predictions: [string, string] = ["next question", "another question"],
   draft = "unfinished current question";
+
+async function start(
+  fixture: Awaited<ReturnType<typeof open>>,
+  kind: string,
+  editor = fixture.editors,
+) {
+  const { page } = fixture;
+  if (kind === "session") await page.goto(`${page.url().split("#")[0]}#/sessions/history`);
+  await expect(editor).toBeEditable();
+  return editor;
+}
+
+async function move(editor: Locator, key: "ArrowUp" | "ArrowDown", expected?: string) {
+  await editor.press(key === "ArrowUp" ? "ControlOrMeta+Home" : "ControlOrMeta+End");
+  await editor.press(key);
+  if (expected !== undefined) await expect(editor).toHaveText(expected);
+}
+
 test.each(["new", "session"])(
   "%s input traverses suggestions in both directions without saving previews",
   async (kind) => {
-    const fixture = await openPreparation(browser, { messages, predictions }),
-      { errors } = fixture;
-    await using page = fixture.page;
-    if (kind === "session") {
-      await page.goto(`${page.url().split("#")[0]}#/sessions/history`);
-    }
-    const editor = page.locator(".cm-content");
-    await browserExpect(editor).toBeEditable();
+    await using fixture = await open({ messages, predictions });
+    const { page } = fixture,
+      editor = await start(fixture, kind),
+      [earlier, recent] = messages,
+      [next, another] = predictions;
     await editor.press("ArrowUp");
-    await browserExpect(editor).toHaveText(messages[1]!);
-    await editor.press("ControlOrMeta+End");
-    await editor.press("ArrowDown");
-    await browserExpect(editor.locator(".cm-placeholder")).toBeVisible();
+    await expect(editor).toHaveText(recent);
+    await move(editor, "ArrowDown");
+    await expect(editor.locator(".cm-placeholder")).toBeVisible();
     await editor.fill(draft);
-    const steps: [string, string][] = [
-      ["ArrowUp", messages[1]!],
-      ["ArrowUp", messages[0]!],
-      ["ArrowUp", messages[0]!],
-      ["ArrowDown", messages[1]!],
-      ["ArrowDown", draft],
-      ...(kind === "session"
-        ? ([
-            ["ArrowDown", predictions[0]!],
-            ["ArrowDown", predictions[1]!],
-            ["ArrowDown", predictions[1]!],
-            ["ArrowUp", predictions[0]!],
-            ["ArrowUp", draft],
-          ] satisfies [string, string][])
-        : []),
-    ];
-    for (const [key, text] of steps) {
-      await editor.press(key === "ArrowUp" ? "ControlOrMeta+Home" : "ControlOrMeta+End");
-      await editor.press(key);
-      await browserExpect(editor).toHaveText(text);
+    for (const text of [recent, earlier, earlier]) await move(editor, "ArrowUp", text);
+    for (const text of [recent, draft]) await move(editor, "ArrowDown", text);
+    if (kind === "session") {
+      for (const text of [next, another, another]) await move(editor, "ArrowDown", text);
+      for (const text of [next, draft]) await move(editor, "ArrowUp", text);
     }
-    await editor.press("ControlOrMeta+Home");
-    await editor.press("ArrowUp");
+    await move(editor, "ArrowUp");
     await page.evaluate(() => globalThis.dispatchEvent(new Event("pagehide")));
     await page.reload({ waitUntil: "networkidle" });
-    await browserExpect(editor).toHaveText(draft);
-    await editor.press("ControlOrMeta+End");
-    await editor.press("ArrowDown");
+    await expect(editor).toHaveText(draft);
+    await move(editor, "ArrowDown");
     await editor.fill("edited selection");
-    await editor.press("ControlOrMeta+Home");
-    await editor.press("ArrowUp");
-    await editor.press("ControlOrMeta+End");
-    await editor.press("ArrowDown");
-    await browserExpect(editor).toHaveText("edited selection");
-    expect(errors).toEqual([]);
+    await move(editor, "ArrowUp");
+    await move(editor, "ArrowDown", "edited selection");
   },
   30_000,
 );
+
 test("arrows preserve multiline editing and selections away from document boundaries", async () => {
-  const fixture = await openPreparation(browser, { messages, predictions }),
-    { errors } = fixture;
-  await using page = fixture.page;
-  await page.goto(`${page.url().split("#")[0]}#/sessions/history`);
-  const editor = page.locator(".cm-content"),
-    multiline = "first line\nsecond line\nlast line";
-  await browserExpect(editor).toBeEditable();
+  await using fixture = await open({ messages, predictions });
+  const editor = await start(fixture, "session"),
+    multiline = "first line\nsecond line\nlast line",
+    displayed = multiline.replaceAll("\n", "");
   await editor.fill(multiline);
   for (const keys of [
     ["ControlOrMeta+Home", "ArrowRight", "ArrowUp"],
@@ -84,93 +75,64 @@ test("arrows preserve multiline editing and selections away from document bounda
     ["ControlOrMeta+A", "ArrowDown"],
     ["ControlOrMeta+A", "ArrowUp"],
   ]) {
-    for (const key of keys) {
-      await editor.press(key);
-    }
-    await browserExpect(editor).toHaveText(multiline.replaceAll("\n", ""));
+    for (const key of keys) await editor.press(key);
+    await expect(editor).toHaveText(displayed);
   }
-  await editor.press("ControlOrMeta+End");
-  await editor.press("ArrowDown");
-  await browserExpect(editor).toHaveText(predictions[0]!);
-  await editor.press("ControlOrMeta+Home");
-  await editor.press("ArrowUp");
-  await browserExpect(editor).toHaveText(multiline.replaceAll("\n", ""));
-  expect(errors).toEqual([]);
+  await move(editor, "ArrowDown", predictions[0]);
+  await move(editor, "ArrowUp", displayed);
 }, 30_000);
-test.each(["new", "session"])(
+
+test.each(["new", "session", "untouched preparation"])(
   "%s submission sends the displayed candidate and clears browsing",
   async (kind) => {
-    const fixture = await openPreparation(browser, { messages, predictions });
-    await using page = fixture.page;
-    if (kind === "session") {
-      await page.goto(`${page.url().split("#")[0]}#/sessions/history`);
-    }
-    const editors = page.locator(".cm-content"),
-      editor = editors.last(),
+    await using fixture = await open({ messages, predictions });
+    const { page, editors, addPair } = fixture,
+      editor = await start(fixture, kind, editors.last()),
+      session = kind === "session",
+      candidate = session ? predictions[0] : messages[1],
       submitted: unknown[] = [],
-      candidate = kind === "session" ? predictions[0]! : messages[1]!;
-    await browserExpect(editor).toBeEditable();
+      history = kind === "new" ? [{ assistant: messages[1], user: messages[0] }] : [];
     if (kind === "new") {
-      await page.getByRole("button", { name: "增加消息对" }).click();
+      await addPair.click();
       await editors.nth(0).press("ArrowUp");
       await editors.nth(0).press("ArrowUp");
       await editors.nth(1).press("ArrowUp");
-      await browserExpect(editors.nth(0)).toHaveText(messages[0]!);
-      await browserExpect(editors.nth(1)).toHaveText(messages[1]!);
+      await expect(editors.nth(0)).toHaveText(messages[0]);
+      await expect(editors.nth(1)).toHaveText(messages[1]);
     }
-    await editor.fill(draft);
-    await editor.press(kind === "session" ? "ControlOrMeta+End" : "ControlOrMeta+Home");
-    await editor.press(kind === "session" ? "ArrowDown" : "ArrowUp");
-    await browserExpect(editor).toHaveText(candidate);
-    await page.route(
-      kind === "session" ? "**/api/sessions/history/messages" : "**/api/sessions",
-      async (route) => {
-        const request = route.request(),
-          form = await new Response(new Uint8Array(request.postDataBuffer() ?? []), {
-            headers: request.headers(),
-          }).formData(),
-          value: unknown = JSON.parse(z.string().parse(form.get("submission")));
-        submitted.push(
-          kind === "session"
-            ? messageSubmissionSchema.parse(value).content
-            : sessionSubmissionSchema.parse(value),
-        );
-        await route.fulfill({
-          json:
-            kind === "session"
-              ? { content: candidate, inputId: 1 }
-              : { session: fixtureSessions[1], stateId: nextStateId() },
-        });
-      },
-    );
-    await editor.press("ControlOrMeta+Enter");
-    await browserExpect
-      .poll(() => submitted)
-      .toMatchObject(
-        kind === "session"
-          ? [candidate]
-          : [{ history: [{ assistant: messages[1], user: messages[0] }], message: candidate }],
+    if (kind !== "untouched preparation") await editor.fill(draft);
+    await move(editor, session ? "ArrowDown" : "ArrowUp", candidate);
+    const endpoint = session ? "**/api/sessions/history/messages" : "**/api/sessions";
+    await page.route(endpoint, async (route) => {
+      const { value } = await setup.readSubmission(route.request());
+      submitted.push(
+        session
+          ? messageSubmissionSchema.parse(value).content
+          : sessionSubmissionSchema.parse(value),
       );
-    await browserExpect(page.locator(".cm-content .cm-placeholder")).toBeVisible();
-    expect(fixture.errors).toEqual([]);
+      await route.fulfill({
+        json: session ? { content: candidate, inputId: 1 } : setup.createdSession(),
+      });
+    });
+    await editor.press("ControlOrMeta+Enter");
+    await expect
+      .poll(() => submitted)
+      .toMatchObject(session ? [candidate] : [{ history, message: candidate }]);
+    await expect(editors.locator(".cm-placeholder")).toBeVisible();
   },
   30_000,
 );
+
 test("prediction refresh restores the draft before browsing replacement candidates", async () => {
-  const suggestions = { messages, predictions: [...predictions] },
-    fixture = await openPreparation(browser, suggestions);
-  await using page = fixture.page;
-  await page.goto(`${page.url().split("#")[0]}#/sessions/history`);
-  const editor = page.locator(".cm-content");
-  await browserExpect(editor).toBeEditable();
+  const suggestions = { messages, predictions: [...predictions] };
+  await using fixture = await open(suggestions);
+  const editor = await start(fixture, "session");
   await editor.fill(draft);
   await editor.press("ArrowDown");
-  await browserExpect(editor).toHaveText(predictions[0]!);
-  suggestions.predictions = ["replacement prediction"];
-  await emitState(page, "session", fixtureSessions[1]!);
-  await browserExpect(editor).toHaveText(draft);
-  await editor.press("ControlOrMeta+End");
-  await editor.press("ArrowDown");
-  await browserExpect(editor).toHaveText(suggestions.predictions[0]!);
-  expect(fixture.errors).toEqual([]);
+  await expect(editor).toHaveText(predictions[0]);
+  const replacement = "replacement prediction";
+  suggestions.predictions = [replacement];
+  await setup.emitState(fixture.page, "session", setup.history);
+  await expect(editor).toHaveText(draft);
+  await move(editor, "ArrowDown", replacement);
 }, 30_000);

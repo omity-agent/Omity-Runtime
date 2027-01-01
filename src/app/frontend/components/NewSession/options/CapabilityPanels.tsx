@@ -48,23 +48,15 @@ export function CapabilityPanels({
       emptyLabel: t("noHooks"),
       icon: Webhook,
       label: t("hooks"),
-      sections: [{ onChange: selection.handleHookChange, options: selection.hooks }],
+      sections: [selection.hooks],
     },
     {
       emptyLabel: t("noTools"),
       icon: Wrench,
       label: t("conversation:tool"),
       sections: [
-        {
-          label: t("builtIn"),
-          onChange: selection.handleBuiltInChange,
-          options: selection.builtInTools,
-        },
-        {
-          label: t("mcpServers"),
-          onChange: selection.handleServerChange,
-          options: selection.mcpServers,
-        },
+        { label: t("builtIn"), ...selection.builtInTools },
+        { label: t("mcpServers"), ...selection.mcpServers },
       ],
     },
     {
@@ -72,17 +64,8 @@ export function CapabilityPanels({
       icon: BookOpen,
       label: t("prompts"),
       sections: [
-        {
-          label: t("promptFiles"),
-          onChange: selection.handlePromptChange,
-          options: selection.prompts,
-        },
-        {
-          hideDescriptions: true,
-          label: t("skills"),
-          onChange: selection.handleSkillChange,
-          options: selection.skills,
-        },
+        { label: t("promptFiles"), ...selection.prompts },
+        { hideDescriptions: true, label: t("skills"), ...selection.skills },
       ],
     },
   ];

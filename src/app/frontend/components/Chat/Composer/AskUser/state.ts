@@ -1,44 +1,29 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import type { SessionInfo } from "../../../../services/client";
+
 export type AskUserQuestion = NonNullable<SessionInfo["askUser"]>;
-interface AnswerState {
-  callId?: string;
+interface Answer {
   note: string;
   options: string[];
 }
-const emptyAnswer: AnswerState = { note: "", options: [] };
+const empty: Answer = { note: "", options: [] };
+
 export function useQuestionAnswerState(callId?: string) {
-  const [stored, setStored] = useState<AnswerState>(emptyAnswer),
-    current = stored.callId === callId ? stored : emptyAnswer,
-    setNote = useCallback(
-      (note: string) => {
-        setStored((value) => ({
-          callId,
-          note,
-          options: value.callId === callId ? value.options : [],
-        }));
-      },
-      [callId, setStored],
-    ),
-    setOptions = useCallback(
-      (options: string[]) => {
-        setStored((value) => ({
-          callId,
-          note: value.callId === callId ? value.note : "",
-          options,
-        }));
-      },
-      [callId, setStored],
-    ),
-    clear = useCallback(() => {
-      setStored(emptyAnswer);
-    }, [setStored]);
+  const [stored, setStored] = useState<Answer & { callId?: string }>(empty);
+  function update(change: Partial<Answer>) {
+    setStored((previous) => ({
+      ...(previous.callId === callId ? previous : empty),
+      callId,
+      ...change,
+    }));
+  }
+  const { note, options } = stored.callId === callId ? stored : empty;
   return {
-    clear,
-    handleNoteChange: setNote,
-    handleOptionsChange: setOptions,
-    note: current.note,
-    options: current.options,
+    note,
+    options,
+    handleNoteChange: (value: string) => update({ note: value }),
+    handleOptionsChange: (value: string[]) => update({ options: value }),
+    clear: () => setStored((previous) => (previous.callId === callId ? empty : previous)),
   };
 }

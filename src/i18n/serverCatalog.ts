@@ -2,6 +2,7 @@ import agent from "../../locales/zh-CN/engine/agent.json" with { type: "json" };
 import hooks from "../../locales/zh-CN/engine/hooks.json" with { type: "json" };
 import runtime from "../../locales/zh-CN/engine/runtime.json" with { type: "json" };
 import toolbox from "../../locales/zh-CN/engine/toolbox.json" with { type: "json" };
+import diagnostics from "../../locales/zh-CN/interface/diagnostics.json" with { type: "json" };
 import configuration from "../../locales/zh-CN/platform/configuration.json" with { type: "json" };
 import database from "../../locales/zh-CN/platform/database.json" with { type: "json" };
 import errors from "../../locales/zh-CN/platform/errors.json" with { type: "json" };
@@ -21,6 +22,7 @@ export const serverCatalog = {
   build,
   configuration,
   database,
+  diagnostics,
   drafts,
   errors,
   hooks,

@@ -1,7 +1,7 @@
 import { type RefObject, type UIEventHandler, useCallback, useLayoutEffect, useRef } from "react";
 
-import { onNextFrame } from "../../services/scheduling/onNextFrame";
 import { BottomFollower } from "./scrolling/BottomFollower";
+import { observeLayout } from "./scrolling/observeLayout";
 export function useFollowBottom<T extends HTMLElement>({
   contentRef,
   enabled = true,
@@ -11,51 +11,30 @@ export function useFollowBottom<T extends HTMLElement>({
   enabled?: boolean;
   ref: RefObject<T | null>;
 }) {
-  const controllerRef = useRef<BottomFollower>(null),
-    scheduleRef = useRef<(() => void) | null>(null);
+  const active = useRef<{ follower: BottomFollower; schedule: () => void }>(null);
   useLayoutEffect(() => {
     const element = ref.current,
       content = contentRef?.current ?? element?.firstElementChild;
-    if (!enabled || !element || !content) {
-      return undefined;
-    }
-    const controller = new BottomFollower(),
-      stopObserving = controller.observe(element),
-      align = () => controller.align(element),
-      frame = onNextFrame(align),
-      refresh = () => {
-        align();
-        frame.schedule();
-      },
-      observer = new ResizeObserver(refresh),
-      mutations = new MutationObserver(refresh);
-    controllerRef.current = controller;
-    scheduleRef.current = frame.schedule;
-    observer.observe(content);
-    observer.observe(element);
-    mutations.observe(content, {
-      attributeFilter: ["style"],
-      childList: true,
-      subtree: true,
-    });
+    if (!enabled || !element || !content) return undefined;
+    const follower = new BottomFollower(),
+      stop = follower.observe(element),
+      align = () => follower.align(element),
+      layout = observeLayout(element, content, align);
+    active.current = { follower, schedule: layout.schedule };
     align();
     return () => {
-      frame.cancel();
-      observer.disconnect();
-      mutations.disconnect();
-      stopObserving();
-      controllerRef.current = null;
-      scheduleRef.current = null;
+      layout.disconnect();
+      stop();
+      active.current = null;
     };
   }, [contentRef, enabled, ref]);
-  const onScroll = useCallback<UIEventHandler<T>>((event) => {
-      if (event.target !== event.currentTarget) {
-        return;
-      }
-      controllerRef.current?.update(event.currentTarget);
-      controllerRef.current?.align(event.currentTarget);
-      scheduleRef.current?.();
+  const onScroll = useCallback<UIEventHandler<T>>(({ target, currentTarget }) => {
+      const current = active.current;
+      if (!current || target !== currentTarget) return;
+      current.follower.update(currentTarget);
+      current.follower.align(currentTarget);
+      current.schedule();
     }, []),
-    onResize = useCallback(() => scheduleRef.current?.(), []);
+    onResize = useCallback(() => active.current?.schedule(), []);
   return { onResize, onScroll };
 }

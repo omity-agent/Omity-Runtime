@@ -1,4 +1,4 @@
-import type { AssistantMessage, ConversationEntry } from "./messages";
+import type { ConversationEntry } from "./messages";
 import type { ToolOutputSnapshot } from "./toolContent";
 export function toolPartText(part: ToolOutputSnapshot["parts"][number]) {
   return part.type === "text" ? part.text : "\n";
@@ -7,9 +7,6 @@ export function contentToText(content: ConversationEntry["content"]) {
   return typeof content === "string"
     ? content
     : content.map((part) => (part.type === "text" ? part.text : "")).join("");
-}
-export function messageContentParts(message: AssistantMessage) {
-  return message.content.flatMap((part) => (part.type === "text" ? [part.text] : []));
 }
 export function messageContentToText(message: ConversationEntry) {
   if (message.role !== "assistant") {

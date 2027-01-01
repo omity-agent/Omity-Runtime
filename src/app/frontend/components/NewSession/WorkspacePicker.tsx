@@ -1,9 +1,9 @@
 import { Check, Folder, FolderOpen, History } from "lucide-react";
-import { type ChangeEvent, useCallback, useState } from "react";
+import { type ChangeEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { css } from "styled-system/css";
 
-import { reportPromiseErrors } from "../../services/errors";
+import { usePendingAction } from "../../services/drafts/useFormSubmission";
 import { Button, Field, Input } from "../ui";
 import { fieldLabel, setupControl, wrappingRow } from "./setupLayout";
 const row = css({
@@ -44,21 +44,6 @@ const row = css({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   });
-async function pickWorkspace(
-  onPick: () => Promise<string | null>,
-  onChange: (workspace: string) => void,
-  setPicking: (picking: boolean) => void,
-) {
-  setPicking(true);
-  try {
-    const selected = await onPick();
-    if (selected) {
-      onChange(selected);
-    }
-  } finally {
-    setPicking(false);
-  }
-}
 export function WorkspacePicker({
   disabled = false,
   workspace,
@@ -72,10 +57,10 @@ export function WorkspacePicker({
 }) {
   const { t } = useTranslation("preparation"),
     folderLabel = t("chooseFolder"),
-    [picking, setPicking] = useState(false),
-    handlePick = useCallback(() => {
-      reportPromiseErrors(pickWorkspace(onPick, onChange, setPicking));
-    }, [onChange, onPick, setPicking]),
+    { pending: picking, start: handlePick } = usePendingAction(async () => {
+      const selected = await onPick();
+      if (selected) onChange(selected);
+    }),
     handleInputChange = useCallback(
       (event: ChangeEvent<HTMLInputElement>) => {
         onChange(event.currentTarget.value);
