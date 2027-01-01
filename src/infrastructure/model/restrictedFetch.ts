@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ModelApi } from "../../domain/settings/adapters";
 import type { ModelSettings } from "../../domain/settings/definition";
 import { localize } from "../../i18n/server";
+import { configureImageInputs } from "./messages/imagePrecision";
 import { type ResponsesWebsocketSettings, sendResponsesWebsocket } from "./responsesWebsocket";
 import { isStrictSchema } from "./tools/eligibility";
 const modelToolPolicy = {
@@ -48,7 +49,7 @@ export function sdkGenerationOptions(model: GenerationSettings) {
 }
 export function restrictedModelFetch(
   api: ModelApi,
-  model: GenerationSettings,
+  model: GenerationSettings & Partial<Pick<ModelSettings, "model">>,
   websocket?: ResponsesWebsocketSettings,
 ) {
   const { reasoningEffort, textVerbosity } = sdkGenerationOptions(model),
@@ -90,6 +91,7 @@ export function restrictedModelFetch(
       if (model.verbosity !== textVerbosity && (api === "responses" || api === "completions")) {
         set(body, api === "responses" ? "text.verbosity" : "verbosity", model.verbosity);
       }
+      configureImageInputs(api, body, model.model ?? String(body["model"]));
       if (websocket) {
         return sendResponsesWebsocket(request, body, websocket);
       }

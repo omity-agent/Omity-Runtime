@@ -41,7 +41,8 @@ const promptFileSchema = z
       parallel: z.boolean(),
     }),
     toolOutput: z.strictObject({
-      maxTokens: z.number().int().positive(),
+      maxImagePixels: z.int().positive(),
+      maxTokens: z.int().positive(),
     }),
   }),
   publicOriginSchema = z

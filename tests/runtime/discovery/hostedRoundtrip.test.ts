@@ -1,5 +1,4 @@
 import { afterEach, expect, test } from "bun:test";
-import { rejects } from "node:assert/strict";
 
 import { modelTokenUsage } from "../../../src/app/transcript";
 import { localCalls, toolMessage, userMessage } from "../../../src/domain/conversation/messages";
@@ -8,6 +7,7 @@ import { streamAiModel } from "../../../src/infrastructure/model/request";
 import { aiModelTools } from "../../../src/infrastructure/model/tools";
 import { anyValue, containingItems, partialObject } from "../../support/asymmetric";
 import { cleanupDatabaseDirs, makeDb, required, workspace } from "../../support/database";
+import { expectCaptured } from "../support/modelEndpoint";
 import {
   deferredDefinition,
   messagesSearchEvents,
@@ -26,27 +26,24 @@ test.each(["responses", "messages"] as const)(
     const { model } = wire,
       tools = aiModelTools([deferredDefinition], api),
       options = { model, sessionId: "discovery", settings: wire.settings, tools },
-      response = await streamAiModel({ ...options, messages: [userMessage("Find a file")] });
+      user = userMessage("Find a file"),
+      response = await streamAiModel({ ...options, messages: [user] });
     expect(localCalls(response)).toMatchObject([
       { input: { query: "file" }, toolCallId: "call-1", toolName: "find_file" },
     ]);
     expect(localCalls(response)).toHaveLength(1);
     db.createSession("discovery", workspace);
-    db.syncHistory("discovery", [userMessage("Find a file"), response]);
+    db.syncHistory("discovery", [user, response]);
     const restored = required(db.history("discovery").at(-1));
     expect(required(modelTokenUsage(restored)).cacheReadTokens).toBeUndefined();
     expect(toModelMessages([restored], api)).toEqual(toModelMessages([response], api));
-    await rejects(
-      streamAiModel({
-        ...options,
-        messages: [
-          userMessage("Find a file"),
-          restored,
-          toolMessage("call-1", "find_file", "found"),
-        ],
-      }),
-      { message: /request captured/u },
-    );
+    const image = {
+        mimeType: "image/png",
+        src: "data:image/png;base64,aGVsbG8=",
+        type: "image" as const,
+      },
+      tool = toolMessage("call-1", "find_file", [image]);
+    await expectCaptured(streamAiModel({ ...options, messages: [user, restored, tool] }));
     const requests = wire.requests.map(({ body }) => body);
     expect(requests).toHaveLength(2);
     if (api === "responses") {
@@ -74,7 +71,7 @@ test.each(["responses", "messages"] as const)(
           }),
           partialObject({
             call_id: "call-1",
-            output: "found",
+            output: [{ detail: "original", image_url: image.src, type: "input_image" }],
             type: "function_call_output",
           }),
         ]),

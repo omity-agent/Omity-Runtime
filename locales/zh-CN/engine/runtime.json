@@ -18,7 +18,8 @@
     "cancelled": "工具运行 {{duration}}后被用户手动终止。"
   },
   "output": {
-    "tooLarge_other": "工具输出过长（{{count}} tokens），已保存于：\n{{path}}",
+    "imageTooLarge": "图片超过像素上限，已保存于：\n{{path}}",
+    "textTooLarge_other": "文本过长（{{count}} tokens），已保存于：\n{{path}}",
     "metadataInvalid": "工具大输出 metadata 无效",
     "tokenCountInvalid": "工具大输出 token 数无效"
   },

@@ -51,11 +51,7 @@ test.each([...geminiApis])(
       timeline = buildTimeline(loadTranscript(db.db, "gemini")),
       output = timeline.flatMap(({ parts }) => parts).find((part) => part.type === "tool")?.output,
       result = await streamAiModel({ ...options, messages: history });
-    expect(output?.parts).toEqual([
-      { text: "hello", type: "text" },
-      { mimeType: "image/png", src: "data:image/png;base64,aGVsbG8=", type: "image" },
-      { text: "after", type: "text" },
-    ]);
+    expect(output?.parts).toEqual<unknown>(tool.content);
     expect(toModelMessages(history, api)).toEqual(toModelMessages([user, response, tool], api));
     expect(contentToText(result.content)).toBe("Finished");
     expect(events).toContain("text-delta");
@@ -88,7 +84,7 @@ test.each([...geminiApis])(
             name: "echo",
             result: [
               { text: "hello", type: "text" },
-              { data: "aGVsbG8=", mime_type: "image/png", type: "image" },
+              { data: "aGVsbG8=", mime_type: "image/png", resolution: "ultra_high", type: "image" },
               { text: "after", type: "text" },
             ],
             type: "function_result",
@@ -118,7 +114,12 @@ test.each([...geminiApis])(
                 functionResponse: {
                   id: "echo-call",
                   name: "echo",
-                  parts: [{ inlineData: { data: "aGVsbG8=", mimeType: "image/png" } }],
+                  parts: [
+                    {
+                      inlineData: { data: "aGVsbG8=", mimeType: "image/png" },
+                      mediaResolution: { level: "MEDIA_RESOLUTION_ULTRA_HIGH" },
+                    },
+                  ],
                   response: { content: "hello\n[图片 1]\nafter", name: "echo" },
                 },
               },

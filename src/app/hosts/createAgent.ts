@@ -55,7 +55,7 @@ export function createAgent({
     invokeTool: createToolInvoker(tools, {
       freeformToolParameters,
       prepareOutput: (message) =>
-        redirectLargeToolOutput(message, { maxTokens: settings.toolOutput.maxTokens, tempKey }),
+        redirectLargeToolOutput(message, { ...settings.toolOutput, tempKey }),
       sessionId,
       toolExecutions,
     }),

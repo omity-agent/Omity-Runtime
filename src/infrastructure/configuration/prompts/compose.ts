@@ -48,6 +48,7 @@ export function composeSystemPrompt(
       ...placeholders,
       dynamic: namedPlaceholders({
         skills: once(() => renderSkillIndex(agent.skills, skills(), included)),
+        toolOutputMaxImagePixels: () => agent.toolOutput.maxImagePixels,
         toolOutputMaxTokens: () => agent.toolOutput.maxTokens,
       }),
       formatPath: abbreviateHomePath,

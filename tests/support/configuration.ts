@@ -54,7 +54,7 @@ export function writeTestConfiguration(root: string, options: TestConfigurationO
     prompts: options.systemPrompt === undefined ? [] : ["fixture.md"],
     skills: { enabled: false },
     toolExecution: { parallel: true },
-    toolOutput: { maxTokens: 8192 },
+    toolOutput: { maxImagePixels: 1024, maxTokens: 8192 },
   });
   writeFixtureYaml(profileDirectory, "hooks", { hooks: options.hooks ?? [] });
   if (options.systemPrompt !== undefined) {

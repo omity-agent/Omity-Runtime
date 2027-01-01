@@ -10,7 +10,8 @@ prompts:
   - ripgrep.md
 
 toolOutput:
-  maxTokens: 10000
+  maxTokens: 10000 # 单次工具输出的文本合计上限。
+  maxImagePixels: 2073600 # 每张图片的宽度乘以高度。
 
 toolExecution:
   parallel: true

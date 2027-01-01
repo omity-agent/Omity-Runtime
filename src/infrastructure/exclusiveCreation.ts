@@ -1,13 +1,13 @@
-import { mkdir, open, rm } from "node:fs/promises";
+import { open, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { createShortId } from "../domain/session/shortId";
 import { hasErrorCode } from "../failures/thrownValues";
-async function createExclusive<T>(create: (id: string) => Promise<T>) {
+async function openUniqueFile(directory: string, suffix: string) {
   for (;;) {
-    const id = createShortId();
+    const path = join(directory, createShortId() + suffix);
     try {
-      return { id, value: await create(id) };
+      return { path, handle: await open(path, "wx") };
     } catch (error) {
       if (!hasErrorCode(error, "EEXIST")) {
         throw error;
@@ -15,20 +15,14 @@ async function createExclusive<T>(create: (id: string) => Promise<T>) {
     }
   }
 }
-export async function reserveDirectory(parent: string) {
-  const { id } = await createExclusive((name) => mkdir(join(parent, name)));
-  return id;
-}
 export async function writeUniqueFile(
   directory: string,
   suffix: string,
   content: string | Uint8Array,
 ) {
-  const pathFor = (id: string) => join(directory, id + suffix),
-    { id, value } = await createExclusive((name) => open(pathFor(name), "wx")),
-    path = pathFor(id);
+  const { path, handle } = await openUniqueFile(directory, suffix);
   try {
-    await using file = value;
+    await using file = handle;
     await file.writeFile(content);
     return path;
   } catch (error) {
