@@ -1,6 +1,7 @@
 import { parsePartial } from "json-so-far";
 
 import { countTokens } from "../../../domain/conversation/tokenizer";
+import type { RunStatus } from "../../../domain/session/control";
 import { localize } from "../i18n";
 import { allContent, lastContentGroup } from "./contentSelection";
 import type { DisplayEvent, DisplayToolCall, TimelineMessage, TimelinePart } from "./projection";
@@ -58,6 +59,7 @@ export function streamTimelineMessages(
   events: DisplayEvent[],
   lifecycle: ToolStates,
   persisted: ToolCallIndex,
+  inputs: ReadonlyMap<number, RunStatus>,
 ) {
   const messages = new Map<string, TimelineMessage>(),
     starts = startedCalls(events);
@@ -91,8 +93,13 @@ export function streamTimelineMessages(
       }
       starts.delete(key);
       const call: DisplayToolCall = formal ? { ...draft, id: formal, temporary: undefined } : draft;
-      if (!persisted.has(call))
-        message.parts.push(toolTimelinePart(call, key, "streaming", lifecycle));
+      if (persisted.has(call)) continue;
+      const initial = event.value.inputComplete
+        ? "pending"
+        : inputs.get(event.inputId) === "running"
+          ? "streaming"
+          : "interrupted";
+      message.parts.push(toolTimelinePart(call, key, initial, lifecycle));
     } else if (event.value.trim()) {
       const part: TimelinePart =
         event.kind === "assistant_text_delta"

@@ -1,4 +1,5 @@
 import type { TranscriptSnapshot } from "../../../contracts/transcript/records";
+import type { RunStatus } from "../../../domain/session/control";
 import { projectPersistedHistory } from "./build/persisted";
 import { syntheticMessage } from "./build/synthetic";
 import { joinTimeline } from "./grouping";
@@ -16,7 +17,7 @@ export { canCancelToolCall } from "./projection";
 export function buildTimeline({ events, messages, queue }: TranscriptSnapshot): TimelineMessage[] {
   const { calls, history, inputs, lifecycle, sources } = projectPersistedHistory(messages, events),
     pending = new Map<number, TimelineMessage>(),
-    active = new Set<number>();
+    active = new Map<number, RunStatus>();
   for (const { id, content, userMessageId, status } of queue) {
     if (content && userMessageId == null && !inputs.has(id)) {
       pending.set(id, {
@@ -24,13 +25,14 @@ export function buildTimeline({ events, messages, queue }: TranscriptSnapshot): 
         queuedInputId: id,
       });
     }
-    if (userMessageId !== null && (status === "running" || status === "paused")) active.add(id);
+    if (userMessageId !== null && (status === "running" || status === "paused"))
+      active.set(id, status);
   }
   const tail: TimelineMessage[] = [];
   let stream: DisplayEvent[] = [];
   function flush() {
     if (!stream.length) return;
-    tail.push(...streamTimelineMessages(stream, lifecycle, calls));
+    tail.push(...streamTimelineMessages(stream, lifecycle, calls, active));
     stream = [];
   }
   for (const event of events) {

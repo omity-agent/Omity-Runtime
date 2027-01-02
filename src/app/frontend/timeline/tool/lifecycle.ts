@@ -1,4 +1,10 @@
-import type { DisplayEvent, DisplayToolCall, DisplayToolOutput, TimelinePart } from "../projection";
+import type {
+  DisplayEvent,
+  DisplayToolCall,
+  DisplayToolOutput,
+  TimelinePart,
+  ToolCallPhase,
+} from "../projection";
 type ToolLifecycle = { phase: "running" } | { output: DisplayToolOutput; phase: "completed" };
 export function toolCallLifecycle(events: DisplayEvent[], outputs: Map<string, DisplayToolOutput>) {
   const phases = new Map<string, ToolLifecycle>();
@@ -19,7 +25,7 @@ export type ToolStates = ReturnType<typeof toolCallLifecycle>;
 export function toolTimelinePart(
   call: DisplayToolCall,
   key: string,
-  initial: "pending" | "streaming",
+  initial: Exclude<ToolCallPhase, ToolLifecycle["phase"]>,
   lifecycle: ToolStates,
   batch?: Extract<TimelinePart, { type: "tool" }>["batch"],
 ): Extract<TimelinePart, { type: "tool" }> {

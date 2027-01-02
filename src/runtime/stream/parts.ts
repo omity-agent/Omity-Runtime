@@ -12,7 +12,12 @@ interface StreamPartState {
   sequential?: { id: string; kind: SequentialPartKind };
   tools: Map<
     string,
-    { index: number; partId: string; phase: "anonymous" | "identified" | "confirmed" }
+    {
+      index: number;
+      inputComplete: boolean;
+      partId: string;
+      phase: "anonymous" | "identified" | "confirmed";
+    }
   >;
 }
 export function createStreamPartState(): StreamPartState {
@@ -35,6 +40,7 @@ export function toolPart(state: StreamPartState, callId: string) {
   state.sequential = undefined;
   return state.tools.getOrInsertComputed(callId, () => ({
     index: state.tools.size,
+    inputComplete: false,
     partId: allocatePart(state),
     phase: "anonymous",
   }));

@@ -24,6 +24,7 @@ export const streamEventSchema = z.discriminatedUnion("kind", [
       freeform: z.boolean().optional(),
       idDelta: z.string().optional(),
       index: z.number().int().nonnegative(),
+      inputComplete: z.literal(true).optional(),
       nameDelta: z.string().optional(),
       providerExecuted: z.literal(true).optional(),
     }),

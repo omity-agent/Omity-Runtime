@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import { expect as browserExpect } from "playwright/test";
 
+import type { StreamEvent } from "../../../../src/domain/execution/streamEvent";
 import { emptyTranscript, message, openPreparation } from "../composition/preparationBrowser";
 import { browserFixture, settleLayout } from "../scrolling/browserSession";
 const browser = browserFixture();
@@ -14,13 +15,22 @@ test("reconnection waits for missed tool input before replaying a live start", a
     pending = Promise.withResolvers<void>(),
     part = { inputId: 1, messageId: "response", partId: "call" },
     queue = [{ content: "run", error: null, id: 1, status: "running", userMessageId: 1 }],
-    input = {
+    input: StreamEvent = {
       ...part,
       id: 2,
       kind: "tool_call_delta",
       value: { idDelta: "echo", index: 0, nameDelta: "echo" },
     },
-    start = { ...part, id: 3, kind: "tool_started", value: "echo" };
+    start: StreamEvent = { ...part, id: 3, kind: "tool_started", value: "echo" },
+    delta = (event: StreamEvent) =>
+      page.evaluate((data) => {
+        dispatchEvent(
+          new MessageEvent("delta", {
+            data: JSON.stringify(data),
+            lastEventId: data.id.toString(),
+          }),
+        );
+      }, event);
   let reads = 0;
   await page.route("**/sessions/working/transcript", async (route) => {
     const request = ++reads;
@@ -60,11 +70,7 @@ test("reconnection waits for missed tool input before replaying a live start", a
     await sync(1);
     await pending.promise;
     await sync(2);
-    await page.evaluate(
-      (event) =>
-        dispatchEvent(new MessageEvent("delta", { data: JSON.stringify(event), lastEventId: "3" })),
-      start,
-    );
+    await delta(start);
     stale.resolve();
     await waiting.promise;
     await settleLayout(page);
@@ -73,6 +79,14 @@ test("reconnection waits for missed tool input before replaying a live start", a
     stale.resolve();
     release.resolve();
   }
-  await browserExpect(page.getByRole("button", { name: "终止工具" })).toBeVisible();
+  const stop = page.getByRole("button", { name: "终止工具" }),
+    streaming = page.getByText("生成中", { exact: true }),
+    next = { ...input, partId: "next" };
+  await browserExpect(stop).toBeVisible();
+  await delta({ ...next, id: 4, value: { idDelta: "second", index: 1, nameDelta: "echo" } });
+  await browserExpect(streaming).toBeVisible();
+  await delta({ ...next, id: 5, value: { index: 1, inputComplete: true } });
+  await browserExpect(streaming).toHaveCount(0);
+  await browserExpect(stop).toHaveCount(1);
   expect(fixture.errors).toEqual([]);
 }, 30_000);

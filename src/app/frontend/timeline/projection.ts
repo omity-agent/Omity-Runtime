@@ -12,9 +12,9 @@ export type {
   TokenUsage,
 } from "../../../contracts/transcript/records";
 export type DisplayRole = DisplayMessage["role"];
-export type ToolCallPhase = "streaming" | "pending" | "running" | "completed";
-export function canCancelToolCall(phase: ToolCallPhase, providerExecuted = false) {
-  return !providerExecuted && (phase === "pending" || phase === "running");
+export type ToolCallPhase = "streaming" | "interrupted" | "pending" | "running" | "completed";
+export function canCancelToolCall(phase: ToolCallPhase, call: DisplayToolCall) {
+  return !call.temporary && !call.providerExecuted && (phase === "pending" || phase === "running");
 }
 export type DisplayEvent = StreamEvent;
 export type DisplayToolOutput = ToolOutputSnapshot;

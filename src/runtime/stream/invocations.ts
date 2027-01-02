@@ -45,6 +45,7 @@ function toolStartEvents(ctx: InvocationContext, inputId: number, call: ToolCall
         ...(raw === undefined ? {} : { freeform: true }),
         idDelta: callId,
         index: 0,
+        inputComplete: true,
         nameDelta: toolName,
       },
     });
@@ -76,7 +77,8 @@ export function recordInvocation(
   if (
     part.type !== "tool-input-start" &&
     part.type !== "tool-input-delta" &&
-    (part.type !== "tool-call" || part.invalid) &&
+    part.type !== "tool-input-end" &&
+    part.type !== "tool-call" &&
     part.type !== "tool-result" &&
     part.type !== "tool-error"
   ) {
@@ -84,6 +86,19 @@ export function recordInvocation(
   }
   writer.flush();
   const { messageId } = parts;
+  if (part.type === "tool-input-end" || (part.type === "tool-call" && part.invalid)) {
+    const stream = parts.tools.get(part.type === "tool-input-end" ? part.id : part.toolCallId);
+    if (!stream || stream.inputComplete) return;
+    stream.inputComplete = true;
+    ctx.db.appendStream(ctx.sessionId, {
+      inputId,
+      kind: "tool_call_delta",
+      messageId,
+      partId: stream.partId,
+      value: { index: stream.index, inputComplete: true },
+    });
+    return;
+  }
   if (part.type === "tool-input-start" || part.type === "tool-input-delta") {
     const stream = toolPart(parts, part.id),
       { index, partId } = stream;
@@ -111,10 +126,11 @@ export function recordInvocation(
   const { toolCallId: callId } = part;
   if (part.type === "tool-call") {
     const stream = toolPart(parts, callId),
-      { index, partId } = stream,
+      { index, partId, inputComplete } = stream,
       anonymous = stream.phase === "anonymous";
     stream.phase = "confirmed";
-    if (!anonymous && !part.providerExecuted) {
+    stream.inputComplete = true;
+    if (!anonymous && inputComplete && !part.providerExecuted) {
       return;
     }
     const events: StreamEventDraft[] = [
@@ -128,6 +144,7 @@ export function recordInvocation(
             part.providerExecuted ? displayToolInput(part.input) : part.input,
           ),
           index,
+          inputComplete: true,
           ...(anonymous ? { idDelta: callId, nameDelta: part.toolName } : {}),
           ...(!part.providerExecuted && typeof part.input === "string" ? { freeform: true } : {}),
           ...(part.providerExecuted ? { providerExecuted: true } : {}),

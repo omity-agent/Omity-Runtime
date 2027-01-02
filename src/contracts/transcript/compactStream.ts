@@ -32,6 +32,7 @@ export function compactStream(
         ...first,
         value: {
           index: a.index,
+          inputComplete: a.inputComplete ?? b.inputComplete,
           idDelta: (a.idDelta ?? "") + (b.idDelta ?? ""),
           nameDelta: (a.nameDelta ?? "") + (b.nameDelta ?? ""),
           argumentsText:

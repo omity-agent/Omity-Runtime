@@ -2,9 +2,14 @@ import { afterEach, expect, test } from "bun:test";
 
 import { MockLanguageModelV4 } from "ai/test";
 
+import { TranscriptBuffer } from "../../src/app/frontend/services/transcript/buffer";
 import { buildTimeline } from "../../src/app/frontend/timeline";
 import { loadTranscript } from "../../src/app/transcript";
+import type { ModelStreamEvent } from "../../src/domain/execution/modelStream";
 import type { StreamEvent } from "../../src/domain/execution/streamEvent";
+import { createStreamLogState } from "../../src/runtime/stream";
+import { recordModelStreamPart } from "../../src/runtime/stream/model";
+import { TextStreamWriter } from "../../src/runtime/stream/textWriter";
 import { cleanupDatabaseDirs, required } from "../support/database";
 import { agentFixture, emptyTool, textResponse, toolResponse } from "./support/agentFixture";
 afterEach(cleanupDatabaseDirs);
@@ -83,3 +88,42 @@ test.each(["streamed", "complete"] as const)(
     expect(persisted.map((row) => JSON.parse(row.event_json) as unknown)).toEqual(finished);
   },
 );
+
+test("tool inputs stop streaming independently before execution, live and after reload", () => {
+  using fixture = agentFixture();
+  const { context, db } = fixture,
+    { sessionId } = context,
+    item = fixture.start("run"),
+    state = createStreamLogState(),
+    buffer = new TranscriptBuffer();
+  db.transition(sessionId, { kind: "begin", runId: item.runId });
+  db.consumeInput(sessionId, item);
+  using writer = new TextStreamWriter(context, context.controller.signal);
+  db.observe({ stream: (_, event) => buffer.receive(event) });
+  const read = () => loadTranscript(db.db, sessionId),
+    write = (part: ModelStreamEvent["part"]) =>
+      recordModelStreamPart(context, item.id, { part }, state, writer);
+  const phases = () =>
+    live.view.flatMap(({ parts }) => parts.flatMap((p) => (p.type === "tool" ? [p.phase] : [])));
+  let live = required(buffer.reconcile(undefined, read()));
+  for (const id of ["a", "b"]) {
+    write({ type: "tool-input-start", id, toolName: "echo" });
+    write({ type: "tool-input-delta", id, delta: "{}" });
+  }
+  live = required(buffer.reconcile(live));
+  expect(phases()).toEqual(["streaming", "streaming"]);
+  write({ type: "tool-input-end", id: "a" });
+  live = required(buffer.reconcile(live));
+  expect(phases()).toEqual(["pending", "streaming"]);
+  expect(live.view).toEqual(buildTimeline(read()));
+  for (const toolCallId of ["a", "b", "c"]) {
+    write({ type: "tool-call", toolCallId, toolName: "echo", input: {} });
+  }
+  live = required(buffer.reconcile(live));
+  expect(phases()).toEqual(["pending", "pending", "pending"]);
+  expect(live.view).toEqual(buildTimeline(read()));
+  write({ type: "tool-input-start", id: "d", toolName: "echo" });
+  db.recoverInterruptedRuns();
+  live = required(buffer.reconcile(live, read()));
+  expect(phases()).toEqual(["pending", "pending", "pending", "interrupted"]);
+});

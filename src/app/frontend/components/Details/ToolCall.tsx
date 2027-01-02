@@ -61,7 +61,7 @@ export function ToolCall({
   const { t } = useTranslation("conversation"),
     { batch, call, output, phase } = part,
     hasImages = output?.parts.some((item) => item.type === "image"),
-    cancellable = canCancelToolCall(phase, call.providerExecuted),
+    cancellable = canCancelToolCall(phase, call),
     frameAccessory = useToolAccessory({
       callId: call.id,
       cancellable,
